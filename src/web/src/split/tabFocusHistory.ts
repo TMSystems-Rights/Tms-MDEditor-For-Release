@@ -11,7 +11,7 @@
  * @param tabId - 新しく選択したタブ ID
  * @returns 更新後の履歴。引数の配列は変えない
  */
-export function recordTabFocus(history: readonly string[], tabId: string): string[] {
+export function RecordTabFocus(history: readonly string[], tabId: string): string[] {
 	return [...history.filter((entry) => entry !== tabId), tabId];
 }
 
@@ -23,18 +23,18 @@ export function recordTabFocus(history: readonly string[], tabId: string): strin
  * @param removedIndex - 外す前の並びでの位置。単位は添字
  * @returns 次に選ぶタブ ID。残るタブが無ければ null
  */
-export function pickTabAfterRemoval(remainingTabIds: readonly string[], history: readonly string[], removedIndex: number): string | null {
+export function PickTabAfterRemoval(remainingTabIds: readonly string[], history: readonly string[], removedIndex: number): string | null {
 	for (let index = history.length - 1; index >= 0; index--) {
 		// 新しい方から見た履歴の1件。閉じ済みや別ペインへ移ったタブが混じることがある
-		const tabId = history[index];
+		const TAB_ID = history[index];
 		// まだ並びに残っているときだけ、直前に選んでいたタブとして返す。残っていなければ1つ古い方を見る
-		if (remainingTabIds.includes(tabId)) return tabId;
+		if (remainingTabIds.includes(TAB_ID)) return TAB_ID;
 	}
 
 	// 残るタブが無いときは選ぶものが無い
 	if (remainingTabIds.length === 0) return null;
 
 	// 外したタブの1つ左の添字。左端だったときは 0、範囲外の位置は末尾へ収める
-	const leftIndex = Math.min(Math.max(removedIndex - 1, 0), remainingTabIds.length - 1);
-	return remainingTabIds[leftIndex];
+	const LEFT_INDEX = Math.min(Math.max(removedIndex - 1, 0), remainingTabIds.length - 1);
+	return remainingTabIds[LEFT_INDEX];
 }

@@ -18,22 +18,22 @@ public class ConfigStoreTests : IDisposable
 	/// <summary>
 	/// 設定ファイルを置く一時ルート。テストごとに作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// 設定ストアへ渡す実ロガー。ログの文面は検証しない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// data ディレクトリの指示を読む実ストア
 	/// </summary>
-	private readonly BootstrapConfigStore _bootstrapConfigStore;
+	private readonly BootstrapConfigStore BOOTSTRAP_CONFIG_STORE;
 
 	/// <summary>
 	/// 検証対象。一時ルートを AppData にしたあとに使う
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// ポータブル状態を戻し、一時ディレクトリを AppData の代わりにする
@@ -42,11 +42,11 @@ public class ConfigStoreTests : IDisposable
 	public ConfigStoreTests()
 	{
 		PortableRuntime.ResetForTests();
-		_tempRoot              = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-test-{Guid.NewGuid():N}");
-		_logger                = new Logger();
-		_bootstrapConfigStore  = new BootstrapConfigStore(_logger);
-		_configStore           = new ConfigStore(_logger, _bootstrapConfigStore);
-		AppPaths.SetOverrideAppDataRoot(_tempRoot);
+		TEMP_ROOT              = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-test-{Guid.NewGuid():N}");
+		LOGGER                = new Logger();
+		BOOTSTRAP_CONFIG_STORE  = new BootstrapConfigStore(LOGGER);
+		CONFIG_STORE           = new ConfigStore(LOGGER, BOOTSTRAP_CONFIG_STORE);
+		AppPaths.SetOverrideAppDataRoot(TEMP_ROOT);
 	}
 
 	/// <summary>
@@ -58,9 +58,9 @@ public class ConfigStoreTests : IDisposable
 		AppPaths.SetOverrideAppDataRoot(null);
 
 		// 一時ディレクトリが残っているときだけ削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot))
+		if (Directory.Exists(TEMP_ROOT))
 		{
-			Directory.Delete(_tempRoot, recursive: true);
+			Directory.Delete(TEMP_ROOT, recursive: true);
 		}
 	}
 
@@ -71,7 +71,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_creates_default_config_and_bootstrap_files()
 	{
 		// 初回読込で作った既定設定。失敗時は Success が false
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success);
 		Assert.True(File.Exists(AppPaths.BootstrapConfigPath));
@@ -91,7 +91,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_reads_legacy_pascal_case_bootstrap_data_dir()
 	{
 		// PascalCase の DataDir が指す、まだ設定の無いディレクトリ
-		string customDataDir = Path.Combine(_tempRoot, "legacy-installer-data");
+		string customDataDir = Path.Combine(TEMP_ROOT, "legacy-installer-data");
 		Directory.CreateDirectory(customDataDir);
 		Directory.CreateDirectory(AppPaths.AppDataRoot);
 		File.WriteAllText(
@@ -101,10 +101,10 @@ public class ConfigStoreTests : IDisposable
 			""");
 
 		// PascalCase の DataDir を保存先として読んだ結果。失敗時は Message に理由がある
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
-		Assert.Equal(customDataDir, _bootstrapConfigStore.Load().DataDir);
+		Assert.Equal(customDataDir, BOOTSTRAP_CONFIG_STORE.Load().DataDir);
 		Assert.True(File.Exists(AppPaths.GetConfigPath(customDataDir)));
 	}
 
@@ -114,17 +114,17 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void Save_persists_settings_and_creates_backup()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// テーマを dark にした保存結果。失敗時は Success が false
-		SaveConfigResult saveResult = _configStore.UpdateSettings(
+		SaveConfigResult saveResult = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
 
 		Assert.True(saveResult.Success);
 		Assert.Equal("dark", saveResult.Config?.Settings.Theme);
 
 		// 保存後に読み直した設定。テーマは dark のまま
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 		Assert.Equal("dark", reload.Config.Settings.Theme);
 		Assert.True(Directory.EnumerateFiles(AppPaths.GetBackupDirectory(AppPaths.DefaultDataDir)).Any());
 	}
@@ -136,7 +136,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_supplies_default_external_browser_settings()
 	{
 		// 外部ブラウザ項目の無い初期設定。コマンドは空
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		Assert.Equal("default", result.Config.Settings.ExternalBrowser.Mode);
@@ -150,7 +150,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_supplies_default_context_menu_settings()
 	{
 		// コンテキストメニューの初期設定。エディタ側の非表示は空
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		Assert.Contains("copy", result.Config.Settings.ContextMenu.EditorOrder);
@@ -165,10 +165,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_normalizes_context_menu_order_and_hidden_items()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 未知の項目と重複を含む並びと非表示を渡した保存結果
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"contextMenu":{"editorOrder":["copy","unknown","copy"],"editorHidden":["copy","unknown","copy"]}}""")
 				.RootElement);
@@ -188,7 +188,7 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_places_appended_paste_plain_after_paste()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 		// 正規化の基準にする既定の並び。pastePlain の位置を見る
 		List<string> defaults = new ContextMenuSettings().EditorOrder;
 		// pastePlain を除いて末尾へ足した並び。保存後は既定の位置へ戻る
@@ -199,7 +199,7 @@ public class ConfigStoreTests : IDisposable
 			+ "}}";
 
 		// 末尾へ足した並びを保存した結果。失敗時は Message に理由がある
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(payload).RootElement);
 
 		Assert.True(update.Success, update.Message);
@@ -220,11 +220,11 @@ public class ConfigStoreTests : IDisposable
 	public void UpdateSettings_persists_custom_external_browser_settings()
 	{
 		// カスタムコマンドを載せる前の初期設定
-		LoadConfigResult load = _configStore.Load();
+		LoadConfigResult load = CONFIG_STORE.Load();
 		Assert.True(load.Success, load.Message);
 
 		// 引用符付き引数を含むカスタムコマンドの保存結果
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"externalBrowser":{"mode":"custom","customCommand":"firefox -p \"MyProfile_TMSystems\""}}""")
 				.RootElement);
@@ -240,15 +240,15 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_session_restore_preference()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 起動時復元をオンにした保存結果。再読込でもオンのまま
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"restoreSessionOnStartup":true}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
 		Assert.True(update.Config?.Settings.RestoreSessionOnStartup);
-		Assert.True(_configStore.Load().Config.Settings.RestoreSessionOnStartup);
+		Assert.True(CONFIG_STORE.Load().Config.Settings.RestoreSessionOnStartup);
 	}
 
 	/// <summary>
@@ -263,11 +263,11 @@ public class ConfigStoreTests : IDisposable
 			"""{"schemaVersion":6,"settings":{}}""");
 
 		// 復元項目の無い設定を現行スキーマへ読んだ結果。復元はオフ
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		Assert.False(result.Config.Settings.RestoreSessionOnStartup);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, result.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, result.Config.SchemaVersion);
 	}
 
 	/// <summary>
@@ -282,7 +282,7 @@ public class ConfigStoreTests : IDisposable
 			"""{"schemaVersion":7,"settings":{}}""");
 
 		// 様式の無い設定を読んだ結果。live-preview と、欠けていた既定が入る
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		Assert.Equal("live-preview", result.Config.Settings.Export.Style);
@@ -307,17 +307,17 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_code_font_family()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 指定したコード用フォントの保存結果。再読込でも同じ文字列
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"codeFontFamily":"\"HackGen Console NF\", monospace"}"""
 			).RootElement);
 
 		Assert.True(update.Success, update.Message);
 		Assert.Equal("\"HackGen Console NF\", monospace", update.Config?.Settings.CodeFontFamily);
-		Assert.Equal("\"HackGen Console NF\", monospace", _configStore.Load().Config.Settings.CodeFontFamily);
+		Assert.Equal("\"HackGen Console NF\", monospace", CONFIG_STORE.Load().Config.Settings.CodeFontFamily);
 	}
 
 	/// <summary>
@@ -326,10 +326,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_image_border()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 幅、色、ホバー幅、ホバー色を渡した保存結果
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"imageBorder":{"width":2,"color":"#444444","hoverWidth":5,"hoverColor":"#2563eb"}}"""
 			).RootElement);
@@ -347,10 +347,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_rejects_invalid_image_border_color()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 範囲外の幅と16進でない色を渡した保存結果。更新自体は成功し、値は既定へ戻る
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"imageBorder":{"color":"red","hoverColor":"url(x)","width":99}}"""
 			).RootElement);
@@ -367,10 +367,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_blank_code_font_family_falls_back_to_default()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 空白だけのフォントを渡した保存結果。コンソール系の既定へ戻る
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"codeFontFamily":"   "}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
@@ -383,15 +383,15 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_export_style()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// clean を渡した保存結果。再読込でも clean のまま
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"export":{"style":"clean"}}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
 		Assert.Equal("clean", update.Config?.Settings.Export.Style);
-		Assert.Equal("clean", _configStore.Load().Config.Settings.Export.Style);
+		Assert.Equal("clean", CONFIG_STORE.Load().Config.Settings.Export.Style);
 	}
 
 	/// <summary>
@@ -400,10 +400,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_outline_side_and_export_outline()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// アウトラインと書き出しアウトラインの配置を渡した保存結果。様式は渡していない
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse(
 				"""{"outline":{"visible":false,"side":"left","width":1200},"export":{"outline":{"enabled":false,"side":"left"}}}"""
 			).RootElement);
@@ -416,7 +416,7 @@ public class ConfigStoreTests : IDisposable
 		Assert.Equal("left", update.Config?.Settings.Export.Outline.Side);
 
 		// 保存後に読み直した設定。渡していない様式は live-preview のまま
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 		Assert.False(reload.Config.Settings.Outline.Visible);
 		Assert.Equal("left", reload.Config.Settings.Outline.Side);
 		Assert.Equal(1200, reload.Config.Settings.Outline.Width);
@@ -432,10 +432,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_restores_default_for_invalid_outline_width()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 範囲外の幅を渡した保存結果。幅は 300 へ戻る
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"outline":{"width":9999}}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
@@ -466,12 +466,12 @@ public class ConfigStoreTests : IDisposable
 			"""{"schemaVersion":8,"settings":{"outline":{"side":"left"}}}""");
 
 		// 表示指定の無い既存設定を移行した読込結果。アウトラインは非表示のまま
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		Assert.False(result.Config.Settings.Outline.Visible);
 		Assert.Equal("left", result.Config.Settings.Outline.Side);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, result.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, result.Config.SchemaVersion);
 
 		// ファイルへ残った移行後の設定。表示は false のまま
 		AppConfigDocument persisted = JsonFileHelper.Read<AppConfigDocument>(AppPaths.GetConfigPath(AppPaths.DefaultDataDir));
@@ -484,12 +484,12 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void ResetSettingItem_restores_outline_startup_visibility()
 	{
-		_configStore.Load();
-		_configStore.UpdateSettings(
+		CONFIG_STORE.Load();
+		CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"outline":{"visible":false}}""").RootElement);
 
 		// outline.visible を初期化した結果。起動時の表示は true へ戻る
-		SaveConfigResult reset = _configStore.ResetSettingItem("outline.visible");
+		SaveConfigResult reset = CONFIG_STORE.ResetSettingItem("outline.visible");
 
 		Assert.True(reset.Success, reset.Message);
 		Assert.True(reset.Config?.Settings.Outline.Visible);
@@ -502,7 +502,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_fills_default_list_numbering()
 	{
 		// 採番ルールの無い設定を読んだ結果
-		LoadConfigResult result = _configStore.Load();
+		LoadConfigResult result = CONFIG_STORE.Load();
 
 		Assert.True(result.Success, result.Message);
 		// 読み込んだ採番ルール
@@ -523,17 +523,17 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_persists_list_numbering_level()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 第 2 階層の文字種だけを全角数字にした保存結果
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"listNumbering":{"level2":{"kind":"fullwidth-decimal"}}}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
 		Assert.Equal("fullwidth-decimal", update.Config?.Settings.ListNumbering.Level2.Kind);
 		Assert.Equal("paren", update.Config?.Settings.ListNumbering.Level2.Enclosure);
 		Assert.Equal("decimal", update.Config?.Settings.ListNumbering.Level1.Kind);
-		Assert.Equal("fullwidth-decimal", _configStore.Load().Config.Settings.ListNumbering.Level2.Kind);
+		Assert.Equal("fullwidth-decimal", CONFIG_STORE.Load().Config.Settings.ListNumbering.Level2.Kind);
 	}
 
 	/// <summary>
@@ -542,10 +542,10 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void UpdateSettings_rejects_unknown_list_numbering_values()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 
 		// 未知の文字種と、大文字違いの囲みを渡した保存結果
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"listNumbering":{"level4":{"kind":"greek","enclosure":"PAREN"}}}""").RootElement);
 
 		Assert.True(update.Success, update.Message);
@@ -559,18 +559,18 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void ResetSettingItem_restores_list_numbering_level()
 	{
-		_configStore.Load();
-		_configStore.UpdateSettings(
+		CONFIG_STORE.Load();
+		CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"listNumbering":{"level3":{"kind":"upper-alpha","enclosure":"fullwidth-paren"}}}""").RootElement);
 
 		// 文字種だけを戻した結果。囲みは変更後のまま
-		SaveConfigResult kindReset = _configStore.ResetSettingItem("listNumbering.level3.kind");
+		SaveConfigResult kindReset = CONFIG_STORE.ResetSettingItem("listNumbering.level3.kind");
 		Assert.True(kindReset.Success, kindReset.Message);
 		Assert.Equal("circled", kindReset.Config?.Settings.ListNumbering.Level3.Kind);
 		Assert.Equal("fullwidth-paren", kindReset.Config?.Settings.ListNumbering.Level3.Enclosure);
 
 		// 囲みも戻した結果。両方が既定
-		SaveConfigResult enclosureReset = _configStore.ResetSettingItem("listNumbering.level3.enclosure");
+		SaveConfigResult enclosureReset = CONFIG_STORE.ResetSettingItem("listNumbering.level3.enclosure");
 		Assert.True(enclosureReset.Success, enclosureReset.Message);
 		Assert.Equal("none", enclosureReset.Config?.Settings.ListNumbering.Level3.Enclosure);
 	}
@@ -582,11 +582,11 @@ public class ConfigStoreTests : IDisposable
 	public void UpdateCustomDecorations_persists_japanese_rule()
 	{
 		// 装飾を置き換える前の初期設定。既定の下線が1件ある
-		LoadConfigResult load = _configStore.Load();
+		LoadConfigResult load = CONFIG_STORE.Load();
 		Assert.True(load.Success, load.Message);
 
 		// 日本語名のルール1件で置き換えた保存結果
-		SaveConfigResult update = _configStore.UpdateCustomDecorations(
+		SaveConfigResult update = CONFIG_STORE.UpdateCustomDecorations(
 		[
 			// パターンとクラス名を持つ日本語の装飾。有効のまま保存する
 			new CustomDecorationRule
@@ -612,7 +612,7 @@ public class ConfigStoreTests : IDisposable
 		Assert.Equal("tms-important-ja", rule.CssClass);
 
 		// 再読込した設定。ルール名が残る
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 		Assert.Equal("重要・要確認", Assert.Single(reload.Config.CustomDecorations).Name);
 	}
 
@@ -623,18 +623,18 @@ public class ConfigStoreTests : IDisposable
 	public void UpdateCustomDecorations_keeps_explicitly_empty_list()
 	{
 		// 空リストで置き換える前の初期設定。既定の下線がある
-		LoadConfigResult load = _configStore.Load();
+		LoadConfigResult load = CONFIG_STORE.Load();
 		Assert.True(load.Success, load.Message);
 
 		// 空リストを明示して保存した結果。既定の下線は復活しない
-		SaveConfigResult update = _configStore.UpdateCustomDecorations([]);
+		SaveConfigResult update = CONFIG_STORE.UpdateCustomDecorations([]);
 
 		Assert.True(update.Success, update.Message);
 		Assert.Empty(update.Config?.CustomDecorations ?? []);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, update.Config?.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, update.Config?.SchemaVersion);
 
 		// 再読込した設定。装飾は空のまま
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 		Assert.Empty(reload.Config.CustomDecorations);
 	}
 
@@ -645,25 +645,25 @@ public class ConfigStoreTests : IDisposable
 	public void Load_applies_pending_installer_data_dir_migration()
 	{
 		// 移行元になる初期設定。この時点の data が移動元
-		LoadConfigResult initial = _configStore.Load();
+		LoadConfigResult initial = CONFIG_STORE.Load();
 		Assert.True(initial.Success, initial.Message);
 
 		// 移行後も残る dark を書いた保存結果
-		SaveConfigResult saveResult = _configStore.UpdateSettings(
+		SaveConfigResult saveResult = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
 		Assert.True(saveResult.Success, saveResult.Message);
 
 		// インストーラが移す元の data。dark の設定がここにある
 		string oldDataDir = AppPaths.DefaultDataDir;
 		// インストーラが指示する移動先。まだ設定は無い
-		string newDataDir = Path.Combine(_tempRoot, "installer-updated-data");
+		string newDataDir = Path.Combine(TEMP_ROOT, "installer-updated-data");
 		Directory.CreateDirectory(newDataDir);
 
 		// 移動先と、まだ空になっていない移行元を同時に指すブートストラップ
-		_bootstrapConfigStore.Save(new BootstrapConfigDocument
+		BOOTSTRAP_CONFIG_STORE.Save(new BootstrapConfigDocument
 		{
 			// 現行のブートストラップスキーマ。古い版のままでは移行指示を読まない
-			SchemaVersion             = BootstrapConfigStore.CurrentSchemaVersion,
+			SchemaVersion             = BootstrapConfigStore.CURRENT_SCHEMA_VERSION,
 			// 移行後に設定を置く data
 			DataDir                   = newDataDir,
 			// 設定をコピーする元。成功後は空になる
@@ -671,12 +671,12 @@ public class ConfigStoreTests : IDisposable
 		});
 
 		// 移行指示を適用した読込結果。テーマは dark のまま
-		LoadConfigResult migrated = _configStore.Load();
+		LoadConfigResult migrated = CONFIG_STORE.Load();
 
 		Assert.True(migrated.Success, migrated.Message);
 		Assert.Equal("dark", migrated.Config.Settings.Theme);
 		Assert.True(File.Exists(AppPaths.GetConfigPath(newDataDir)));
-		Assert.Equal(string.Empty, _bootstrapConfigStore.Load().PendingMigrationSourceDir);
+		Assert.Equal(string.Empty, BOOTSTRAP_CONFIG_STORE.Load().PendingMigrationSourceDir);
 	}
 
 	/// <summary>
@@ -686,21 +686,21 @@ public class ConfigStoreTests : IDisposable
 	public void Load_migrates_legacy_default_replace_shortcut_to_ctrl_r()
 	{
 		// スキーマ1へ戻し、置換を当時の既定 Ctrl+H にした設定。ファイルへ書いてから読み直す
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 1;
 		config.Settings.Keybindings.Replace = "Ctrl+H";
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 移行後の読込。スキーマは現行、置換は Ctrl+R
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.True(reload.Success);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, reload.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, reload.Config.SchemaVersion);
 		Assert.Equal("Ctrl+R", reload.Config.Settings.Keybindings.Replace);
 
 		// ファイルへ残った移行後の設定。バックアップとは別
 		AppConfigDocument persisted = JsonFileHelper.Read<AppConfigDocument>(AppPaths.GetConfigPath(AppPaths.DefaultDataDir));
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, persisted.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, persisted.SchemaVersion);
 		Assert.Equal("Ctrl+R", persisted.Settings.Keybindings.Replace);
 		Assert.True(Directory.EnumerateFiles(AppPaths.GetBackupDirectory(AppPaths.DefaultDataDir)).Any());
 	}
@@ -712,16 +712,16 @@ public class ConfigStoreTests : IDisposable
 	public void Load_preserves_custom_replace_shortcut_during_schema_migration()
 	{
 		// スキーマ1でも独自の Ctrl+Alt+R を残す設定
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 1;
 		config.Settings.Keybindings.Replace = "Ctrl+Alt+R";
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 移行後の読込。独自の置換ショートカットは変わらない
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.True(reload.Success);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, reload.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, reload.Config.SchemaVersion);
 		Assert.Equal("Ctrl+Alt+R", reload.Config.Settings.Keybindings.Replace);
 	}
 
@@ -732,16 +732,16 @@ public class ConfigStoreTests : IDisposable
 	public void Load_migrates_windows_reserved_unsplit_shortcut()
 	{
 		// スキーマ2へ戻し、分割解除を予約済みの Ctrl+Shift+0 にした設定
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 2;
 		config.Settings.Keybindings.Unsplit = "Ctrl+Shift+0";
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 予約を避けて Ctrl+Shift+U へ移行した読込
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.True(reload.Success);
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, reload.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, reload.Config.SchemaVersion);
 		Assert.Equal("Ctrl+Shift+U", reload.Config.Settings.Keybindings.Unsplit);
 
 		// ファイルへ残った移行後の分割解除。Ctrl+Shift+U のまま
@@ -756,13 +756,13 @@ public class ConfigStoreTests : IDisposable
 	public void Load_preserves_custom_unsplit_shortcut_during_schema_migration()
 	{
 		// スキーマ2でも独自の Ctrl+Alt+U を残す設定
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 2;
 		config.Settings.Keybindings.Unsplit = "Ctrl+Alt+U";
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 移行後の読込。独自の分割解除は変わらない
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.Equal("Ctrl+Alt+U", reload.Config.Settings.Keybindings.Unsplit);
 	}
@@ -774,15 +774,15 @@ public class ConfigStoreTests : IDisposable
 	public void Load_migrates_legacy_empty_custom_decorations_to_default_rule()
 	{
 		// スキーマ3へ戻し、装飾を空にした設定。空は未設定として既定の下線へ補う
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 3;
 		config.CustomDecorations.Clear();
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 空の装飾を既定の下線1件へ補った読込
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
-		Assert.Equal(ConfigStore.CurrentSchemaVersion, reload.Config.SchemaVersion);
+		Assert.Equal(ConfigStore.CURRENT_SCHEMA_VERSION, reload.Config.SchemaVersion);
 		// 補われた既定の下線。パターンは新しい記法
 		CustomDecorationRule rule = Assert.Single(reload.Config.CustomDecorations);
 		Assert.Equal("下線", rule.Name);
@@ -796,7 +796,7 @@ public class ConfigStoreTests : IDisposable
 	public void Load_migrates_legacy_default_underline_pattern_without_changing_custom_rule()
 	{
 		// スキーマ4の下線と、同じチルダパターンの独自ルールを並べた設定
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.SchemaVersion = 4;
 		config.CustomDecorations =
 		[
@@ -832,7 +832,7 @@ public class ConfigStoreTests : IDisposable
 		JsonFileHelper.WriteAtomic(AppPaths.GetConfigPath(AppPaths.DefaultDataDir), config);
 
 		// 下線だけパターンを替えた読込。独自ルールのパターンは残る
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.Equal("_v(.+?)_v", reload.Config.CustomDecorations[0].Pattern);
 		Assert.False(reload.Config.CustomDecorations[0].Enabled);
@@ -845,8 +845,8 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void MigrateDataDir_copies_config_and_updates_bootstrap_pointer()
 	{
-		_configStore.Load();
-		_configStore.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"light"}""").RootElement);
+		CONFIG_STORE.Load();
+		CONFIG_STORE.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"light"}""").RootElement);
 		// 設定に加え、セッションとノート表示位置も移ることを見るため、両方のファイルを置いてから移す
 		File.WriteAllText(
 			AppPaths.GetSessionPath(AppPaths.DefaultDataDir),
@@ -856,9 +856,9 @@ public class ConfigStoreTests : IDisposable
 			"""{"schemaVersion":1,"entries":[{"filePath":"C:\\docs\\one.md","anchor":10}]}""");
 
 		// 移す先。まだ存在しない
-		string newDataDir = Path.Combine(_tempRoot, "custom-data");
+		string newDataDir = Path.Combine(TEMP_ROOT, "custom-data");
 		// 設定、セッション、表示位置を移した結果。失敗時は Success が false
-		MigrateDataDirResult migrateResult = _configStore.MigrateDataDir(newDataDir);
+		MigrateDataDirResult migrateResult = CONFIG_STORE.MigrateDataDir(newDataDir);
 
 		Assert.True(migrateResult.Success);
 		Assert.Equal(newDataDir, migrateResult.DataDir);
@@ -869,11 +869,11 @@ public class ConfigStoreTests : IDisposable
 		Assert.Contains("one.md", File.ReadAllText(AppPaths.GetNoteViewPositionsPath(newDataDir)));
 
 		// 移動後のブートストラップ。DataDir が新しい場所を指す
-		BootstrapConfigDocument bootstrap = _bootstrapConfigStore.Load();
+		BootstrapConfigDocument bootstrap = BOOTSTRAP_CONFIG_STORE.Load();
 		Assert.Equal(newDataDir, bootstrap.DataDir);
 
 		// 新しい場所から読み直した設定。テーマは light のまま
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 		Assert.Equal("light", reload.Config.Settings.Theme);
 	}
 
@@ -883,17 +883,17 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void Load_does_not_recreate_missing_custom_data_directory()
 	{
-		_configStore.Load();
+		CONFIG_STORE.Load();
 		// 一度移した data。直後に名前を変えて欠落させる
-		string customDataDir = Path.Combine(_tempRoot, "custom-data");
-		Assert.True(_configStore.MigrateDataDir(customDataDir).Success);
+		string customDataDir = Path.Combine(TEMP_ROOT, "custom-data");
+		Assert.True(CONFIG_STORE.MigrateDataDir(customDataDir).Success);
 
 		// 改名後の実体。読込はこちらを探さない
-		string renamedDataDir = Path.Combine(_tempRoot, "custom-data-renamed");
+		string renamedDataDir = Path.Combine(TEMP_ROOT, "custom-data-renamed");
 		Directory.Move(customDataDir, renamedDataDir);
 
 		// 欠落した data の読込。Success は false で、元のパスは作られない
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.False(reload.Success);
 		Assert.Contains("dataDir が見つかりません", reload.Message);
@@ -907,7 +907,7 @@ public class ConfigStoreTests : IDisposable
 	public void ResetAllSettings_keeps_window_and_custom_data()
 	{
 		// 初期化後も残すウィンドウ幅、装飾、最近使ったファイルを載せた設定。テーマは後で dark にする
-		AppConfigDocument config = _configStore.Load().Config;
+		AppConfigDocument config = CONFIG_STORE.Load().Config;
 		config.Window.Width = 1200;
 		config.CustomDecorations.Clear();
 		// 初期化後も残す独自装飾。名前、パターン、クラスの3つを明示する
@@ -918,15 +918,15 @@ public class ConfigStoreTests : IDisposable
 		config.RecentFiles.Add("C:\\sample.md");
 
 		// 幅と装飾と最近使ったファイルを書いた保存。失敗すると初期化の前提が崩れる
-		SaveConfigResult initialSave = _configStore.Save(config);
+		SaveConfigResult initialSave = CONFIG_STORE.Save(config);
 		Assert.True(initialSave.Success, initialSave.Message);
 
 		// 初期化で system へ戻ることを見るための dark
-		SaveConfigResult themeSave = _configStore.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
+		SaveConfigResult themeSave = CONFIG_STORE.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
 		Assert.True(themeSave.Success, themeSave.Message);
 
 		// 全設定を初期化した結果。幅、装飾、最近使ったファイルは残る
-		SaveConfigResult resetResult = _configStore.ResetAllSettings();
+		SaveConfigResult resetResult = CONFIG_STORE.ResetAllSettings();
 
 		Assert.True(resetResult.Success, resetResult.Message);
 		Assert.Equal(1200, resetResult.Config?.Window.Width);
@@ -942,16 +942,16 @@ public class ConfigStoreTests : IDisposable
 	[Fact]
 	public void Load_recovers_from_backup_when_config_is_corrupted()
 	{
-		_configStore.Load();
-		_configStore.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
-		_configStore.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"light"}""").RootElement);
+		CONFIG_STORE.Load();
+		CONFIG_STORE.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"dark"}""").RootElement);
+		CONFIG_STORE.UpdateSettings(System.Text.Json.JsonDocument.Parse("""{"theme":"light"}""").RootElement);
 
 		// 壊す対象の設定ファイル。light の保存の直後に不正な JSON へする
 		string configPath = AppPaths.GetConfigPath(AppPaths.DefaultDataDir);
 		File.WriteAllText(configPath, "{ invalid json");
 
 		// バックアップから復旧した読込。RecoveredFromBackup が true で、テーマは dark
-		LoadConfigResult reload = _configStore.Load();
+		LoadConfigResult reload = CONFIG_STORE.Load();
 
 		Assert.True(reload.Success);
 		Assert.True(reload.RecoveredFromBackup);

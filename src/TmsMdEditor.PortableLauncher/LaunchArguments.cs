@@ -15,7 +15,7 @@ internal static class LaunchArguments
 	/// <summary>
 	/// Windows の既定アプリ名として使う FileDescription / ProductName
 	/// </summary>
-	public const string DisplayName = "TMS-MDEditor.portable";
+	public const string DISPLAY_NAME = "TMS-MDEditor.portable";
 
 	/// <summary>
 	/// 本体へ転送する引数を返す。存在するファイルは絶対パスにする

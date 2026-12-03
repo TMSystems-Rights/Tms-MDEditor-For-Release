@@ -19,27 +19,27 @@ internal static partial class Program
 	/// <summary>
 	/// 本体 exe を置くフォルダ名。ZIP 直下のこの名前だけを探す
 	/// </summary>
-	private const string AppFolderName = "app";
+	private const string APP_FOLDER_NAME = "app";
 
 	/// <summary>
 	/// 起動する本体のファイル名。AppFolderName の直下に無いと起動しない
 	/// </summary>
-	private const string AppExeFileName = "TmsMdEditor.exe";
+	private const string APP_EXE_FILE_NAME = "TmsMdEditor.exe";
 
 	/// <summary>
 	/// 起動失敗ダイアログのタイトル。本体ウィンドウと同じ表示名
 	/// </summary>
-	private const string WindowTitle = "TMS-MDEditor";
+	private const string WINDOW_TITLE = "TMS-MDEditor";
 
 	/// <summary>
 	/// MessageBoxW のボタン指定。OK のみ
 	/// </summary>
-	private const uint MbOk = 0x00000000;
+	private const uint MB_OK = 0x00000000;
 
 	/// <summary>
 	/// MessageBoxW のアイコン指定。エラー。MbOk と合わせて渡す
 	/// </summary>
-	private const uint MbIconError = 0x00000010;
+	private const uint MB_ICON_ERROR = 0x00000010;
 
 	/// <summary>
 	/// app\TmsMdEditor.exe を作業フォルダ付きで起動し、引数を絶対パスへ整えて渡す
@@ -52,14 +52,14 @@ internal static partial class Program
 		// stub 自身の配置ディレクトリ。ZIP を展開した直下
 		string baseDirectory = AppContext.BaseDirectory;
 		// 本体を置く app フォルダ。ここに exe が無いと起動しない
-		string appDirectory = Path.Combine(baseDirectory, AppFolderName);
+		string appDirectory = Path.Combine(baseDirectory, APP_FOLDER_NAME);
 		// 起動する本体の絶対パス。ファイルが無いときは 1 で戻る
-		string appExePath = Path.Combine(appDirectory, AppExeFileName);
+		string appExePath = Path.Combine(appDirectory, APP_EXE_FILE_NAME);
 
 		// 本体 exe が無いとき。ダイアログを出して 1 で戻る
 		if (!File.Exists(appExePath))
 		{
-			ShowError("本体が見つかりません。フォルダごと移動してください。\n" + AppFolderName + "\\" + AppExeFileName);
+			ShowError("本体が見つかりません。フォルダごと移動してください。\n" + APP_FOLDER_NAME + "\\" + APP_EXE_FILE_NAME);
 			return 1;
 		}
 
@@ -106,7 +106,7 @@ internal static partial class Program
 	/// <param name="message">ダイアログ本文。空でもウィンドウは出す</param>
 	private static void ShowError(string message)
 	{
-		_ = MessageBoxW(nint.Zero, message, WindowTitle, MbOk | MbIconError);
+		_ = MessageBoxW(nint.Zero, message, WINDOW_TITLE, MB_OK | MB_ICON_ERROR);
 	}
 
 	/// <summary>

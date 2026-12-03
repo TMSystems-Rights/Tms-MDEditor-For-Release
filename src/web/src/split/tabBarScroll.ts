@@ -50,7 +50,7 @@ export type HorizontalScrollerLike = ScrollMetricsLike & HorizontalBoxLike;
  * @param event - ホイール差分。Ctrl の有無はこの関数では見ない
  * @returns 横方向へ足すスクロール量。正は右
  */
-export function getTabBarWheelScrollDelta(event: WheelDeltaLike): number {
+export function GetTabBarWheelScrollDelta(event: WheelDeltaLike): number {
 	return Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
 }
 
@@ -61,24 +61,24 @@ export function getTabBarWheelScrollDelta(event: WheelDeltaLike): number {
  * @param event - ホイール差分
  * @returns スクロール位置を変えた場合 true
  */
-export function applyTabBarWheelScroll(tabBar: ScrollMetricsLike, event: WheelDeltaLike): boolean {
+export function ApplyTabBarWheelScroll(tabBar: ScrollMetricsLike, event: WheelDeltaLike): boolean {
 	// Ctrl 付き、または内容が可視幅に収まっている。片方だけでも位置は変えない
 	if (event.ctrlKey || tabBar.scrollWidth <= tabBar.clientWidth) {
 		return false;
 	}
 
 	// 横へ足す量。縦ホイールの方が大きければ縦の差分を使う。単位は CSS ピクセル
-	const delta = getTabBarWheelScrollDelta(event);
+	const DELTA = GetTabBarWheelScrollDelta(event);
 	// 差分が 0 なら位置は変わらない
-	if (delta === 0) {
+	if (DELTA === 0) {
 		return false;
 	}
 
 	// 右端までスクロールした位置。内容幅から可視幅を引く。単位は CSS ピクセル
-	const maxScroll   = tabBar.scrollWidth - tabBar.clientWidth;
+	const MAX_SCROLL  = tabBar.scrollWidth - tabBar.clientWidth;
 	// 0 から右端までに収めた次の位置。はみ出した差分は捨てる
-	const nextScroll  = Math.min(maxScroll, Math.max(0, tabBar.scrollLeft + delta));
-	tabBar.scrollLeft = nextScroll;
+	const NEXT_SCROLL = Math.min(MAX_SCROLL, Math.max(0, tabBar.scrollLeft + DELTA));
+	tabBar.scrollLeft = NEXT_SCROLL;
 	return true;
 }
 
@@ -89,7 +89,7 @@ export function applyTabBarWheelScroll(tabBar: ScrollMetricsLike, event: WheelDe
  * @param element - 見せたい要素の画面上の左右
  * @returns 適用すべき `scrollLeft`。単位は CSS ピクセル
  */
-export function computeTabRevealScrollLeft(scroller: HorizontalScrollerLike, element: HorizontalBoxLike): number {
+export function ComputeTabRevealScrollLeft(scroller: HorizontalScrollerLike, element: HorizontalBoxLike): number {
 	// タブの左が容器より左。見切れを戻すため scrollLeft を減らす
 	if (element.left < scroller.left) {
 		return scroller.scrollLeft - (scroller.left - element.left);
@@ -109,12 +109,12 @@ export function computeTabRevealScrollLeft(scroller: HorizontalScrollerLike, ele
  * @param scroller - スクロールするタブバー
  * @param element - 表示したいタブ
  */
-export function revealElementInHorizontalScroller(scroller: HTMLElement, element: HTMLElement): void {
+export function RevealElementInHorizontalScroller(scroller: HTMLElement, element: HTMLElement): void {
 	// 容器の画面上の矩形。左右の比較に使う
-	const scrollerBox   = scroller.getBoundingClientRect();
+	const SCROLLER_BOX  = scroller.getBoundingClientRect();
 	// 見せたいタブの画面上の矩形
-	const elementBox    = element.getBoundingClientRect();
-	scroller.scrollLeft = computeTabRevealScrollLeft(
+	const ELEMENT_BOX   = element.getBoundingClientRect();
+	scroller.scrollLeft = ComputeTabRevealScrollLeft(
 		// 計算へ渡す容器の寸法と画面上の左右。DOM 要素そのものは渡さない
 		{
 			// 現在の横スクロール位置。単位は CSS ピクセル
@@ -124,10 +124,10 @@ export function revealElementInHorizontalScroller(scroller: HTMLElement, element
 			// 可視幅。単位は CSS ピクセル
 			clientWidth: scroller.clientWidth,
 			// 容器左端のビューポート X
-			left: scrollerBox.left,
+			left: SCROLLER_BOX.left,
 			// 容器右端のビューポート X
-			right: scrollerBox.right
+			right: SCROLLER_BOX.right
 		},
-		elementBox
+		ELEMENT_BOX
 	);
 }

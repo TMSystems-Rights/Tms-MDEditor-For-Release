@@ -21,12 +21,12 @@ class CaretBlinkController {
 
 	/**
 	 * 対象ビューを保持する。生成時点でフォーカス済みなら点滅を開始する
-	 * @param view - 点滅対象のエディタ。DOM の class をこのビューへ付ける
+	 * @param VIEW - 点滅対象のエディタ。DOM の class をこのビューへ付ける
 	 */
-	public constructor(private readonly view: EditorView) {
+	public constructor(private readonly VIEW: EditorView) {
 		// 生成時点でフォーカスがあるときだけ点滅を始める。未フォーカスではタイマーを持たない
-		if (this.view.hasFocus) {
-			this.startBlink();
+		if (this.VIEW.hasFocus) {
+			this.StartBlink();
 		}
 	}
 
@@ -38,7 +38,7 @@ class CaretBlinkController {
 	public update(update: ViewUpdate): void {
 		// 選択が動いたフレームはキャレットを表示へ戻す。消灯中に移動すると、次の点灯まで位置が見えない
 		if (update.selectionSet) {
-			this.showCaret();
+			this.ShowCaret();
 		}
 
 		// フォーカスが変わっていない更新では、点滅の開始も停止もしない
@@ -48,39 +48,39 @@ class CaretBlinkController {
 
 		// フォーカスを得たとき点滅を始める。失ったときはこの分岐に入らず、タイマーを止めて表示へ戻す
 		if (update.view.hasFocus) {
-			this.startBlink();
+			this.StartBlink();
 			return;
 		}
 
-		this.stopBlink();
-		this.showCaret();
+		this.StopBlink();
+		this.ShowCaret();
 	}
 
 	/**
 	 * 破棄時にタイマーを止め、キャレットを表示へ戻す
 	 */
 	public destroy(): void {
-		this.stopBlink();
-		this.showCaret();
+		this.StopBlink();
+		this.ShowCaret();
 	}
 
 	/**
 	 * 点滅タイマーを開始する
 	 * 既存のタイマーがあれば止めてから、半周期ごとに class を切り替える
 	 */
-	private startBlink(): void {
-		this.stopBlink();
-		this.showCaret();
+	private StartBlink(): void {
+		this.StopBlink();
+		this.ShowCaret();
 		// 半周期ごとに隠す class を反転する。停止は stopBlink がこのタイマーを捨てるまで続く
 		this.timer = setInterval(() => {
-			this.view.dom.classList.toggle(CARET_HIDDEN_CLASS);
+			this.VIEW.dom.classList.toggle(CARET_HIDDEN_CLASS);
 		}, CARET_BLINK_HALF_CYCLE_MS);
 	}
 
 	/**
 	 * 点滅タイマーを止める。タイマーが無いときは何もしない
 	 */
-	private stopBlink(): void {
+	private StopBlink(): void {
 		// 停止中（null）は解除しない。二重に clearInterval しない
 		if (this.timer === null) {
 			return;
@@ -94,21 +94,21 @@ class CaretBlinkController {
 	/**
 	 * キャレットを隠す class を外し、表示状態に戻す
 	 */
-	private showCaret(): void {
-		this.view.dom.classList.remove(CARET_HIDDEN_CLASS);
+	private ShowCaret(): void {
+		this.VIEW.dom.classList.remove(CARET_HIDDEN_CLASS);
 	}
 }
 
 /** 点滅プラグインのインスタンス。define の結果を共有し、呼び出しごとに作り直さない */
-const caretBlinkPlugin = ViewPlugin.define((view) => new CaretBlinkController(view));
+const CARET_BLINK_PLUGIN = ViewPlugin.define((view) => new CaretBlinkController(view));
 
 /**
  * キャレット点滅用の Extension を返す
  * 返るプラグインはモジュール内で 1 つを共有する
  * @returns エディタへ渡す Extension
  */
-export function createCaretBlinkExtension() {
-	return caretBlinkPlugin;
+export function CreateCaretBlinkExtension() {
+	return CARET_BLINK_PLUGIN;
 }
 
 export { CARET_HIDDEN_CLASS };

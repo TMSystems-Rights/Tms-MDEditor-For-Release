@@ -16,9 +16,9 @@ import { EditorView, type MouseSelectionStyle } from '@codemirror/view';
  * 行末の改行は含めない。キャレットは選択した行の末尾に置く
  * @returns 既定のマウス選択より優先する Extension
  */
-export function createTripleClickSelectionExtension(): Extension {
+export function CreateTripleClickSelectionExtension(): Extension {
 	// 既定のマウス選択より前に、トリプルクリックの行選択を置く
-	return Prec.high(EditorView.mouseSelectionStyle.of(tripleClickMouseSelectionStyle));
+	return Prec.high(EditorView.mouseSelectionStyle.of(TripleClickMouseSelectionStyle));
 }
 
 /**
@@ -27,7 +27,7 @@ export function createTripleClickSelectionExtension(): Extension {
  * @param event - マウスダウン。左ボタンかつ detail が 3 未満のときは対象外
  * @returns 行選択スタイル。左ボタンのトリプルクリック以上でないときは null
  */
-export function tripleClickMouseSelectionStyle(view: EditorView, event: MouseEvent): MouseSelectionStyle | null {
+export function TripleClickMouseSelectionStyle(view: EditorView, event: MouseEvent): MouseSelectionStyle | null {
 	// 左ボタンでない、または detail が 3 未満なら既定の選択へ返す。いずれか一方でも行選択にはしない
 	if (event.button !== 0 || event.detail < 3) {
 		return null;
@@ -70,24 +70,24 @@ export function tripleClickMouseSelectionStyle(view: EditorView, event: MouseEve
 		 */
 		get(currentEvent, extend, multiple) {
 			// いまの座標の文書位置と側。座標が取れないときは null で、開始位置を使う
-			const current    = view.posAndSideAtCoords({ x: currentEvent.clientX, y: currentEvent.clientY }, false);
+			const CURRENT     = view.posAndSideAtCoords({ x: currentEvent.clientX, y: currentEvent.clientY }, false);
 			// 選択の終点に使う文書オフセット（文字）。座標が取れなければ押し始めの位置
-			const currentPos = current?.pos ?? start.pos;
+			const CURRENT_POS = CURRENT?.pos ?? start.pos;
 			// 開始行から現在行まで、行末改行を含めない範囲。同一行ではその行の内容だけ
-			const lineRange  = selectionForTripleClick(view.state, start.pos, currentPos);
+			const LINE_RANGE  = SelectionForTripleClick(view.state, start.pos, CURRENT_POS);
 			// 拡張のときは、開始時の選択を現在行の内容まで広げる。追加選択は見ない
 			if (extend) {
 				// 現在位置の行内容。空行は行頭の空キャレット
-				const clickedLine = selectionRangeForLine(view.state, currentPos);
-				return startSelection.replaceRange(startSelection.main.extend(clickedLine.from, clickedLine.to));
+				const CLICKED_LINE = SelectionRangeForLine(view.state, CURRENT_POS);
+				return startSelection.replaceRange(startSelection.main.extend(CLICKED_LINE.from, CLICKED_LINE.to));
 			}
 
 			// 追加選択のときは、開始時の選択へ行範囲を足す。拡張のあとには到達しない
 			if (multiple) {
-				return startSelection.addRange(lineRange);
+				return startSelection.addRange(LINE_RANGE);
 			}
 
-			return EditorSelection.create([lineRange]);
+			return EditorSelection.create([LINE_RANGE]);
 		}
 	};
 }
@@ -103,15 +103,15 @@ export function tripleClickMouseSelectionStyle(view: EditorView, event: MouseEve
  * @param pos - 文書位置。範囲外や非数は文書内へ収めてから行を決める
  * @returns 行内容の選択。空行は行頭の空キャレット
  */
-export function selectionRangeForLine(state: EditorState, pos: number): SelectionRange {
+export function SelectionRangeForLine(state: EditorState, pos: number): SelectionRange {
 	// 収めた位置がある論理行。選択はこの行の文字だけで、改行は含めない
-	const line = state.doc.lineAt(clampDocumentPos(state, pos));
+	const LINE = state.doc.lineAt(ClampDocumentPos(state, pos));
 	// 空行は次の行へ移らない空キャレットにする。行末側へ付ける
-	if (line.length === 0) {
-		return EditorSelection.cursor(line.from, 1);
+	if (LINE.length === 0) {
+		return EditorSelection.cursor(LINE.from, 1);
 	}
 
-	return EditorSelection.range(line.from, line.to);
+	return EditorSelection.range(LINE.from, LINE.to);
 }
 
 /**
@@ -122,24 +122,24 @@ export function selectionRangeForLine(state: EditorState, pos: number): Selectio
  * @param currentPos - 現在の文書位置。開始行より前なら選択の向きを逆にする
  * @returns 行末改行を含まない選択
  */
-export function selectionForTripleClick(state: EditorState, startPos: number, currentPos: number): SelectionRange {
+export function SelectionForTripleClick(state: EditorState, startPos: number, currentPos: number): SelectionRange {
 	// 押し始めた行。from は選択の上流側に使う
-	const startLine   = state.doc.lineAt(clampDocumentPos(state, startPos));
+	const START_LINE   = state.doc.lineAt(ClampDocumentPos(state, startPos));
 	// いま指がある行。開始行より前なら選択の向きを逆にする
-	const currentLine = state.doc.lineAt(clampDocumentPos(state, currentPos));
+	const CURRENT_LINE = state.doc.lineAt(ClampDocumentPos(state, currentPos));
 	// 同じ論理行では、その行の内容だけを選ぶ。キャレットは行末
-	if (startLine.number === currentLine.number) {
-		return selectionRangeForLine(state, currentLine.from);
+	if (START_LINE.number === CURRENT_LINE.number) {
+		return SelectionRangeForLine(state, CURRENT_LINE.from);
 	}
 
 	// 現在行が開始行より後ろのとき、開始行の先頭から現在行の末尾まで。行末改行は to に含まれない
-	if (currentLine.number > startLine.number) {
+	if (CURRENT_LINE.number > START_LINE.number) {
 		// 現在行が空なら次行へ移らない側、文字がある行は行末の手前側。描画上の改行を選択に含めない
-		const assoc = currentLine.length === 0 ? 1 : -1;
-		return EditorSelection.range(startLine.from, currentLine.to, undefined, undefined, assoc);
+		const ASSOC = CURRENT_LINE.length === 0 ? 1 : -1;
+		return EditorSelection.range(START_LINE.from, CURRENT_LINE.to, undefined, undefined, ASSOC);
 	}
 
-	return EditorSelection.range(startLine.to, currentLine.from);
+	return EditorSelection.range(START_LINE.to, CURRENT_LINE.from);
 }
 
 /**
@@ -148,7 +148,7 @@ export function selectionForTripleClick(state: EditorState, startPos: number, cu
  * @param pos - 収める文書位置。非数は 0、小数は切り捨てる
  * @returns 0 以上、文書長以下の整数位置
  */
-function clampDocumentPos(state: EditorState, pos: number): number {
+function ClampDocumentPos(state: EditorState, pos: number): number {
 	// 非数は文書先頭として扱う。行の解決に NaN を渡さない
 	if (!Number.isFinite(pos)) {
 		return 0;

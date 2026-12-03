@@ -19,13 +19,13 @@ internal sealed class Logger
 	/// ログファイルを残す日数
 	/// 最終更新が現在からこの日数より前の app-*.log を削除する
 	/// </summary>
-	private const int LogRetentionDays = 14;
+	private const int LOG_RETENTION_DAYS = 14;
 
 	/// <summary>
 	/// ログレベルの強さ。値が大きいほど重要で、下限との比較にだけ使う
 	/// プロセス起動後は変えない
 	/// </summary>
-	private static readonly Dictionary<LogLevel, int> LevelPriority = new()
+	private static readonly Dictionary<LogLevel, int> LEVEL_PRIORITY = new()
 	{
 		[LogLevel.Debug] = 0,
 		[LogLevel.Info]  = 1,
@@ -37,7 +37,7 @@ internal sealed class Logger
 	/// 追記と古いファイルの削除を直列化するロック
 	/// 1 回の書き込みが終わるまでだけ持つ
 	/// </summary>
-	private readonly object _syncRoot = new();
+	private readonly object SYNC_ROOT = new();
 
 	/// <summary>
 	/// これより弱いレベルは捨てる
@@ -99,12 +99,12 @@ internal sealed class Logger
 	private void Write(LogLevel level, string source, string message, IDictionary<string, object?>? data)
 	{
 		// 下限より弱い行はファイルへ出さない
-		if (LevelPriority[level] < LevelPriority[_minLogLevel])
+		if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[_minLogLevel])
 		{
 			return;
 		}
 
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
 			// 追記先ディレクトリ。呼び出しのたびに AppPaths から読む
 			string logDir = GetLogDirectory();
@@ -164,7 +164,7 @@ internal sealed class Logger
 	private static void PurgeOldLogs(string logDir)
 	{
 		// これより前の最終更新を削除する境界。単位はローカル日時で、保持は 14 日
-		DateTime cutoff = DateTime.Now.AddDays(-LogRetentionDays);
+		DateTime cutoff = DateTime.Now.AddDays(-LOG_RETENTION_DAYS);
 
 		foreach (string file in Directory.EnumerateFiles(logDir, "app-*.log"))
 		{
@@ -190,7 +190,7 @@ internal sealed class Logger
 	}
 
 	/// <summary>
-	/// 1 行の強さ。数値が大きいほど重要で、<see cref="LevelPriority"/> が比較に使う
+	/// 1 行の強さ。数値が大きいほど重要で、<see cref="LEVEL_PRIORITY"/> が比較に使う
 	/// </summary>
 	private enum LogLevel
 	{

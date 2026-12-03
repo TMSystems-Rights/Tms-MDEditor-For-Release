@@ -12,10 +12,10 @@ import type { EolKind } from '../types/app';
  * @param eolMixed - 文書内に複数の改行があるか
  * @returns `CRLF` または `LF(混在)` のようなラベル
  */
-export function formatEolLabel(eol: EolKind, eolMixed: boolean): string {
+export function FormatEolLabel(eol: EolKind, eolMixed: boolean): string {
 	// 大文字の種別名。混在のときだけこの後に印を足す
-	const base = eol.toUpperCase();
-	return eolMixed ? `${base}(混在)` : base;
+	const BASE = eol.toUpperCase();
+	return eolMixed ? `${BASE}(混在)` : BASE;
 }
 
 /**
@@ -25,21 +25,21 @@ export function formatEolLabel(eol: EolKind, eolMixed: boolean): string {
  * @param target - 統一先の改行
  * @returns 改行を統一した全文。本文の文字は変えない
  */
-export function normalizeEol(text: string, target: EolKind): string {
+export function NormalizeEol(text: string, target: EolKind): string {
 	// CR と CRLF をいったん LF に揃えた全文。この後の置換の入力になる
-	const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+	const NORMALIZED = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
 	// 統一先が CRLF のときだけ、LF を 2 文字の改行へ戻す
 	if (target === 'crlf') {
-		return normalized.replace(/\n/g, '\r\n');
+		return NORMALIZED.replace(/\n/g, '\r\n');
 	}
 
 	// 統一先が CR のときだけ、LF を CR へ戻す。LF 指定は下でそのまま返す
 	if (target === 'cr') {
-		return normalized.replace(/\n/g, '\r');
+		return NORMALIZED.replace(/\n/g, '\r');
 	}
 
-	return normalized;
+	return NORMALIZED;
 }
 
 /**
@@ -48,7 +48,7 @@ export function normalizeEol(text: string, target: EolKind): string {
  * @param text - 解析する全文
  * @returns `primary` は主要改行、`mixed` は複数種があるか
  */
-export function analyzeEol(text: string): { primary: EolKind; mixed: boolean } {
+export function AnalyzeEol(text: string): { primary: EolKind; mixed: boolean } {
 	// CRLF の個数。CR の直後が LF のときだけ増やす
 	let crlfCount = 0;
 	// LF 単独の個数。CRLF の LF は数えない
@@ -58,10 +58,10 @@ export function analyzeEol(text: string): { primary: EolKind; mixed: boolean } {
 
 	for (let index = 0; index < text.length; index += 1) {
 		// いま見ている文字。改行以外はこの周回では数えない
-		const current = text[index];
+		const CURRENT = text[index];
 
 		// CR の開始。直後が LF なら CRLF、そうでなければ CR 単独
-		if (current === '\r') {
+		if (CURRENT === '\r') {
 			// 範囲内かつ次が LF のときだけ CRLF。末尾の CR や次が LF でないときは入らない
 			if (index + 1 < text.length && text[index + 1] === '\n') {
 				crlfCount += 1;
@@ -74,13 +74,13 @@ export function analyzeEol(text: string): { primary: EolKind; mixed: boolean } {
 		}
 
 		// LF 単独。CRLF の LF は直前の CR 側で消費済み
-		if (current === '\n') {
+		if (CURRENT === '\n') {
 			lfCount += 1;
 		}
 	}
 
 	// 種別ごとの件数。0 件の種別は主要候補から外す
-	const counts = [
+	const COUNTS = [
 		// CRLF の集計
 		{
 			// 比較する改行種別
@@ -105,16 +105,16 @@ export function analyzeEol(text: string): { primary: EolKind; mixed: boolean } {
 	];
 
 	// 1 件以上ある種別。空なら改行が無く、主要は CRLF にする
-	const present = counts.filter((entry) => entry.count > 0);
+	const PRESENT = COUNTS.filter((entry) => entry.count > 0);
 	// 件数が最大の種別。改行が無いときは使わず CRLF
-	const primary = present.length === 0 ? 'crlf' : present.sort((left, right) => right.count - left.count)[0].kind;
+	const PRIMARY = PRESENT.length === 0 ? 'crlf' : PRESENT.sort((left, right) => right.count - left.count)[0].kind;
 
 	// 主要改行と、混在しているか
 	return {
 		// 最も多い改行。1 件も無いときは CRLF
-		primary,
+		primary: PRIMARY,
 		// 2 種以上あるときだけ true。1 種や 0 種は false
-		mixed: present.length > 1
+		mixed: PRESENT.length > 1
 	};
 }
 
@@ -124,7 +124,7 @@ export function analyzeEol(text: string): { primary: EolKind; mixed: boolean } {
  * @param encoding - 文字コード種別。既知の値は `utf8` など
  * @returns `UTF-8` や `CP932` などの表示名。未知の値は入力のまま
  */
-export function formatEncodingLabel(encoding: string): string {
+export function FormatEncodingLabel(encoding: string): string {
 	switch (encoding) {
 		// BOM の無い UTF-8
 		case 'utf8':
@@ -153,7 +153,7 @@ export function formatEncodingLabel(encoding: string): string {
  * @param thresholdBytes - 大ファイルとみなす下限。単位はバイト。この値以上で true
  * @returns 閾値以上なら true
  */
-export function isLargeFile(fileSizeBytes: number | undefined, thresholdBytes: number): boolean {
+export function IsLargeFile(fileSizeBytes: number | undefined, thresholdBytes: number): boolean {
 	// サイズが数値でない、または NaN。未取得を大ファイルにしない
 	if (typeof fileSizeBytes !== 'number' || Number.isNaN(fileSizeBytes)) {
 		return false;
@@ -168,15 +168,15 @@ export function isLargeFile(fileSizeBytes: number | undefined, thresholdBytes: n
  * @param filePath - ファイルパス。未保存は null
  * @returns タブに出すファイル名。未保存は `無題`
  */
-export function buildTabTitle(filePath: string | null): string {
+export function BuildTabTitle(filePath: string | null): string {
 	// パスが無い未保存は、ファイル名を取れない
 	if (!filePath) {
 		return '無題';
 	}
 
 	// 区切りで分けたパス要素。空の末尾ならファイル名にならない
-	const segments = filePath.split(/[/\\]/);
-	return segments[segments.length - 1] || '無題';
+	const SEGMENTS = filePath.split(/[/\\]/);
+	return SEGMENTS[SEGMENTS.length - 1] || '無題';
 }
 
 /**
@@ -187,10 +187,10 @@ export function buildTabTitle(filePath: string | null): string {
  * @param filePath - フルパス。null または空なら `tabTitle` を使う
  * @returns `*パス - TMS-MDEditor` の形のウィンドウタイトル
  */
-export function buildWindowTitle(tabTitle: string, dirty: boolean, filePath: string | null = null): string {
+export function BuildWindowTitle(tabTitle: string, dirty: boolean, filePath: string | null = null): string {
 	// 未保存なら先頭の *。保存済みは空文字
-	const prefix = dirty ? '*' : '';
+	const PREFIX = dirty ? '*' : '';
 	// パスがあればパス。null または空ならタブ名へ落とす
-	const title  = filePath || tabTitle;
-	return `${prefix}${title} - TMS-MDEditor`;
+	const TITLE  = filePath || tabTitle;
+	return `${PREFIX}${TITLE} - TMS-MDEditor`;
 }

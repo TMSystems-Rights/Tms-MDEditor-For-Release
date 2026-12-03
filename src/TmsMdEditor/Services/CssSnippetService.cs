@@ -18,12 +18,12 @@ internal sealed class CssSnippetService
 	/// <summary>
 	/// 有効なファイル名と dataDir を読む設定。このサービスは設定を書き戻さない
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// 1 ファイルの読み込み失敗を記録するログ。一覧の成否には影響しない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// 設定とログを受け取る。どちらもこのサービスでは破棄しない
@@ -32,8 +32,8 @@ internal sealed class CssSnippetService
 	/// <param name="logger">読み込み失敗を Warn で残すログ</param>
 	public CssSnippetService(ConfigStore configStore, Logger logger)
 	{
-		_configStore = configStore;
-		_logger      = logger;
+		CONFIG_STORE = configStore;
+		LOGGER      = logger;
 	}
 
 	/// <summary>
@@ -43,7 +43,7 @@ internal sealed class CssSnippetService
 	public CssSnippetsResponse List()
 	{
 		// 今の dataDir。スニペットの親。キャッシュは更新しない
-		DataDirInfo dataDirInfo = _configStore.GetDataDirInfo();
+		DataDirInfo dataDirInfo = CONFIG_STORE.GetDataDirInfo();
 		// snippets の絶対パス。フォルダが無くてもここまでは作らない
 		string directory        = AppPaths.GetSnippetsDirectory(dataDirInfo.DataDir);
 
@@ -62,7 +62,7 @@ internal sealed class CssSnippetService
 
 		// 有効なファイル名。キャッシュが null のときは読み直す。比較は大文字小文字を無視
 		HashSet<string> enabled = new(
-			(_configStore.CachedConfig ?? _configStore.Load().Config).Settings.CssSnippets.Enabled,
+			(CONFIG_STORE.CachedConfig ?? CONFIG_STORE.Load().Config).Settings.CssSnippets.Enabled,
 			StringComparer.OrdinalIgnoreCase);
 
 		// 直下の *.css を名前順に読んだ一覧。サブフォルダは含めない
@@ -88,7 +88,7 @@ internal sealed class CssSnippetService
 	/// <returns>snippets フォルダの絶対パス</returns>
 	public string GetDirectoryPath()
 	{
-		return AppPaths.GetSnippetsDirectory(_configStore.GetDataDirInfo().DataDir);
+		return AppPaths.GetSnippetsDirectory(CONFIG_STORE.GetDataDirInfo().DataDir);
 	}
 
 	/// <summary>
@@ -117,10 +117,10 @@ internal sealed class CssSnippetService
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.CssSnippets, "CSS スニペットの読み込みに失敗しました", new Dictionary<string, object?>
+			LOGGER.Warn(LogCategory.CSS_SNIPPETS, "CSS スニペットの読み込みに失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.File]  = path,
-				[LogProperty.Error] = ex.Message,
+				[LogProperty.FILE]  = path,
+				[LogProperty.ERROR] = ex.Message,
 			});
 
 			// 失敗しても一覧は止めず、本文の代わりにエラー文を載せる

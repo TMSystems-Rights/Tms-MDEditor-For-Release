@@ -19,7 +19,7 @@ internal sealed class FileApi
 	/// <summary>
 	/// ファイル読み書きと監視の参照先。API より長く生きる
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// ファイル API を作る。コンテキストは借用する
@@ -27,7 +27,7 @@ internal sealed class FileApi
 	/// <param name="appContext">FileService と FileWatcherService を持つコンテキスト。null は渡さない</param>
 	public FileApi(AppContext appContext)
 	{
-		_appContext = appContext;
+		APP_CONTEXT = appContext;
 	}
 
 	/// <summary>
@@ -39,13 +39,13 @@ internal sealed class FileApi
 	public TextFileInfo Open(JsonElement paramsElement)
 	{
 		// 読むパス。プロパティが無い、または null のときは空文字で、FileService が例外にする
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
 		// 自動判定で読んだ本文。FilePath は絶対パス
-		TextFileInfo result = _appContext.FileService.Read(filePath);
-		_appContext.FileWatcherService.Track(result.FilePath);
+		TextFileInfo result = APP_CONTEXT.FileService.Read(filePath);
+		APP_CONTEXT.FileWatcherService.Track(result.FilePath);
 		return result;
 	}
 
@@ -60,12 +60,12 @@ internal sealed class FileApi
 	public TextFileInfo OpenWithEncoding(JsonElement paramsElement)
 	{
 		// 読むパス。null のときは空文字で、FileService が例外にする
-		string filePath = paramsElement.GetProperty(BridgeProperty.FilePath).GetString() ?? string.Empty;
+		string filePath = paramsElement.GetProperty(BridgeProperty.FILE_PATH).GetString() ?? string.Empty;
 		// 指定された文字コード。名前が未対応のときは例外。null も未対応になる
-		TextEncodingKind encoding = EncodingDetector.ParseEncodingKind(paramsElement.GetProperty(BridgeProperty.Encoding).GetString());
+		TextEncodingKind encoding = EncodingDetector.ParseEncodingKind(paramsElement.GetProperty(BridgeProperty.ENCODING).GetString());
 		// 指定した文字コードで復号した本文
-		TextFileInfo result = _appContext.FileService.Read(filePath, encoding);
-		_appContext.FileWatcherService.Track(result.FilePath);
+		TextFileInfo result = APP_CONTEXT.FileService.Read(filePath, encoding);
+		APP_CONTEXT.FileWatcherService.Track(result.FilePath);
 		return result;
 	}
 
@@ -97,8 +97,8 @@ internal sealed class FileApi
 		}
 
 		// 選ばれたファイルの本文。失敗は例外のまま出る
-		TextFileInfo file = _appContext.FileService.Read(dialog.FileName);
-		_appContext.FileWatcherService.Track(file.FilePath);
+		TextFileInfo file = APP_CONTEXT.FileService.Read(dialog.FileName);
+		APP_CONTEXT.FileWatcherService.Track(file.FilePath);
 		// 読み込みに成功した結果。Canceled は false
 		return new OpenFileDialogResult
 		{
@@ -119,7 +119,7 @@ internal sealed class FileApi
 	public SaveFileResult Save(JsonElement paramsElement)
 	{
 		// 保存先。プロパティが無い、null、空白のときは空文字で、保存せず例外にする
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -130,7 +130,7 @@ internal sealed class FileApi
 		}
 
 		// 本文プロパティが無いとき。空文字の本文とは区別して保存しない
-		if (!paramsElement.TryGetProperty(BridgeProperty.Text, out JsonElement textElement))
+		if (!paramsElement.TryGetProperty(BridgeProperty.TEXT, out JsonElement textElement))
 		{
 			throw new InvalidOperationException("text が指定されていません。");
 		}
@@ -139,7 +139,7 @@ internal sealed class FileApi
 		string text = textElement.GetString() ?? string.Empty;
 
 		// 文字コードプロパティが無いとき。保存しない
-		if (!paramsElement.TryGetProperty(BridgeProperty.Encoding, out JsonElement encodingElement))
+		if (!paramsElement.TryGetProperty(BridgeProperty.ENCODING, out JsonElement encodingElement))
 		{
 			throw new InvalidOperationException("encoding が指定されていません。");
 		}
@@ -150,7 +150,7 @@ internal sealed class FileApi
 		// 揃える改行。プロパティが無い、文字列でない、空白のときは null で、既存の改行を維持する
 		EolKind? unifyEol = null;
 		// unifyEol があり、かつ文字列のときだけ解釈する。片方でも欠けると既存の改行を維持する
-		if (paramsElement.TryGetProperty(BridgeProperty.UnifyEol, out JsonElement unifyEolElement)
+		if (paramsElement.TryGetProperty(BridgeProperty.UNIFY_EOL, out JsonElement unifyEolElement)
 			&& unifyEolElement.ValueKind == JsonValueKind.String)
 		{
 			// 揃える改行の名前。空白なら維持のまま
@@ -162,9 +162,9 @@ internal sealed class FileApi
 			}
 		}
 
-		_appContext.FileWatcherService.Track(filePath);
-		_appContext.FileWatcherService.SuppressNextChange(filePath);
-		return _appContext.FileService.Save(filePath, text, encoding, unifyEol);
+		APP_CONTEXT.FileWatcherService.Track(filePath);
+		APP_CONTEXT.FileWatcherService.SuppressNextChange(filePath);
+		return APP_CONTEXT.FileService.Save(filePath, text, encoding, unifyEol);
 	}
 
 	/// <summary>
@@ -176,7 +176,7 @@ internal sealed class FileApi
 	{
 		// 画像の参照、基準になる文書パス、埋め込み名。プロパティが無いときはそれぞれ null
 		(string? path, string? documentPath, string? embed) = ReadImageArguments(paramsElement);
-		return _appContext.FileService.ReadImageAsDataUrl(path, documentPath, embed);
+		return APP_CONTEXT.FileService.ReadImageAsDataUrl(path, documentPath, embed);
 	}
 
 	/// <summary>
@@ -188,7 +188,7 @@ internal sealed class FileApi
 	{
 		// 画像の参照、基準になる文書パス、埋め込み名。プロパティが無いときはそれぞれ null
 		(string? path, string? documentPath, string? embed) = ReadImageArguments(paramsElement);
-		return _appContext.FileService.ResolveLocalImage(path, documentPath, embed);
+		return APP_CONTEXT.FileService.ResolveLocalImage(path, documentPath, embed);
 	}
 
 	/// <summary>
@@ -209,21 +209,21 @@ internal sealed class FileApi
 		if (paramsElement.ValueKind != JsonValueKind.Undefined)
 		{
 			// path があり、かつ文字列のときだけ採用する。片方でも欠けると null のまま
-			if (paramsElement.TryGetProperty(BridgeProperty.Path, out JsonElement pathElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.PATH, out JsonElement pathElement)
 				&& pathElement.ValueKind == JsonValueKind.String)
 			{
 				path = pathElement.GetString();
 			}
 
 			// documentPath があり、かつ文字列のときだけ採用する。片方でも欠けると null のまま
-			if (paramsElement.TryGetProperty(BridgeProperty.DocumentPath, out JsonElement documentPathElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.DOCUMENT_PATH, out JsonElement documentPathElement)
 				&& documentPathElement.ValueKind == JsonValueKind.String)
 			{
 				documentPath = documentPathElement.GetString();
 			}
 
 			// embed があり、かつ文字列のときだけ採用する。片方でも欠けると null のまま
-			if (paramsElement.TryGetProperty(BridgeProperty.Embed, out JsonElement embedElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.EMBED, out JsonElement embedElement)
 				&& embedElement.ValueKind == JsonValueKind.String)
 			{
 				embed = embedElement.GetString();
@@ -246,7 +246,7 @@ internal sealed class FileApi
 
 		// params があり、かつ filePath があるときだけ初期パスを使う。片方でも欠けると既定位置のまま
 		if (paramsElement.ValueKind != JsonValueKind.Undefined
-			&& paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement))
+			&& paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement))
 		{
 			suggestedPath = filePathElement.GetString();
 		}
@@ -308,21 +308,21 @@ internal sealed class FileApi
 		if (paramsElement.ValueKind != JsonValueKind.Undefined)
 		{
 			// kind があり、かつ文字列のときだけ形式を変える。片方でも欠けると html のまま
-			if (paramsElement.TryGetProperty(BridgeProperty.Kind, out JsonElement kindElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.KIND, out JsonElement kindElement)
 				&& kindElement.ValueKind == JsonValueKind.String)
 			{
 				kind = kindElement.GetString() ?? "html";
 			}
 
 			// suggestedName があり、かつ文字列のときだけ初期ファイル名にする
-			if (paramsElement.TryGetProperty(BridgeProperty.SuggestedName, out JsonElement nameElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.SUGGESTED_NAME, out JsonElement nameElement)
 				&& nameElement.ValueKind == JsonValueKind.String)
 			{
 				suggestedName = nameElement.GetString();
 			}
 
 			// filePath があり、かつ文字列のときだけ初期フォルダの候補にする
-			if (paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+			if (paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 				&& filePathElement.ValueKind == JsonValueKind.String)
 			{
 				suggestedPath = filePathElement.GetString();
@@ -406,11 +406,11 @@ internal sealed class FileApi
 	public SaveFileResult WriteUtf8(JsonElement paramsElement)
 	{
 		// 書くパス。プロパティが無い、null、空白のときは空文字で、例外にする
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 		// 書く本文。プロパティが無い、または null のときは空文字を書く
-		string text = paramsElement.TryGetProperty(BridgeProperty.Text, out JsonElement textElement)
+		string text = paramsElement.TryGetProperty(BridgeProperty.TEXT, out JsonElement textElement)
 			? textElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -420,6 +420,6 @@ internal sealed class FileApi
 			throw new InvalidOperationException("filePath が指定されていません。");
 		}
 
-		return _appContext.FileService.WriteUtf8(filePath, text);
+		return APP_CONTEXT.FileService.WriteUtf8(filePath, text);
 	}
 }

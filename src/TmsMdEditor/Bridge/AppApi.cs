@@ -18,7 +18,7 @@ internal sealed class AppApi
 	/// <summary>
 	/// 閉じる判断とメニュー更新の宛先。API より長く生きる
 	/// </summary>
-	private readonly MainForm _mainForm;
+	private readonly MainForm MAIN_FORM;
 
 	/// <summary>
 	/// アプリ操作 API を作る。フォームは借用し、ここでは破棄しない
@@ -26,7 +26,7 @@ internal sealed class AppApi
 	/// <param name="mainForm">閉じる判断とメニューの宛先。null は渡さない</param>
 	public AppApi(MainForm mainForm)
 	{
-		_mainForm = mainForm;
+		MAIN_FORM = mainForm;
 	}
 
 	/// <summary>
@@ -37,10 +37,10 @@ internal sealed class AppApi
 	public CloseDecisionResult ReportCloseReady(JsonElement paramsElement)
 	{
 		// 閉じてよいか。プロパティが無い、または false のときはウィンドウを開いたままにする
-		bool allowClose = paramsElement.TryGetProperty(BridgeProperty.AllowClose, out JsonElement allowCloseElement)
+		bool allowClose = paramsElement.TryGetProperty(BridgeProperty.ALLOW_CLOSE, out JsonElement allowCloseElement)
 			&& allowCloseElement.GetBoolean();
 
-		_mainForm.CompleteCloseDecision(allowClose);
+		MAIN_FORM.CompleteCloseDecision(allowClose);
 		return new CloseDecisionResult { AllowClose = allowClose };
 	}
 
@@ -50,7 +50,7 @@ internal sealed class AppApi
 	/// <returns>受付済みを表す ok。失敗は返さない</returns>
 	public object DismissMenus()
 	{
-		_mainForm.DismissShellMenus();
+		MAIN_FORM.DismissShellMenus();
 		return new { ok = true };
 	}
 
@@ -61,7 +61,7 @@ internal sealed class AppApi
 	/// <returns>受付済みを表す ok。メニューが無い操作 ID は無視する</returns>
 	public object UpdateTableMenuState(JsonElement paramsElement)
 	{
-		_mainForm.UpdateTableMenuState(paramsElement);
+		MAIN_FORM.UpdateTableMenuState(paramsElement);
 		return new { ok = true };
 	}
 }

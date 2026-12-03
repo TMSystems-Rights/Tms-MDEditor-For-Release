@@ -7,7 +7,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { type ChangeDesc, type EditorState, type Extension, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import { viewModeField } from './livePreviewPlugin';
+import { VIEW_MODE_FIELD } from './livePreviewPlugin';
 
 /** ぶら下げインデントを当てた行に付けるクラス。中のインラインブロックの text-indent を 0 へ戻す CSS が参照する */
 export const LIST_HANGING_LINE_CLASS = 'cm-md-list-hang';
@@ -66,9 +66,9 @@ type ListHangingReadResult = {
  * @param to - 走査を終える位置。省略時は文書末尾
  * @returns マーカー行ごとの対象。行頭位置の昇順。リストが無ければ空
  */
-export function collectListHangingTargets(state: EditorState, from: number = 0, to: number = state.doc.length): ListHangingTarget[] {
+export function CollectListHangingTargets(state: EditorState, from: number = 0, to: number = state.doc.length): ListHangingTarget[] {
 	// 集めた対象。リスト項目が無ければ空のまま返す
-	const targets: ListHangingTarget[] = [];
+	const TARGETS: ListHangingTarget[] = [];
 
 	syntaxTree(state).iterate({
 		// 走査の開始位置
@@ -86,36 +86,36 @@ export function collectListHangingTargets(state: EditorState, from: number = 0, 
 			}
 
 			// この項目直下のリスト記号。無ければ null
-			const listMark = ref.node.getChild('ListMark');
+			const LIST_MARK = ref.node.getChild('ListMark');
 			// 記号の無い項目は本文の開始を決められない
-			if (!listMark) {
+			if (!LIST_MARK) {
 				return;
 			}
 
 			// マーカーがある行。項目の 1 行目
-			const line     = state.doc.lineAt(listMark.from);
+			const LINE      = state.doc.lineAt(LIST_MARK.from);
 			// 本文の開始位置。まずリスト記号の直後とし、タスク記法と空白を後ろへ飛ばす
-			let textFrom   = listMark.to;
+			let textFrom    = LIST_MARK.to;
 			// 項目本文の段落。タスク項目では Task ノードになる。無ければ null
-			const taskNode = ref.node.getChild('Task');
+			const TASK_NODE = ref.node.getChild('Task');
 			// タスク記法。Task の直下にあるときだけ取る。無ければ null
-			const marker   = taskNode?.getChild('TaskMarker') ?? null;
+			const MARKER    = TASK_NODE?.getChild('TaskMarker') ?? null;
 			// タスク記法が同じ行にあるときだけ、チェックボックスの後ろを本文の開始にする
-			if (marker && marker.from <= line.to) {
-				textFrom = Math.max(textFrom, marker.to);
+			if (MARKER && MARKER.from <= LINE.to) {
+				textFrom = Math.max(textFrom, MARKER.to);
 			}
 
 			// 記号の後ろの空白。行末までの範囲だけ見る
-			const rest   = state.doc.sliceString(textFrom, line.to);
+			const REST   = state.doc.sliceString(textFrom, LINE.to);
 			// 先頭の空白とタブの文字数。無ければ 0
-			const spaces = rest.length - rest.trimStart().length;
-			textFrom    += spaces;
+			const SPACES = REST.length - REST.trimStart().length;
+			textFrom    += SPACES;
 			// 1 行に 1 件だけ記録する。行頭位置の昇順で走査するため、末尾と比べれば重複を避けられる
-			if (targets.at(-1)?.lineFrom !== line.from) {
+			if (TARGETS.at(-1)?.lineFrom !== LINE.from) {
 				// マーカー行と本文の開始
-				targets.push({
+				TARGETS.push({
 					// 装飾を当てる行の先頭
-					lineFrom: line.from,
+					lineFrom: LINE.from,
 					// 本文の開始。本文が無い項目は行末
 					textFrom
 				});
@@ -123,7 +123,7 @@ export function collectListHangingTargets(state: EditorState, from: number = 0, 
 		}
 	});
 
-	return targets;
+	return TARGETS;
 }
 
 /**
@@ -131,7 +131,7 @@ export function collectListHangingTargets(state: EditorState, from: number = 0, 
  * @param value - 丸める px 値
  * @returns 0.1px 単位へ四捨五入した値
  */
-function roundPixels(value: number): number {
+function RoundPixels(value: number): number {
 	return Math.round(value * PIXEL_ROUNDING) / PIXEL_ROUNDING;
 }
 
@@ -141,7 +141,7 @@ function roundPixels(value: number): number {
  * @param right - 比べるもう一方。行頭位置の昇順であること
  * @returns 件数と、各行の位置と幅がすべて一致すれば true
  */
-export function sameListHangingMeasures(left: readonly ListHangingMeasure[], right: readonly ListHangingMeasure[]): boolean {
+export function SameListHangingMeasures(left: readonly ListHangingMeasure[], right: readonly ListHangingMeasure[]): boolean {
 	// 件数が違えば、中身を比べるまでもなく別物
 	if (left.length !== right.length) {
 		return false;
@@ -149,8 +149,8 @@ export function sameListHangingMeasures(left: readonly ListHangingMeasure[], rig
 
 	return left.every((measure, index) => {
 		// 同じ順番にある相手側の結果。件数は一致済みなので必ずある
-		const other = right[index];
-		return measure.lineFrom === other.lineFrom && measure.hang === other.hang;
+		const OTHER = right[index];
+		return measure.lineFrom === OTHER.lineFrom && measure.hang === OTHER.hang;
 	});
 }
 
@@ -163,10 +163,10 @@ export function sameListHangingMeasures(left: readonly ListHangingMeasure[], rig
  * @param to - 今回測った範囲の終端位置
  * @returns 範囲外の既存結果と今回の結果を合わせたもの。行頭位置の昇順
  */
-export function mergeListHangingMeasures(previous: readonly ListHangingMeasure[], measured: readonly ListHangingMeasure[], from: number, to: number): ListHangingMeasure[] {
+export function MergeListHangingMeasures(previous: readonly ListHangingMeasure[], measured: readonly ListHangingMeasure[], from: number, to: number): ListHangingMeasure[] {
 	// 今回の範囲の外にある既存の結果。範囲内は今回の結果で置き換える
-	const outside = previous.filter((measure) => measure.lineFrom < from || measure.lineFrom > to);
-	return [...outside, ...measured].sort((left, right) => left.lineFrom - right.lineFrom);
+	const OUTSIDE = previous.filter((measure) => measure.lineFrom < from || measure.lineFrom > to);
+	return [...OUTSIDE, ...measured].sort((left, right) => left.lineFrom - right.lineFrom);
 }
 
 /**
@@ -177,32 +177,32 @@ export function mergeListHangingMeasures(previous: readonly ListHangingMeasure[]
  * @param doc - 変更後の文書
  * @returns 変更後も行頭にある結果。行頭位置の昇順
  */
-export function mapListHangingMeasures(measures: readonly ListHangingMeasure[], changes: ChangeDesc, doc: Text): ListHangingMeasure[] {
+export function MapListHangingMeasures(measures: readonly ListHangingMeasure[], changes: ChangeDesc, doc: Text): ListHangingMeasure[] {
 	// 変更後も行頭に残った結果
-	const mapped: ListHangingMeasure[] = [];
-	for (const measure of measures) {
+	const MAPPED: ListHangingMeasure[] = [];
+	for (const MEASURE of measures) {
 		// 変更後の位置。行頭へ文字を挿入しても、挿入の前側に残す
-		const lineFrom = changes.mapPos(measure.lineFrom, -1);
+		const LINE_FROM = changes.mapPos(MEASURE.lineFrom, -1);
 		// 文書末尾を越えた位置、または行頭でなくなった位置は捨てる。どちらか一方でも捨てる
-		if (lineFrom > doc.length || doc.lineAt(lineFrom).from !== lineFrom) {
+		if (LINE_FROM > doc.length || doc.lineAt(LINE_FROM).from !== LINE_FROM) {
 			continue;
 		}
 
 		// 直前の結果と同じ行へ重なったときは、先に残した方だけ使う
-		if (mapped.at(-1)?.lineFrom === lineFrom) {
+		if (MAPPED.at(-1)?.lineFrom === LINE_FROM) {
 			continue;
 		}
 
 		// 位置だけを変更後へずらした結果。幅は次の計測まで変えない
-		mapped.push({
+		MAPPED.push({
 			// 変更後の行頭位置
-			lineFrom,
+			lineFrom: LINE_FROM,
 			// 変更前に測った本文開始までの幅
-			hang: measure.hang
+			hang: MEASURE.hang
 		});
 	}
 
-	return mapped;
+	return MAPPED;
 }
 
 /**
@@ -212,7 +212,7 @@ export function mapListHangingMeasures(measures: readonly ListHangingMeasure[], 
  * @param measure - 1 行分の計測結果
  * @returns 行の style 属性へ入れる宣言
  */
-export function formatListHangingStyle(measure: ListHangingMeasure): string {
+export function FormatListHangingStyle(measure: ListHangingMeasure): string {
 	return `text-indent: ${measure.hang}px hanging`;
 }
 
@@ -221,14 +221,14 @@ export function formatListHangingStyle(measure: ListHangingMeasure): string {
  * @param measures - 行頭位置の昇順の計測結果
  * @returns 各行へクラスと style を付ける行装飾。結果が無ければ空
  */
-function buildListHangingDecorations(measures: readonly ListHangingMeasure[]): DecorationSet {
+function BuildListHangingDecorations(measures: readonly ListHangingMeasure[]): DecorationSet {
 	return Decoration.set(
 		measures.map((measure) =>
 			Decoration.line({
 				// 中のインラインブロックへ text-indent を継がせない CSS の目印
 				class: LIST_HANGING_LINE_CLASS,
 				// 行ごとに幅が違うため、クラスではなく style で直接書く
-				attributes: { style: formatListHangingStyle(measure) }
+				attributes: { style: FormatListHangingStyle(measure) }
 			}).range(measure.lineFrom)
 		)
 	);
@@ -239,10 +239,10 @@ function buildListHangingDecorations(measures: readonly ListHangingMeasure[]): D
 // ==============================================
 
 /** 計測結果を StateField へ書く Effect。値は文書全体の結果で、既存の結果を置き換える */
-const setListHangingMeasuresEffect = StateEffect.define<ListHangingMeasure[]>();
+const SET_LIST_HANGING_MEASURES_EFFECT = StateEffect.define<ListHangingMeasure[]>();
 
 /** 計測結果を保持する StateField。初期値は空で、計測が済むまで装飾を出さない */
-const listHangingMeasuresField = StateField.define<readonly ListHangingMeasure[]>({
+const LIST_HANGING_MEASURES_FIELD = StateField.define<readonly ListHangingMeasure[]>({
 	/**
 	 * 計測前の初期値を作る
 	 * @returns 空の結果
@@ -257,16 +257,16 @@ const listHangingMeasuresField = StateField.define<readonly ListHangingMeasure[]
 	 * @returns Effect があればその値。文書だけが変わったときはずらした結果。どちらも無ければ value
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 計測結果の Effect は、文書変更より後の状態で測った値なので、そのまま採る
-			if (effect.is(setListHangingMeasuresEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_LIST_HANGING_MEASURES_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
 		// 文書が変わったときだけ位置をずらす。選択だけの更新では値を変えない
 		if (transaction.docChanged) {
-			return mapListHangingMeasures(value, transaction.changes, transaction.state.doc);
+			return MapListHangingMeasures(value, transaction.changes, transaction.state.doc);
 		}
 
 		return value;
@@ -276,7 +276,7 @@ const listHangingMeasuresField = StateField.define<readonly ListHangingMeasure[]
 	 * @param field - 計測結果を持つ StateField
 	 * @returns 結果から作った行装飾を提供する Extension
 	 */
-	provide: (field) => EditorView.decorations.compute([field], (state) => buildListHangingDecorations(state.field(field)))
+	provide: (field) => EditorView.decorations.compute([field], (state) => BuildListHangingDecorations(state.field(field)))
 });
 
 // ==============================================
@@ -290,29 +290,29 @@ const listHangingMeasuresField = StateField.define<readonly ListHangingMeasure[]
  * @param target - 測る行と本文の開始位置
  * @returns 計測結果。座標が取れない、幅が 0 以下、本文の開始が 2 行目へ折り返したときは null
  */
-function measureListHangingLine(view: EditorView, target: ListHangingTarget): ListHangingMeasure | null {
+function MeasureListHangingLine(view: EditorView, target: ListHangingTarget): ListHangingMeasure | null {
 	// 本文開始が行末か。行末では次の文字が無いため、前の文字側の座標を取る
-	const atLineEnd = target.textFrom >= view.state.doc.lineAt(target.lineFrom).to;
+	const AT_LINE_END = target.textFrom >= view.state.doc.lineAt(target.lineFrom).to;
 	// 1 行目の先頭の座標。行の内容の起点で、ぶら下げを当てても動かない
-	const startRect = view.coordsAtPos(target.lineFrom, 1);
+	const START_RECT  = view.coordsAtPos(target.lineFrom, 1);
 	// 本文開始の座標。行末では直前の文字の右端
-	const textRect  = view.coordsAtPos(target.textFrom, atLineEnd ? -1 : 1);
+	const TEXT_RECT   = view.coordsAtPos(target.textFrom, AT_LINE_END ? -1 : 1);
 	// どちらかの座標が取れなければ測れない。描画範囲外の行も含め、どちらか一方でも null なら返す
-	if (!startRect || !textRect) {
+	if (!START_RECT || !TEXT_RECT) {
 		return null;
 	}
 
 	// 本文の開始が 1 行目に無いときは幅を決められない。表示行が重ならなければ返す
-	if (textRect.top >= startRect.bottom || startRect.top >= textRect.bottom) {
+	if (TEXT_RECT.top >= START_RECT.bottom || START_RECT.top >= TEXT_RECT.bottom) {
 		return null;
 	}
 
 	// 横方向の拡大率。変形が無ければ 1。0 は未レイアウトとして 1 で割る
-	const scale = view.scaleX || 1;
+	const SCALE = view.scaleX || 1;
 	// 行頭から本文開始までの幅（px）。拡大率を戻した CSS 上の幅
-	const hang  = roundPixels((textRect.left - startRect.left) / scale);
+	const HANG  = RoundPixels((TEXT_RECT.left - START_RECT.left) / SCALE);
 	// 幅が 0 以下、または数値でなければ当てない。折りたたみで隠れた行も含む
-	if (!(hang > 0)) {
+	if (!(HANG > 0)) {
 		return null;
 	}
 
@@ -321,7 +321,7 @@ function measureListHangingLine(view: EditorView, target: ListHangingTarget): Li
 		// 装飾を当てる行の先頭
 		lineFrom: target.lineFrom,
 		// 本文開始までの幅
-		hang
+		hang: HANG
 	};
 }
 
@@ -331,21 +331,21 @@ function measureListHangingLine(view: EditorView, target: ListHangingTarget): Li
  * @param view - 対象エディタ
  * @returns 計測した範囲と結果
  */
-function readListHangingMeasures(view: EditorView): ListHangingReadResult {
+function ReadListHangingMeasures(view: EditorView): ListHangingReadResult {
 	// 描画中の範囲。この外の行は DOM が無く測れない
-	const { from, to } = view.viewport;
+	const { from: FROM, to: TO } = view.viewport;
 	// 表示モード。フィールドが無ければソース表示
-	const viewMode     = view.state.field(viewModeField, false) ?? 'source';
+	const VIEW_MODE              = view.state.field(VIEW_MODE_FIELD, false) ?? 'source';
 	// ライブプレビューで折り返しが有効なときだけ測る。どちらか一方でも欠ければ結果を消す
-	if (viewMode !== 'live-preview' || !view.lineWrapping) {
+	if (VIEW_MODE !== 'live-preview' || !view.lineWrapping) {
 		// すべて消す指示
 		return {
 			// 計測時点の文書
 			doc: view.state.doc,
 			// 消す指示では使わない範囲の開始
-			from,
+			from: FROM,
 			// 消す指示では使わない範囲の終端
-			to,
+			to: TO,
 			// 消す指示なので結果は空
 			measures: [],
 			// 範囲に関係なく消す
@@ -354,13 +354,13 @@ function readListHangingMeasures(view: EditorView): ListHangingReadResult {
 	}
 
 	// 描画範囲で測れた行の結果
-	const measures: ListHangingMeasure[] = [];
-	for (const target of collectListHangingTargets(view.state, from, to)) {
+	const MEASURES: ListHangingMeasure[] = [];
+	for (const TARGET of CollectListHangingTargets(view.state, FROM, TO)) {
 		// この行の結果。測れなければ null
-		const measure = measureListHangingLine(view, target);
+		const MEASURE = MeasureListHangingLine(view, TARGET);
 		// 測れた行だけ結果に入れる
-		if (measure) {
-			measures.push(measure);
+		if (MEASURE) {
+			MEASURES.push(MEASURE);
 		}
 	}
 
@@ -369,11 +369,11 @@ function readListHangingMeasures(view: EditorView): ListHangingReadResult {
 		// 計測時点の文書
 		doc: view.state.doc,
 		// 測った範囲の開始
-		from,
+		from: FROM,
 		// 測った範囲の終端
-		to,
+		to: TO,
 		// 範囲内の結果
-		measures,
+		measures: MEASURES,
 		// 範囲外の結果は残す
 		clearAll: false
 	};
@@ -393,10 +393,10 @@ class ListHangingIndentMeasurer {
 
 	/**
 	 * 初回の計測を予約する
-	 * @param view - 計測と書き込みの対象エディタ
+	 * @param VIEW - 計測と書き込みの対象エディタ
 	 */
-	constructor(private readonly view: EditorView) {
-		this.schedule();
+	constructor(private readonly VIEW: EditorView) {
+		this.Schedule();
 	}
 
 	/**
@@ -406,12 +406,12 @@ class ListHangingIndentMeasurer {
 	 */
 	update(update: ViewUpdate): void {
 		// 表示モードが変わったか。ライブプレビューの出入りで結果を作り直す
-		const viewModeChanged = update.startState.field(viewModeField, false) !== update.state.field(viewModeField, false);
+		const VIEW_MODE_CHANGED = update.startState.field(VIEW_MODE_FIELD, false) !== update.state.field(VIEW_MODE_FIELD, false);
 		// 再計測が要る更新か。どれか一つでも当てはまれば測る
-		const needsMeasure    = update.docChanged || update.selectionSet || update.viewportChanged || update.geometryChanged || viewModeChanged || update.transactions.some((transaction) => transaction.reconfigured);
+		const NEEDS_MEASURE     = update.docChanged || update.selectionSet || update.viewportChanged || update.geometryChanged || VIEW_MODE_CHANGED || update.transactions.some((transaction) => transaction.reconfigured);
 		// 測り直す変化があるときだけ予約する
-		if (needsMeasure) {
-			this.schedule();
+		if (NEEDS_MEASURE) {
+			this.Schedule();
 		}
 	}
 
@@ -426,8 +426,8 @@ class ListHangingIndentMeasurer {
 	 * 読み取りと書き込みを requestMeasure の別フェーズに分けて予約する
 	 * 同じキーで予約するため、1 フレームに何度呼んでも計測は 1 回にまとまる
 	 */
-	private schedule(): void {
-		this.view.requestMeasure({
+	private Schedule(): void {
+		this.VIEW.requestMeasure({
 			// このインスタンスを同一キーにし、重複した予約をまとめる
 			key: this,
 			/**
@@ -435,12 +435,12 @@ class ListHangingIndentMeasurer {
 			 * @param view - 計測するエディタ
 			 * @returns 描画範囲の計測結果
 			 */
-			read: (view) => readListHangingMeasures(view),
+			read: (view) => ReadListHangingMeasures(view),
 			/**
 			 * 書き込みフェーズ。計測中の dispatch は禁止のため、マイクロタスクへ回す
 			 * @param result - 読み取りフェーズの計測結果
 			 */
-			write: (result) => this.queueWrite(result)
+			write: (result) => this.QueueWrite(result)
 		});
 	}
 
@@ -450,7 +450,7 @@ class ListHangingIndentMeasurer {
 	 * マイクロタスクは描画の前に走るので、揃っていない行が画面に出る時間はほぼ無い
 	 * @param result - 今回の計測結果
 	 */
-	private queueWrite(result: ListHangingReadResult): void {
+	private QueueWrite(result: ListHangingReadResult): void {
 		this.pendingResult = result;
 		// 予約済みなら、結果だけ差し替えて重ねて予約しない
 		if (this.writeQueued) {
@@ -462,14 +462,14 @@ class ListHangingIndentMeasurer {
 			// 予約を消化した。次の計測結果は改めて予約する
 			this.writeQueued   = false;
 			// 書き込む結果。予約後に差し替わっていれば最後のもの
-			const pending      = this.pendingResult;
+			const PENDING      = this.pendingResult;
 			this.pendingResult = null;
 			// 破棄後か、結果が無いときは書かない。どちらか一方でも書かない
-			if (this.destroyed || !pending) {
+			if (this.destroyed || !PENDING) {
 				return;
 			}
 
-			this.apply(pending);
+			this.Apply(PENDING);
 		});
 	}
 
@@ -478,28 +478,28 @@ class ListHangingIndentMeasurer {
 	 * 測ったあとに文書が変わっていたら書かずに測り直す
 	 * @param result - 今回の計測結果
 	 */
-	private apply(result: ListHangingReadResult): void {
+	private Apply(result: ListHangingReadResult): void {
 		// 測った文書がもう古ければ、位置がずれるので書かずに測り直す
-		if (result.doc !== this.view.state.doc) {
-			this.schedule();
+		if (result.doc !== this.VIEW.state.doc) {
+			this.Schedule();
 			return;
 		}
 
 		// IME 合成中は行の属性を変えない。WebView2 では行 DOM の更新で合成が途切れる
-		if (this.view.composing) {
+		if (this.VIEW.composing) {
 			return;
 		}
 
 		// いまの結果。フィールドが無ければ空
-		const current = this.view.state.field(listHangingMeasuresField, false) ?? [];
+		const CURRENT = this.VIEW.state.field(LIST_HANGING_MEASURES_FIELD, false) ?? [];
 		// 書く結果。消す指示なら空、そうでなければ範囲外の既存結果と今回の結果を合わせたもの
-		const next    = result.clearAll ? [] : mergeListHangingMeasures(current, result.measures, result.from, result.to);
+		const NEXT    = result.clearAll ? [] : MergeListHangingMeasures(CURRENT, result.measures, result.from, result.to);
 		// 値が変わらなければ書かない。自分の書き込みで寸法が変わったときの再計測はここで止まる
-		if (sameListHangingMeasures(current, next)) {
+		if (SameListHangingMeasures(CURRENT, NEXT)) {
 			return;
 		}
 
-		this.view.dispatch({ effects: setListHangingMeasuresEffect.of(next) });
+		this.VIEW.dispatch({ effects: SET_LIST_HANGING_MEASURES_EFFECT.of(NEXT) });
 	}
 }
 
@@ -507,6 +507,6 @@ class ListHangingIndentMeasurer {
  * ライブプレビューで折り返したリスト項目を、本文の開始位置へ揃える Extension を返す
  * @returns 計測結果の StateField と、描画後に測る ViewPlugin
  */
-export function createListHangingIndentExtensions(): Extension[] {
-	return [listHangingMeasuresField, ViewPlugin.fromClass(ListHangingIndentMeasurer)];
+export function CreateListHangingIndentExtensions(): Extension[] {
+	return [LIST_HANGING_MEASURES_FIELD, ViewPlugin.fromClass(ListHangingIndentMeasurer)];
 }

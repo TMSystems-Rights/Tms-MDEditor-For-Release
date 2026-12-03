@@ -19,12 +19,12 @@ public sealed class LaunchArgumentsTests : IDisposable
 	/// 正規化に渡す実ファイルを置く一時ディレクトリ
 	/// フィールド初期化でパスを決め、コンストラクタで作り、Dispose で削除する
 	/// </summary>
-	private readonly string _directory = Path.Combine(Path.GetTempPath(), $"TmsMdEditorLaunchArguments-{Guid.NewGuid():N}");
+	private readonly string DIRECTORY = Path.Combine(Path.GetTempPath(), $"TmsMdEditorLaunchArguments-{Guid.NewGuid():N}");
 
 	/// <summary>
 	/// 引数に渡すファイルを置く一時ディレクトリを作る
 	/// </summary>
-	public LaunchArgumentsTests() => Directory.CreateDirectory(_directory);
+	public LaunchArgumentsTests() => Directory.CreateDirectory(DIRECTORY);
 
 	/// <summary>
 	/// ポータブル起動用の表示名は TMS-MDEditor.portable である
@@ -32,7 +32,7 @@ public sealed class LaunchArgumentsTests : IDisposable
 	[Fact]
 	public void DisplayName_is_portable_product_label()
 	{
-		Assert.Equal("TMS-MDEditor.portable", LaunchArguments.DisplayName);
+		Assert.Equal("TMS-MDEditor.portable", LaunchArguments.DISPLAY_NAME);
 	}
 
 	/// <summary>
@@ -47,8 +47,8 @@ public sealed class LaunchArgumentsTests : IDisposable
 
 		// その exe のファイル説明と製品名。未設定なら表示名と一致しない
 		FileVersionInfo info = FileVersionInfo.GetVersionInfo(exePath);
-		Assert.Equal(LaunchArguments.DisplayName, info.FileDescription);
-		Assert.Equal(LaunchArguments.DisplayName, info.ProductName);
+		Assert.Equal(LaunchArguments.DISPLAY_NAME, info.FileDescription);
+		Assert.Equal(LaunchArguments.DISPLAY_NAME, info.ProductName);
 	}
 
 	/// <summary>
@@ -74,7 +74,7 @@ public sealed class LaunchArgumentsTests : IDisposable
 	public void Normalize_converts_existing_file_to_full_path()
 	{
 		// 正規化に渡す実在ファイル。中身は読まず、存在だけを使う
-		string markdownPath = Path.Combine(_directory, "開く対象.md");
+		string markdownPath = Path.Combine(DIRECTORY, "開く対象.md");
 		File.WriteAllText(markdownPath, "本文");
 
 		// 実在ファイルを絶対パスにし、オプションを残した転送引数。空にはならない
@@ -90,7 +90,7 @@ public sealed class LaunchArgumentsTests : IDisposable
 	public void Normalize_keeps_missing_path_and_strips_quotes_on_existing_file()
 	{
 		// 引用符を外して絶対パスにする実在ファイル
-		string markdownPath = Path.Combine(_directory, "quoted.md");
+		string markdownPath = Path.Combine(DIRECTORY, "quoted.md");
 		File.WriteAllText(markdownPath, "本文");
 
 		// 実在側は絶対パス、無い側は引用符を外した相対のまま残る転送引数
@@ -114,6 +114,6 @@ public sealed class LaunchArgumentsTests : IDisposable
 	public void Dispose()
 	{
 		// 一時ディレクトリが残っているときだけ中身ごと削除する。無いときは何もしない
-		if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+		if (Directory.Exists(DIRECTORY)) Directory.Delete(DIRECTORY, true);
 	}
 }

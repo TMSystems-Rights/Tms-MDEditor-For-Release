@@ -4,10 +4,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildTableMenuEnabledState, type TableMenuRuntimeContext } from './tableMenu';
+import { BuildTableMenuEnabledState, type TableMenuRuntimeContext } from './tableMenu';
 
 /** 表の外にいるライブプレビューのカーソル。各テストが必要な項目だけ上書きする */
-const base: TableMenuRuntimeContext = {
+const BASE: TableMenuRuntimeContext = {
 	hasView: true,
 	viewMode: 'live-preview',
 	readOnly: false,
@@ -18,15 +18,17 @@ const base: TableMenuRuntimeContext = {
 
 describe('buildTableMenuEnabledState', () => {
 	it('表外のライブプレビューでは新規表だけを有効にする', () => {
-		const state = buildTableMenuEnabledState(base);
-		expect(state.insertTable).toBe(true);
-		expect(state.insertTableRowsBefore).toBe(false);
-		expect(state.alignTableCellLeft).toBe(false);
+		// メニューの各項目の有効と無効
+		const STATE = BuildTableMenuEnabledState(BASE);
+		expect(STATE.insertTable).toBe(true);
+		expect(STATE.insertTableRowsBefore).toBe(false);
+		expect(STATE.alignTableCellLeft).toBe(false);
 	});
 
 	it('選択行の境界条件を行メニューへ反映する', () => {
-		const state = buildTableMenuEnabledState({
-			...base,
+		// メニューの各項目の有効と無効
+		const STATE = BuildTableMenuEnabledState({
+			...BASE,
 			inMarkdownTable: true,
 			structure: {
 				axis: 'row',
@@ -35,37 +37,39 @@ describe('buildTableMenuEnabledState', () => {
 				canMoveNext: true
 			}
 		});
-		expect(state.insertTable).toBe(false);
-		expect(state.insertTableRowsBefore).toBe(true);
-		expect(state.deleteTableRows).toBe(true);
-		expect(state.moveTableRowsUp).toBe(false);
-		expect(state.moveTableRowsDown).toBe(true);
-		expect(state.insertTableColumnsBefore).toBe(false);
+		expect(STATE.insertTable).toBe(false);
+		expect(STATE.insertTableRowsBefore).toBe(true);
+		expect(STATE.deleteTableRows).toBe(true);
+		expect(STATE.moveTableRowsUp).toBe(false);
+		expect(STATE.moveTableRowsDown).toBe(true);
+		expect(STATE.insertTableColumnsBefore).toBe(false);
 	});
 
 	it('セル範囲では配置と可能な結合操作を有効にする', () => {
-		const state = buildTableMenuEnabledState({
-			...base,
+		// メニューの各項目の有効と無効
+		const STATE = BuildTableMenuEnabledState({
+			...BASE,
 			inMarkdownTable: true,
 			cells: { canMerge: true, canUnmerge: false }
 		});
-		expect(state.mergeTableCells).toBe(true);
-		expect(state.unmergeTableCells).toBe(false);
-		expect(state.alignTableCellCenter).toBe(true);
-		expect(state.valignTableCellBottom).toBe(true);
+		expect(STATE.mergeTableCells).toBe(true);
+		expect(STATE.unmergeTableCells).toBe(false);
+		expect(STATE.alignTableCellCenter).toBe(true);
+		expect(STATE.valignTableCellBottom).toBe(true);
 	});
 
 	it.each([
 		{ viewMode: 'source' as const, readOnly: false },
 		{ viewMode: 'live-preview' as const, readOnly: true }
 	])('編集不能時は全項目を無効にする: $viewMode readOnly=$readOnly', ({ viewMode, readOnly }) => {
-		const state = buildTableMenuEnabledState({
-			...base,
+		// メニューの各項目の有効と無効
+		const STATE = BuildTableMenuEnabledState({
+			...BASE,
 			viewMode,
 			readOnly,
 			structure: { axis: 'column', canDelete: true, canMovePrevious: true, canMoveNext: true },
 			cells: { canMerge: true, canUnmerge: true }
 		});
-		expect(Object.values(state).every((enabled) => !enabled)).toBe(true);
+		expect(Object.values(STATE).every((enabled) => !enabled)).toBe(true);
 	});
 });

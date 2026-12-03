@@ -33,9 +33,9 @@ export type FencedCodeHeader = {
  */
 class FencedCodeHeaderLabelWidget extends WidgetType {
 	/** 表示する言語名。空文字のときは言語名と区切りを描かない */
-	readonly language: string;
+	readonly LANGUAGE: string;
 	/** 表示するタイトル。空文字のときはタイトルと区切りを描かない */
-	readonly title: string;
+	readonly TITLE: string;
 
 	/**
 	 * 表示する言語名とタイトルを固定したウィジェットを作る
@@ -43,8 +43,8 @@ class FencedCodeHeaderLabelWidget extends WidgetType {
 	 */
 	constructor(header: FencedCodeHeader) {
 		super();
-		this.language = header.language;
-		this.title    = header.title;
+		this.LANGUAGE = header.language;
+		this.TITLE    = header.title;
 	}
 
 	/**
@@ -53,7 +53,7 @@ class FencedCodeHeaderLabelWidget extends WidgetType {
 	 * @returns 相手も FencedCodeHeaderLabelWidget で language と title が一致すれば true
 	 */
 	eq(other: WidgetType): boolean {
-		return other instanceof FencedCodeHeaderLabelWidget && other.language === this.language && other.title === this.title;
+		return other instanceof FencedCodeHeaderLabelWidget && other.LANGUAGE === this.LANGUAGE && other.TITLE === this.TITLE;
 	}
 
 	/**
@@ -63,25 +63,25 @@ class FencedCodeHeaderLabelWidget extends WidgetType {
 	 */
 	toDOM(): HTMLElement {
 		// ラベル全体。文字色と太さは CSS 変数とクラスセレクタに任せる
-		const label     = document.createElement('span');
-		label.className = 'cm-md-fenced-code-label';
+		const LABEL     = document.createElement('span');
+		LABEL.className = 'cm-md-fenced-code-label';
 
 		// 言語名があるときだけ、言語名の部分を描く
-		if (this.language !== '') {
-			label.appendChild(createLabelPart('cm-md-fenced-code-lang', this.language));
+		if (this.LANGUAGE !== '') {
+			LABEL.appendChild(CreateLabelPart('cm-md-fenced-code-lang', this.LANGUAGE));
 		}
 
 		// 言語名とタイトルが両方あるときだけ、間に区切りを描く。どちらか一方なら区切りは要らない
-		if (this.language !== '' && this.title !== '') {
-			label.appendChild(createLabelPart('cm-md-fenced-code-title-sep', ': '));
+		if (this.LANGUAGE !== '' && this.TITLE !== '') {
+			LABEL.appendChild(CreateLabelPart('cm-md-fenced-code-title-sep', ': '));
 		}
 
 		// タイトルがあるときだけ、タイトルの部分を描く
-		if (this.title !== '') {
-			label.appendChild(createLabelPart('cm-md-fenced-code-title', this.title));
+		if (this.TITLE !== '') {
+			LABEL.appendChild(CreateLabelPart('cm-md-fenced-code-title', this.TITLE));
 		}
 
-		return label;
+		return LABEL;
 	}
 
 	/**
@@ -100,12 +100,12 @@ class FencedCodeHeaderLabelWidget extends WidgetType {
  * @param text - 表示する文字列。HTML としては解釈しない
  * @returns クラスと文字列を設定した span 要素
  */
-function createLabelPart(className: string, text: string): HTMLElement {
+function CreateLabelPart(className: string, text: string): HTMLElement {
 	// 部分の要素。文字列は textContent で入れ、タイトル内の記号をタグにしない
-	const part       = document.createElement('span');
-	part.className   = className;
-	part.textContent = text;
-	return part;
+	const PART       = document.createElement('span');
+	PART.className   = className;
+	PART.textContent = text;
+	return PART;
 }
 
 /**
@@ -114,18 +114,18 @@ function createLabelPart(className: string, text: string): HTMLElement {
  * @param info - 開始フェンスの ``` より後ろの文字列。前後の空白を含んでもよい
  * @returns 言語名とタイトル。どちらも無いときは両方とも空文字
  */
-export function parseFencedCodeHeader(info: string): FencedCodeHeader {
+export function ParseFencedCodeHeader(info: string): FencedCodeHeader {
 	// 先頭の語。情報文字列が空白だけなら空文字
-	const firstWord  = FENCE_FIRST_WORD_PATTERN.exec(info)?.[1] ?? '';
+	const FIRST_WORD  = FENCE_FIRST_WORD_PATTERN.exec(info)?.[1] ?? '';
 	// タイトル指定。無ければ null
-	const titleMatch = FENCE_TITLE_PATTERN.exec(info);
+	const TITLE_MATCH = FENCE_TITLE_PATTERN.exec(info);
 
 	// 言語名とタイトルの組
 	return {
 		// 先頭の語。`title:` から始まるときは言語名が書かれていないので空文字
-		language: FENCE_TITLE_KEY_PATTERN.test(firstWord) ? '' : firstWord,
+		language: FENCE_TITLE_KEY_PATTERN.test(FIRST_WORD) ? '' : FIRST_WORD,
 		// クォートの中身、無ければクォート無しの語。指定が無ければ空文字
-		title: titleMatch ? (titleMatch[1] ?? titleMatch[2] ?? '') : ''
+		title: TITLE_MATCH ? (TITLE_MATCH[1] ?? TITLE_MATCH[2] ?? '') : ''
 	};
 }
 
@@ -136,7 +136,7 @@ export function parseFencedCodeHeader(info: string): FencedCodeHeader {
  * @param pos - 挿入位置。隠したフェンス記号と情報文字列の直後
  * @param header - ラベルに出す言語名とタイトル
  */
-export function pushFencedCodeHeaderLabel(entries: DecorationEntry[], pos: number, header: FencedCodeHeader): void {
+export function PushFencedCodeHeaderLabel(entries: DecorationEntry[], pos: number, header: FencedCodeHeader): void {
 	// 言語名もタイトルも無いフェンスにはラベルを出さない。どちらか一方でもあれば出す
 	if (header.language === '' && header.title === '') {
 		return;

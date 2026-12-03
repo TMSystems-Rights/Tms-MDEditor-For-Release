@@ -41,32 +41,32 @@ const TASK_CONTENT_PREFIX = /^\[[ xX]\]\s+/;
  * @param text - 1 行のテキスト。改行は含めない。パターンに合わない行はリストではない
  * @returns 分解したマーカー。リスト行でないときは null
  */
-export function parseListLine(text: string): ListLineInfo | null {
+export function ParseListLine(text: string): ListLineInfo | null {
 	// リスト行のキャプチャ。箇条書きでも番号付きでも一致しない行は null
-	const match = LIST_LINE_PATTERN.exec(text);
+	const MATCH = LIST_LINE_PATTERN.exec(text);
 	// パターンに合わない行はリストではないので、分解しない
-	if (!match) {
+	if (!MATCH) {
 		return null;
 	}
 
 	// 番号のキャプチャがあるとき番号付き。箇条書きは false で、番号側の欄は空文字にする
-	const isOrdered = Boolean(match[2]);
+	const IS_ORDERED = Boolean(MATCH[2]);
 	// マーカーの分解。使わない側の番号、区切り、記号は空文字
 	return {
 		// マーカーより前の空白。タブとスペースの混在をそのまま持つ
-		indent: match[1],
+		indent: MATCH[1],
 		// 番号の数字。箇条書きは空文字
-		numberText: isOrdered ? match[2] : '',
+		numberText: IS_ORDERED ? MATCH[2] : '',
 		// 番号の区切り。`.` または `)`。箇条書きは空文字
-		separator: isOrdered ? match[3] : '',
+		separator: IS_ORDERED ? MATCH[3] : '',
 		// 箇条書きの記号。番号付きは空文字
-		bullet: isOrdered ? '' : match[4],
+		bullet: IS_ORDERED ? '' : MATCH[4],
 		// マーカーと本文の間の空白。1 文字以上ある行だけがパターンに一致する
-		after: match[5],
+		after: MATCH[5],
 		// マーカーの後ろ。タスクマーカーを含むことがある
-		content: match[6],
+		content: MATCH[6],
 		// 番号付きなら true。箇条書きは false
-		isOrdered
+		isOrdered: IS_ORDERED
 	};
 }
 
@@ -75,10 +75,10 @@ export function parseListLine(text: string): ListLineInfo | null {
  * @param content - マーカーより後ろの本文。タスクでなければ 0
  * @returns マーカーと直後の空白を含む文字数。タスクでなければ 0
  */
-export function taskMarkerPrefixLength(content: string): number {
+export function TaskMarkerPrefixLength(content: string): number {
 	// 本文先頭の `[ ]` / `[x]` / `[X]` と直後の空白。タスクでなければ null で、長さは 0
-	const match = TASK_CONTENT_PREFIX.exec(content);
-	return match ? match[0].length : 0;
+	const MATCH = TASK_CONTENT_PREFIX.exec(content);
+	return MATCH ? MATCH[0].length : 0;
 }
 
 // ==============================================
@@ -91,11 +91,11 @@ export function taskMarkerPrefixLength(content: string): number {
  * @param tabSize - タブ幅（桁）
  * @returns スペース換算の幅。空文字は 0
  */
-function measureIndent(indent: string, tabSize: number): number {
+function MeasureIndent(indent: string, tabSize: number): number {
 	// スペース換算の幅（桁）。空のインデントは 0 のまま
 	let width = 0;
-	for (const ch of indent) {
-		width += ch === '\t' ? tabSize - (width % tabSize) : 1;
+	for (const CH of indent) {
+		width += CH === '\t' ? tabSize - (width % tabSize) : 1;
 	}
 
 	return width;
@@ -108,7 +108,7 @@ function measureIndent(indent: string, tabSize: number): number {
  * @param useTabs - true のときタブを優先し、余りだけスペースにする
  * @returns インデント文字列。width が 0 以下のときは空文字
  */
-function buildIndent(width: number, tabSize: number, useTabs: boolean): string {
+function BuildIndent(width: number, tabSize: number, useTabs: boolean): string {
 	// 幅が無い、または負ならインデントを作らない。0 は空文字で、行頭に空白を足さない
 	if (width <= 0) {
 		return '';
@@ -129,10 +129,10 @@ function buildIndent(width: number, tabSize: number, useTabs: boolean): string {
  * @param tabSize - タブ幅（桁）
  * @returns 行頭から本文の開始までの幅（桁）。記号の文字は 1 文字 1 桁で数える
  */
-function measureContentColumn(info: ListLineInfo, tabSize: number): number {
+function MeasureContentColumn(info: ListLineInfo, tabSize: number): number {
 	// 行頭から、記号と直後の空白までの文字列
-	const prefix = `${info.indent}${info.isOrdered ? `${info.numberText}${info.separator}` : info.bullet}${info.after}`;
-	return measureIndent(prefix, tabSize);
+	const PREFIX = `${info.indent}${info.isOrdered ? `${info.numberText}${info.separator}` : info.bullet}${info.after}`;
+	return MeasureIndent(PREFIX, tabSize);
 }
 
 /**
@@ -144,15 +144,15 @@ function measureContentColumn(info: ListLineInfo, tabSize: number): number {
  * @param newNumberText - 変えたあとの番号の数字
  * @returns 変えたあとに使う記号の後ろの空白。タブを含むときは after のまま
  */
-export function adjustOrderedMarkerSpacing(oldNumberText: string, after: string, newNumberText: string): string {
+export function AdjustOrderedMarkerSpacing(oldNumberText: string, after: string, newNumberText: string): string {
 	// タブを含む空白は桁の数え方が位置で変わるため、数え直さずそのまま残す
 	if (!/^ +$/.test(after)) {
 		return after;
 	}
 
 	// 番号と空白を合わせた文字数。区切りの `.` や `)` は前後で同じなので数えない
-	const width = oldNumberText.length + after.length;
-	return ' '.repeat(Math.max(1, width - newNumberText.length));
+	const WIDTH = oldNumberText.length + after.length;
+	return ' '.repeat(Math.max(1, WIDTH - newNumberText.length));
 }
 
 /**
@@ -163,16 +163,16 @@ export function adjustOrderedMarkerSpacing(oldNumberText: string, after: string,
  * @param width - 基準行のインデント幅（桁）
  * @returns 直前の兄弟のリスト分解。兄弟が無ければ null
  */
-function findPreviousSibling(state: EditorState, lineNumber: number, width: number): ListLineInfo | null {
+function FindPreviousSibling(state: EditorState, lineNumber: number, width: number): ListLineInfo | null {
 	for (let current = lineNumber - 1; current >= 1; current -= 1) {
 		// 基準行より前の行の本文
-		const text = state.doc.line(current).text;
+		const TEXT = state.doc.line(current).text;
 		// その行のリスト分解。リストでなければ null
-		const info = parseListLine(text);
+		const INFO = ParseListLine(TEXT);
 		// リストでない行。空行なら続きを探し、本文がある行で打ち切る
-		if (!info) {
+		if (!INFO) {
 			// 空白だけの行は階層の切れ目にしない
-			if (text.trim() === '') {
+			if (TEXT.trim() === '') {
 				continue;
 			}
 
@@ -180,14 +180,14 @@ function findPreviousSibling(state: EditorState, lineNumber: number, width: numb
 		}
 
 		// その行のインデント幅（桁）
-		const lineWidth = measureIndent(info.indent, state.tabSize);
+		const LINE_WIDTH = MeasureIndent(INFO.indent, state.tabSize);
 		// 同じ幅なら兄弟
-		if (lineWidth === width) {
-			return info;
+		if (LINE_WIDTH === width) {
+			return INFO;
 		}
 
 		// より浅い行は親。同じ階層の兄弟はもう無い
-		if (lineWidth < width) {
+		if (LINE_WIDTH < width) {
 			return null;
 		}
 	}
@@ -203,16 +203,16 @@ function findPreviousSibling(state: EditorState, lineNumber: number, width: numb
  * @param width - 基準行のインデント幅（桁）
  * @returns 親のインデント幅（桁）。親が無ければ null
  */
-function findParentIndentWidth(state: EditorState, lineNumber: number, width: number): number | null {
+function FindParentIndentWidth(state: EditorState, lineNumber: number, width: number): number | null {
 	for (let current = lineNumber - 1; current >= 1; current -= 1) {
 		// 基準行より前の行の本文
-		const text = state.doc.line(current).text;
+		const TEXT = state.doc.line(current).text;
 		// その行のリスト分解。リストでなければ null
-		const info = parseListLine(text);
+		const INFO = ParseListLine(TEXT);
 		// リストでない行。空行なら続きを探し、本文がある行で打ち切る
-		if (!info) {
+		if (!INFO) {
 			// 空白だけの行は階層の切れ目にしない
-			if (text.trim() === '') {
+			if (TEXT.trim() === '') {
 				continue;
 			}
 
@@ -220,10 +220,10 @@ function findParentIndentWidth(state: EditorState, lineNumber: number, width: nu
 		}
 
 		// その行のインデント幅（桁）
-		const lineWidth = measureIndent(info.indent, state.tabSize);
+		const LINE_WIDTH = MeasureIndent(INFO.indent, state.tabSize);
 		// 浅い行に当たったら、それが親
-		if (lineWidth < width) {
-			return lineWidth;
+		if (LINE_WIDTH < width) {
+			return LINE_WIDTH;
 		}
 	}
 
@@ -243,18 +243,18 @@ function findParentIndentWidth(state: EditorState, lineNumber: number, width: nu
  * @param startNumber - 後続の最初に付ける番号
  * @param changes - 番号の置換を追加する配列。本文が既にその番号なら追加しない
  */
-function renumberFollowingOrderedLines(state: EditorState, startLineNumber: number, indent: string, startNumber: number, changes: ChangeSpec[]): void {
+function RenumberFollowingOrderedLines(state: EditorState, startLineNumber: number, indent: string, startNumber: number, changes: ChangeSpec[]): void {
 	// 次に付ける番号。空行や深い行を飛ばしても増やさず、同階層の番号付きを 1 行処理するたびに増える
 	let number = startNumber;
 	for (let lineNumber = startLineNumber + 1; lineNumber <= state.doc.lines; lineNumber += 1) {
 		// 走査中の行。置換するのはこの行の番号部分だけ
-		const line = state.doc.line(lineNumber);
+		const LINE = state.doc.line(lineNumber);
 		// その行のリスト分解。リストでなければ null
-		const info = parseListLine(line.text);
+		const INFO = ParseListLine(LINE.text);
 		// リストでない行。空行なら階層は続いているとみて次へ、本文がある行で打ち切る
-		if (!info) {
+		if (!INFO) {
 			// 空白だけの行は階層の切れ目にしない。番号は進めず次の行へ
-			if (line.text.trim() === '') {
+			if (LINE.text.trim() === '') {
 				continue;
 			}
 
@@ -262,40 +262,40 @@ function renumberFollowingOrderedLines(state: EditorState, startLineNumber: numb
 		}
 
 		// 走査行のインデント幅（桁）。タブは tabSize で数える
-		const lineIndentWidth = measureIndent(info.indent, state.tabSize);
+		const LINE_INDENT_WIDTH = MeasureIndent(INFO.indent, state.tabSize);
 		// 振り直し対象の階層の幅（桁）。文字列の一致ではなく幅で比べる
-		const targetWidth     = measureIndent(indent, state.tabSize);
+		const TARGET_WIDTH      = MeasureIndent(indent, state.tabSize);
 		// より浅い行に当たったら、この階層の続きは終わったので打ち切る
-		if (lineIndentWidth < targetWidth) {
+		if (LINE_INDENT_WIDTH < TARGET_WIDTH) {
 			break;
 		}
 
 		// より深い行は別階層なので、番号を変えず飛ばす
-		if (lineIndentWidth > targetWidth) {
+		if (LINE_INDENT_WIDTH > TARGET_WIDTH) {
 			continue;
 		}
 
 		// 同じ幅の箇条書きに当たったら、番号付きの続きではないので打ち切る
-		if (!info.isOrdered) {
+		if (!INFO.isOrdered) {
 			break;
 		}
 
 		// 既に付けたい番号なら置換しない。違うときだけ数字から直後の空白までを置き換える
-		if (info.numberText !== String(number)) {
+		if (INFO.numberText !== String(number)) {
 			// 振り直した番号の数字
-			const numberText = String(number);
+			const NUMBER_TEXT = String(number);
 			// 番号の開始（文字）。インデントの直後
-			const from       = line.from + info.indent.length;
+			const FROM        = LINE.from + INFO.indent.length;
 			// 置き換えの終了（文字）。数字、区切り、直後の空白まで。本文は含めない
-			const to         = from + info.numberText.length + info.separator.length + info.after.length;
+			const TO          = FROM + INFO.numberText.length + INFO.separator.length + INFO.after.length;
 			// 数字と直後の空白を置き換える変更。桁数が変わっても本文の開始位置は保つ
 			changes.push({
 				// 番号の開始（文字、含む）
-				from,
+				from: FROM,
 				// 直後の空白の終了（文字、含まない）
-				to,
+				to: TO,
 				// 振り直した番号、元の区切り、桁数に合わせた空白
-				insert: `${numberText}${info.separator}${adjustOrderedMarkerSpacing(info.numberText, info.after, numberText)}`
+				insert: `${NUMBER_TEXT}${INFO.separator}${AdjustOrderedMarkerSpacing(INFO.numberText, INFO.after, NUMBER_TEXT)}`
 			});
 		}
 
@@ -311,18 +311,18 @@ function renumberFollowingOrderedLines(state: EditorState, startLineNumber: numb
  * @param indent - 対象階層のインデント文字列
  * @returns 直前の番号に 1 を足した値。同階層の番号が無いときは 1
  */
-function nextOrderedNumberAtIndent(state: EditorState, lineNumber: number, indent: string): number {
+function NextOrderedNumberAtIndent(state: EditorState, lineNumber: number, indent: string): number {
 	// 対象階層の幅（桁）。この幅の番号付きだけを直前の兄弟とみなす
-	const targetWidth = measureIndent(indent, state.tabSize);
+	const TARGET_WIDTH = MeasureIndent(indent, state.tabSize);
 	for (let current = lineNumber - 1; current >= 1; current -= 1) {
 		// 基準行より前の行。空行は飛ばし、階層が切れたら探索を終える
-		const line = state.doc.line(current);
+		const LINE = state.doc.line(current);
 		// その行のリスト分解。リストでなければ null
-		const info = parseListLine(line.text);
+		const INFO = ParseListLine(LINE.text);
 		// リストでない行。空行なら続きを探し、本文がある行で打ち切る
-		if (!info) {
+		if (!INFO) {
 			// 空白だけの行は階層の切れ目にしない
-			if (line.text.trim() === '') {
+			if (LINE.text.trim() === '') {
 				continue;
 			}
 
@@ -330,23 +330,23 @@ function nextOrderedNumberAtIndent(state: EditorState, lineNumber: number, inden
 		}
 
 		// その行のインデント幅（桁）
-		const width = measureIndent(info.indent, state.tabSize);
+		const WIDTH = MeasureIndent(INFO.indent, state.tabSize);
 		// より浅い行に当たったら、同じ階層の兄弟はもう無い
-		if (width < targetWidth) {
+		if (WIDTH < TARGET_WIDTH) {
 			break;
 		}
 
 		// より深い行は別階層なので飛ばす
-		if (width > targetWidth) {
+		if (WIDTH > TARGET_WIDTH) {
 			continue;
 		}
 
 		// 同じ幅の箇条書きに当たったら、番号の続きではない
-		if (!info.isOrdered) {
+		if (!INFO.isOrdered) {
 			break;
 		}
 
-		return Number(info.numberText) + 1;
+		return Number(INFO.numberText) + 1;
 	}
 
 	return 1;
@@ -365,17 +365,17 @@ function nextOrderedNumberAtIndent(state: EditorState, lineNumber: number, inden
  * @param currentWidth - その行のいまのインデント幅（桁）
  * @returns 深くしたあとのインデント幅（桁）
  */
-function measureIndentForward(state: EditorState, lineNumber: number, currentWidth: number): number {
+function MeasureIndentForward(state: EditorState, lineNumber: number, currentWidth: number): number {
 	// タブ幅だけ深くした幅（桁）
-	const stepped = currentWidth + state.tabSize;
+	const STEPPED = currentWidth + state.tabSize;
 	// 直前の兄弟。深くしたあとは、この項目の子になる。無ければ null
-	const sibling = findPreviousSibling(state, lineNumber, currentWidth);
+	const SIBLING = FindPreviousSibling(state, lineNumber, currentWidth);
 	// 兄弟が無ければ、子にする相手がいないのでタブ幅だけ深くする
-	if (!sibling) {
-		return stepped;
+	if (!SIBLING) {
+		return STEPPED;
 	}
 
-	return Math.max(stepped, measureContentColumn(sibling, state.tabSize));
+	return Math.max(STEPPED, MeasureContentColumn(SIBLING, state.tabSize));
 }
 
 /**
@@ -387,10 +387,10 @@ function measureIndentForward(state: EditorState, lineNumber: number, currentWid
  * @param currentWidth - その行のいまのインデント幅（桁）
  * @returns 浅くしたあとのインデント幅（桁）。0 未満にはしない
  */
-function measureIndentBackward(state: EditorState, lineNumber: number, currentWidth: number): number {
+function MeasureIndentBackward(state: EditorState, lineNumber: number, currentWidth: number): number {
 	// 親のインデント幅（桁）。親が無ければ null
-	const parentWidth = findParentIndentWidth(state, lineNumber, currentWidth);
-	return parentWidth ?? Math.max(0, currentWidth - state.tabSize);
+	const PARENT_WIDTH = FindParentIndentWidth(state, lineNumber, currentWidth);
+	return PARENT_WIDTH ?? Math.max(0, currentWidth - state.tabSize);
 }
 
 /**
@@ -401,82 +401,82 @@ function measureIndentBackward(state: EditorState, lineNumber: number, currentWi
  * @param forward - true で 1 段深く、false で 1 段浅くする
  * @returns 置換と、タスクマーカーの直後へ置いたキャレット。処理できないときは null
  */
-function buildListIndentUpdate(state: EditorState, forward: boolean) {
+function BuildListIndentUpdate(state: EditorState, forward: boolean) {
 	// タブ幅（桁）。1 段の増減はこの幅
-	const tabSize = state.tabSize;
+	const TAB_SIZE = state.tabSize;
 	// 文書にタブが 1 つでもあるとき true。新しいインデントもタブを使う。無ければ false でスペースだけ
-	const useTabs = state.doc.toString().includes('\t');
+	const USE_TABS = state.doc.toString().includes('\t');
 
 	// 行の置換。1 範囲でも処理できないときは、この配列を返さず null にする
-	const changes = [] as ChangeSpec[];
+	const CHANGES = [] as ChangeSpec[];
 	// タスクマーカーの直後へ置くキャレット。範囲の数だけ積む
-	const cursors = [] as ReturnType<typeof EditorSelection.cursor>[];
+	const CURSORS = [] as ReturnType<typeof EditorSelection.cursor>[];
 
-	for (const range of state.selection.ranges) {
+	for (const RANGE of state.selection.ranges) {
 		// 範囲選択が 1 つでもあると、リストのインデントとしては処理しない
-		if (!range.empty) {
+		if (!RANGE.empty) {
 			return null;
 		}
 
 		// キャレットがある行。この行だけを 1 段動かす
-		const line = state.doc.lineAt(range.head);
+		const LINE = state.doc.lineAt(RANGE.head);
 		// リスト分解。リストでなければ null
-		const info = parseListLine(line.text);
+		const INFO = ParseListLine(LINE.text);
 		// リストでない行が 1 つでもあると、選択全体をリスト処理しない
-		if (!info) {
+		if (!INFO) {
 			return null;
 		}
 
 		// いまのインデント幅（桁）
-		const currentWidth = measureIndent(info.indent, tabSize);
+		const CURRENT_WIDTH = MeasureIndent(INFO.indent, TAB_SIZE);
 		// 1 段動かしたあとの幅（桁）。深くするときは直前の兄弟の子になる位置、浅くするときは親と同じ位置
-		const nextWidth    = forward ? measureIndentForward(state, line.number, currentWidth) : measureIndentBackward(state, line.number, currentWidth);
+		const NEXT_WIDTH    = forward ? MeasureIndentForward(state, LINE.number, CURRENT_WIDTH) : MeasureIndentBackward(state, LINE.number, CURRENT_WIDTH);
 
 		// 幅が変わらないとき（既に 0 でアウトデントしたなど）は変更を作らない。呼び出し側は indentLess へ委譲する
-		if (nextWidth === currentWidth) {
+		if (NEXT_WIDTH === CURRENT_WIDTH) {
 			return null;
 		}
 
 		// 移動先のインデント文字列。タブを使う文書ではタブを優先し、余りだけスペース
-		const nextIndent = buildIndent(nextWidth, tabSize, useTabs);
+		const NEXT_INDENT = BuildIndent(NEXT_WIDTH, TAB_SIZE, USE_TABS);
 		// Tab / Shift+Tab とも、移動先階層の直前兄弟から連番する（先頭なら 1）
-		const nextNumber = info.isOrdered ? nextOrderedNumberAtIndent(state, line.number, nextIndent) : 0;
+		const NEXT_NUMBER = INFO.isOrdered ? NextOrderedNumberAtIndent(state, LINE.number, NEXT_INDENT) : 0;
 		// 行頭に出すマーカー。番号付きは新しい番号と区切り、箇条書きは元の記号
-		const marker     = info.isOrdered ? `${nextNumber}${info.separator}` : info.bullet;
+		const MARKER      = INFO.isOrdered ? `${NEXT_NUMBER}${INFO.separator}` : INFO.bullet;
 		// マーカーの後ろの空白。階層を移る行は、移った先で番号の桁数が変わっても元の空白のまま残す
-		const after      = info.after;
+		const AFTER       = INFO.after;
 		// 置換後の行テキスト。本文とタスクマーカーはそのまま
-		const nextText   = `${nextIndent}${marker}${after}${info.content}`;
+		const NEXT_TEXT   = `${NEXT_INDENT}${MARKER}${AFTER}${INFO.content}`;
 
 		// その行全体を、新しいインデントとマーカーで置き換える
-		changes.push({
+		CHANGES.push({
 			// 行の開始（文字、含む）
-			from: line.from,
+			from: LINE.from,
 			// 行の終了（文字、含まない）。改行は含めない
-			to: line.to,
+			to: LINE.to,
 			// 置換後の 1 行
-			insert: nextText
+			insert: NEXT_TEXT
 		});
 
 		// 番号付きのときだけ、旧階層と新階層の後続番号を振り直す。箇条書きは番号を持たない
-		if (info.isOrdered) {
+		if (INFO.isOrdered) {
 			// 旧階層の後続を詰める
-			renumberFollowingOrderedLines(state, line.number, info.indent, Number(info.numberText), changes);
+			RenumberFollowingOrderedLines(state, LINE.number, INFO.indent, Number(INFO.numberText), CHANGES);
 			// 新階層の後続を挿入位置以降で振り直す
-			renumberFollowingOrderedLines(state, line.number, nextIndent, nextNumber + 1, changes);
+			RenumberFollowingOrderedLines(state, LINE.number, NEXT_INDENT, NEXT_NUMBER + 1, CHANGES);
 		}
 
 		// キャレットを置く、行頭からの文字数。タスクマーカーの直後。タスクでなければマーカーの直後
-		const cursorCol = nextIndent.length + marker.length + after.length + taskMarkerPrefixLength(info.content);
-		cursors.push(EditorSelection.cursor(line.from + cursorCol));
+		const CURSOR_COL = NEXT_INDENT.length + MARKER.length + AFTER.length + TaskMarkerPrefixLength(INFO.content);
+		CURSORS.push(EditorSelection.cursor(LINE.from + CURSOR_COL));
 	}
 
 	// 行の置換と、タスクマーカー直後のキャレット。範囲が空なら両方空
 	return {
 		// 行置換と番号の振り直し
-		changes,
+		changes: CHANGES,
 		// 各範囲のキャレット。主選択の順は維持する
-		selection: EditorSelection.create(cursors)
+		selection: EditorSelection.create(CURSORS)
 	};
 }
 
@@ -488,11 +488,11 @@ function buildListIndentUpdate(state: EditorState, forward: boolean) {
  * @param view.dispatch - 成功時の適用先。委譲したときは indentMore が使う
  * @returns リストとして処理した、または委譲先が処理したとき true
  */
-export const indentListItem: StateCommand = ({ state, dispatch }) => {
+export const INDENT_LIST_ITEM: StateCommand = ({ state, dispatch }) => {
 	// リストとして 1 段深くする変更。範囲選択や非リストなら null
-	const update = buildListIndentUpdate(state, true);
+	const UPDATE = BuildListIndentUpdate(state, true);
 	// リストとして処理できないときは、CodeMirror のインデントへ委譲する
-	if (!update) {
+	if (!UPDATE) {
 		return indentMore({ state, dispatch });
 	}
 
@@ -500,7 +500,7 @@ export const indentListItem: StateCommand = ({ state, dispatch }) => {
 	dispatch(
 		state.update({
 			// 行置換とキャレット。buildListIndentUpdate が作ったもの
-			...update,
+			...UPDATE,
 			// 移動した行を表示域へ入れる
 			scrollIntoView: true,
 			// インデント操作として記録する。通常の文字入力とは分ける
@@ -519,11 +519,11 @@ export const indentListItem: StateCommand = ({ state, dispatch }) => {
  * @param view.dispatch - 成功時の適用先。委譲したときは indentLess が使う
  * @returns リストとして処理した、または委譲先が処理したとき true
  */
-export const dedentListItem: StateCommand = ({ state, dispatch }) => {
+export const DEDENT_LIST_ITEM: StateCommand = ({ state, dispatch }) => {
 	// リストとして 1 段浅くする変更。幅が既に 0、範囲選択、非リストなら null
-	const update = buildListIndentUpdate(state, false);
+	const UPDATE = BuildListIndentUpdate(state, false);
 	// リストとして処理できないときは、CodeMirror のアウトデントへ委譲する
-	if (!update) {
+	if (!UPDATE) {
 		return indentLess({ state, dispatch });
 	}
 
@@ -531,7 +531,7 @@ export const dedentListItem: StateCommand = ({ state, dispatch }) => {
 	dispatch(
 		state.update({
 			// 行置換とキャレット。buildListIndentUpdate が作ったもの
-			...update,
+			...UPDATE,
 			// 移動した行を表示域へ入れる
 			scrollIntoView: true,
 			// インデント操作として記録する。通常の文字入力とは分ける

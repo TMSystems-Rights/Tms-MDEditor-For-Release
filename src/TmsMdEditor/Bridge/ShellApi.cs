@@ -19,7 +19,7 @@ internal sealed class ShellApi
 	/// <summary>
 	/// 外部ブラウザ設定の参照先。API より長く生きる
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// シェル操作 API を作る。コンテキストは借用する
@@ -27,7 +27,7 @@ internal sealed class ShellApi
 	/// <param name="appContext">ExternalBrowser 設定を読むコンテキスト。null は渡さない</param>
 	public ShellApi(AppContext appContext)
 	{
-		_appContext = appContext;
+		APP_CONTEXT = appContext;
 	}
 
 	/// <summary>
@@ -39,7 +39,7 @@ internal sealed class ShellApi
 	public object ShowInFolder(JsonElement paramsElement)
 	{
 		// 選択表示するパス。プロパティが無い、または null のときは空文字で、例外にする
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -145,7 +145,7 @@ internal sealed class ShellApi
 	public object OpenExternal(JsonElement paramsElement)
 	{
 		// 開く URL。プロパティが無い、または null のときは空文字で、例外にする
-		string url = paramsElement.TryGetProperty(BridgeProperty.Url, out JsonElement urlElement)
+		string url = paramsElement.TryGetProperty(BridgeProperty.URL, out JsonElement urlElement)
 			? urlElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -163,7 +163,7 @@ internal sealed class ShellApi
 		}
 
 		// 設定の開き方。custom のときだけ CustomCommand を使う
-		ExternalBrowserSettings settings = _appContext.Config.Settings.ExternalBrowser;
+		ExternalBrowserSettings settings = APP_CONTEXT.Config.Settings.ExternalBrowser;
 		// カスタムコマンドで開くとき。default では OS の既定に任せる
 		if (settings.Mode == "custom")
 		{

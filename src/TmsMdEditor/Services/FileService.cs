@@ -22,12 +22,12 @@ internal sealed class FileService
 	/// <summary>
 	/// 画像として読む、または保存するバイト数の上限。単位はバイト。超えたら失敗にする
 	/// </summary>
-	internal const long MaxImageBytes = 8L * 1024L * 1024L;
+	internal const long MAX_IMAGE_BYTES = 8L * 1024L * 1024L;
 
 	/// <summary>
 	/// 画像として認める拡張子。大文字小文字は無視する。プロセスで共有し、実行中は増やさない
 	/// </summary>
-	private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+	private static readonly HashSet<string> IMAGE_EXTENSIONS = new(StringComparer.OrdinalIgnoreCase)
 	{
 		".png",
 		".jpg",
@@ -42,7 +42,7 @@ internal sealed class FileService
 	/// <summary>
 	/// 読み書きの成否を記録するログ。失敗の返し方自体はメソッドの結果が持つ
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// 読み書きの記録先を受け取る。ファイルの監視は始めない
@@ -50,7 +50,7 @@ internal sealed class FileService
 	/// <param name="logger">読み書きを記録するログ。このサービスでは破棄しない</param>
 	public FileService(Logger logger)
 	{
-		_logger = logger;
+		LOGGER = logger;
 	}
 
 	// ==============================================
@@ -79,12 +79,12 @@ internal sealed class FileService
 		// 主改行と混在。改行が無ければ CRLF で混在ではない
 		EolAnalysis eol = EolAnalyzer.Analyze(text);
 
-		_logger.Debug(LogCategory.File, "ファイルを読み込みました", new Dictionary<string, object?>
+		LOGGER.Debug(LogCategory.FILE, "ファイルを読み込みました", new Dictionary<string, object?>
 		{
-			[LogProperty.FilePath]   = fullPath,
-			[LogProperty.Encoding]   = encoding.ToString(),
-			[LogProperty.PrimaryEol] = eol.Primary.ToString(),
-			[LogProperty.EolMixed]   = eol.IsMixed,
+			[LogProperty.FILE_PATH]   = fullPath,
+			[LogProperty.ENCODING]   = encoding.ToString(),
+			[LogProperty.PRIMARY_EOL] = eol.Primary.ToString(),
+			[LogProperty.EOL_MIXED]   = eol.IsMixed,
 		});
 
 		// ディスク上のサイズ。単位はバイト。空ファイルは 0
@@ -132,13 +132,13 @@ internal sealed class FileService
 		// 保存後本文の主改行と混在。統一しなければ元の混在が残る
 		EolAnalysis eol = EolAnalyzer.Analyze(content);
 
-		_logger.Info(LogCategory.File, "ファイルを保存しました", new Dictionary<string, object?>
+		LOGGER.Info(LogCategory.FILE, "ファイルを保存しました", new Dictionary<string, object?>
 		{
-			[LogProperty.FilePath]   = fullPath,
-			[LogProperty.Encoding]   = encoding.ToString(),
-			[LogProperty.PrimaryEol] = eol.Primary.ToString(),
-			[LogProperty.EolMixed]   = eol.IsMixed,
-			[LogProperty.UnifyEol]   = unifyEol?.ToString(),
+			[LogProperty.FILE_PATH]   = fullPath,
+			[LogProperty.ENCODING]   = encoding.ToString(),
+			[LogProperty.PRIMARY_EOL] = eol.Primary.ToString(),
+			[LogProperty.EOL_MIXED]   = eol.IsMixed,
+			[LogProperty.UNIFY_EOL]   = unifyEol?.ToString(),
 		});
 
 		// 書けた保存結果。失敗は例外のまま呼び出し元へ出る
@@ -199,10 +199,10 @@ internal sealed class FileService
 			// base64 の Data URL。空ファイルでもヘッダは付く
 			string dataUrl = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
 
-			_logger.Debug(LogCategory.File, "画像を読み込みました", new Dictionary<string, object?>
+			LOGGER.Debug(LogCategory.FILE, "画像を読み込みました", new Dictionary<string, object?>
 			{
-				[LogProperty.ResolvedPath] = located.ResolvedPath,
-				[LogProperty.Bytes]        = bytes.Length,
+				[LogProperty.RESOLVED_PATH] = located.ResolvedPath,
+				[LogProperty.BYTES]        = bytes.Length,
 			});
 
 			// 読めた画像。例外にはしない
@@ -218,12 +218,12 @@ internal sealed class FileService
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.File, "画像の読み込みに失敗しました", new Dictionary<string, object?>
+			LOGGER.Warn(LogCategory.FILE, "画像の読み込みに失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Path]         = path,
-				[LogProperty.DocumentPath] = documentPath,
-				[LogProperty.Embed]        = embed,
-				[LogProperty.Error]        = ex.Message,
+				[LogProperty.PATH]         = path,
+				[LogProperty.DOCUMENT_PATH] = documentPath,
+				[LogProperty.EMBED]        = embed,
+				[LogProperty.ERROR]        = ex.Message,
 			});
 
 			// 読み込み例外は結果のエラーにする
@@ -268,7 +268,7 @@ internal sealed class FileService
 			// サイズ判定用。単位はバイト
 			var info = new FileInfo(resolved);
 			// 8MB を超えるファイルは読まない
-			if (info.Length > MaxImageBytes)
+			if (info.Length > MAX_IMAGE_BYTES)
 			{
 				// 上限超過の失敗
 				return new ReadImageResult
@@ -276,14 +276,14 @@ internal sealed class FileService
 					// パスは採用しない
 					Ok    = false,
 					// 上限を MB で示した理由
-					Error = $"画像サイズが上限（{MaxImageBytes / (1024 * 1024)}MB）を超えています。",
+					Error = $"画像サイズが上限（{MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。",
 				};
 			}
 
 			// ドット付き拡張子。大文字小文字は無視して対応一覧と比べる
 			string extension = Path.GetExtension(resolved);
 			// 対応一覧に無い拡張子は未対応
-			if (!ImageExtensions.Contains(extension))
+			if (!IMAGE_EXTENSIONS.Contains(extension))
 			{
 				// 形式拒否
 				return new ReadImageResult
@@ -295,10 +295,10 @@ internal sealed class FileService
 				};
 			}
 
-			_logger.Debug(LogCategory.File, "画像のパスを解決しました", new Dictionary<string, object?>
+			LOGGER.Debug(LogCategory.FILE, "画像のパスを解決しました", new Dictionary<string, object?>
 			{
-				[LogProperty.ResolvedPath] = resolved,
-				[LogProperty.Bytes]        = info.Length,
+				[LogProperty.RESOLVED_PATH] = resolved,
+				[LogProperty.BYTES]        = info.Length,
 			});
 
 			// バイトは読まず、絶対パスだけ返す
@@ -312,12 +312,12 @@ internal sealed class FileService
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.File, "画像の読み込みに失敗しました", new Dictionary<string, object?>
+			LOGGER.Warn(LogCategory.FILE, "画像の読み込みに失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Path]         = path,
-				[LogProperty.DocumentPath] = documentPath,
-				[LogProperty.Embed]        = embed,
-				[LogProperty.Error]        = ex.Message,
+				[LogProperty.PATH]         = path,
+				[LogProperty.DOCUMENT_PATH] = documentPath,
+				[LogProperty.EMBED]        = embed,
+				[LogProperty.ERROR]        = ex.Message,
 			});
 
 			// 解決中の例外は結果のエラーにする
@@ -338,7 +338,7 @@ internal sealed class FileService
 	/// <returns>対応する拡張子なら true。大文字小文字は無視する</returns>
 	internal static bool IsSupportedImagePath(string filePath)
 	{
-		return ImageExtensions.Contains(Path.GetExtension(filePath));
+		return IMAGE_EXTENSIONS.Contains(Path.GetExtension(filePath));
 	}
 
 	/// <summary>
@@ -352,15 +352,15 @@ internal sealed class FileService
 	public string SaveImageCopy(string directory, byte[] bytes, string preferredFileName)
 	{
 		// 上限 8MB を超えるバイト列は保存しない
-		if (bytes.LongLength > MaxImageBytes)
+		if (bytes.LongLength > MAX_IMAGE_BYTES)
 		{
-			throw new InvalidOperationException($"画像サイズが上限（{MaxImageBytes / (1024 * 1024)}MB）を超えています。");
+			throw new InvalidOperationException($"画像サイズが上限（{MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。");
 		}
 
 		// 希望名の拡張子。対応一覧に無いと保存しない
 		string extension = Path.GetExtension(preferredFileName);
 		// 未対応の拡張子は連番を付ける前に失敗にする
-		if (!ImageExtensions.Contains(extension))
+		if (!IMAGE_EXTENSIONS.Contains(extension))
 		{
 			throw new InvalidOperationException("未対応の画像形式です。");
 		}
@@ -387,10 +387,10 @@ internal sealed class FileService
 		}
 
 		WriteBytesAtomic(dest, bytes);
-		_logger.Info(LogCategory.File, "貼り付け画像を保存しました", new Dictionary<string, object?>
+		LOGGER.Info(LogCategory.FILE, "貼り付け画像を保存しました", new Dictionary<string, object?>
 		{
-			[LogProperty.FilePath] = dest,
-			[LogProperty.Bytes]    = bytes.Length,
+			[LogProperty.FILE_PATH] = dest,
+			[LogProperty.BYTES]    = bytes.Length,
 		});
 		return dest;
 	}
@@ -570,7 +570,7 @@ internal sealed class FileService
 		// 拡張子省略時は既知拡張子を試す
 		if (string.IsNullOrEmpty(Path.GetExtension(fileName)))
 		{
-			foreach (string extension in ImageExtensions)
+			foreach (string extension in IMAGE_EXTENSIONS)
 			{
 				// 文書隣へ対応拡張子を足した候補
 				string withExt = Path.Combine(documentDirectory, fileName + extension);
@@ -653,7 +653,7 @@ internal sealed class FileService
 		string? match = null;
 		// 拡張子が無ければ対応拡張子を順に足す。あればファイル名そのもの
 		IEnumerable<string> searchNames = string.IsNullOrEmpty(Path.GetExtension(fileName))
-			? ImageExtensions.Select(extension => fileName + extension)
+			? IMAGE_EXTENSIONS.Select(extension => fileName + extension)
 			: [fileName];
 
 		try

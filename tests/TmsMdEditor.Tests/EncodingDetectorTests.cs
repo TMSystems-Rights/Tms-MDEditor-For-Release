@@ -133,13 +133,13 @@ public class EncodingDetectorTests
 	public void Encode_and_decode_roundtrip(TextEncodingKind encodingKind)
 	{
 		// 改行と日本語を含む往復前の本文。符号化で変えない
-		const string source = "line1\r\nline2\n日本語";
+		const string SOURCE = "line1\r\nline2\n日本語";
 
 		// source を指定の文字コードで符号化したバイト列
-		byte[] encoded = EncodingDetector.Encode(source, encodingKind);
+		byte[] encoded = EncodingDetector.Encode(SOURCE, encodingKind);
 		// encoded を同じ文字コードで戻した本文。source と一致する
 		string decoded = EncodingDetector.Decode(encoded, encodingKind);
 
-		Assert.Equal(source, decoded);
+		Assert.Equal(SOURCE, decoded);
 	}
 }

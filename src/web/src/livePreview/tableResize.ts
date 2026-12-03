@@ -70,7 +70,7 @@ export const TABLE_RESIZE_DRAG_THRESHOLD_PX = 4;
 // レイアウトの記憶
 // ----------------------------------------------
 /** 表の位置と列数から、ドラッグ中の列幅・行高。プロセス内だけ */
-const layouts = new Map<string, TableLayout>();
+const LAYOUTS = new Map<string, TableLayout>();
 
 /**
  * スクロールコンテナ内での要素位置を返す
@@ -80,7 +80,7 @@ const layouts = new Map<string, TableLayout>();
  * @param scrollOffset - コンテナのスクロール量
  * @returns スクロール領域内の座標
  */
-export function resolveTableRelativeOffset(containerStart: number, elementStart: number, scrollOffset: number): number {
+export function ResolveTableRelativeOffset(containerStart: number, elementStart: number, scrollOffset: number): number {
 	return elementStart - containerStart + scrollOffset;
 }
 
@@ -91,7 +91,7 @@ export function resolveTableRelativeOffset(containerStart: number, elementStart:
  * @param viewportWidth - ラッパーの表示幅
  * @returns 横スクロールが必要か
  */
-export function isTableHorizontallyOverflowing(tableLeft: number, tableWidth: number, viewportWidth: number): boolean {
+export function IsTableHorizontallyOverflowing(tableLeft: number, tableWidth: number, viewportWidth: number): boolean {
 	return tableLeft + tableWidth > viewportWidth + TABLE_HORIZONTAL_OVERFLOW_TOLERANCE_PX;
 }
 
@@ -101,15 +101,15 @@ export function isTableHorizontallyOverflowing(tableLeft: number, tableWidth: nu
  * @param maxHeight - getComputedStyle が返す max-height
  * @returns 高さ制限があるなら true
  */
-export function isTableHeightConstrained(maxHeight: string): boolean {
+export function IsTableHeightConstrained(maxHeight: string): boolean {
 	// 未指定と none は制限なし。空白だけも制限にしない
 	if (maxHeight.trim() === '' || maxHeight === 'none') {
 		return false;
 	}
 
 	// 算出済みの高さ（px）。min() や vh も getComputedStyle では px になる
-	const pixels = Number.parseFloat(maxHeight);
-	return Number.isFinite(pixels) && pixels > 0;
+	const PIXELS = Number.parseFloat(maxHeight);
+	return Number.isFinite(PIXELS) && PIXELS > 0;
 }
 
 /**
@@ -119,7 +119,7 @@ export function isTableHeightConstrained(maxHeight: string): boolean {
  * @param viewportHeight - ラッパーの表示高
  * @returns 縦スクロールが必要か
  */
-export function isTableVerticallyOverflowing(tableTop: number, tableHeight: number, viewportHeight: number): boolean {
+export function IsTableVerticallyOverflowing(tableTop: number, tableHeight: number, viewportHeight: number): boolean {
 	return tableTop + tableHeight > viewportHeight + TABLE_VERTICAL_OVERFLOW_TOLERANCE_PX;
 }
 
@@ -132,7 +132,7 @@ export type TableScrollPosition = {
 };
 
 /** 表の開始位置から、フォーカス前のスクロール。プロセス内だけ */
-const tableScrollPositions = new Map<string, TableScrollPosition>();
+const TABLE_SCROLL_POSITIONS = new Map<string, TableScrollPosition>();
 
 /**
  * 表枠のスクロール位置を覚える
@@ -140,13 +140,13 @@ const tableScrollPositions = new Map<string, TableScrollPosition>();
  * @param tableFrom - 表の開始位置。dataset の文字列
  * @param position - 覚える横と縦の位置
  */
-export function rememberTableScroll(tableFrom: string, position: TableScrollPosition): void {
+export function RememberTableScroll(tableFrom: string, position: TableScrollPosition): void {
 	// 開始位置が無い枠は、再生成時の対応が取れない
 	if (!tableFrom) {
 		return;
 	}
 
-	tableScrollPositions.set(tableFrom, {
+	TABLE_SCROLL_POSITIONS.set(tableFrom, {
 		// 横位置の複製。後から引数を変えても影響しない
 		left: position.left,
 		// 縦位置の複製。後から引数を変えても影響しない
@@ -159,32 +159,32 @@ export function rememberTableScroll(tableFrom: string, position: TableScrollPosi
  * @param tableFrom - 表の開始位置。dataset の文字列
  * @returns 横と縦の位置。未記憶なら undefined
  */
-export function recallTableScroll(tableFrom: string): TableScrollPosition | undefined {
+export function RecallTableScroll(tableFrom: string): TableScrollPosition | undefined {
 	// 開始位置が無い枠は、他の表の位置を返さない
 	if (!tableFrom) {
 		return undefined;
 	}
 
 	// 覚えた位置。無ければ undefined
-	const position = tableScrollPositions.get(tableFrom);
+	const POSITION = TABLE_SCROLL_POSITIONS.get(tableFrom);
 	// 未記憶の表は undefined のまま返す
-	if (!position) {
+	if (!POSITION) {
 		return undefined;
 	}
 
 	return {
 		// 横位置。呼び出し側が書き換えても記憶は変わらない
-		left: position.left,
+		left: POSITION.left,
 		// 縦位置。呼び出し側が書き換えても記憶は変わらない
-		top: position.top
+		top: POSITION.top
 	};
 }
 
 /**
  * 覚えた表枠のスクロール位置をすべて消す
  */
-export function clearTableScrollPositions(): void {
-	tableScrollPositions.clear();
+export function ClearTableScrollPositions(): void {
+	TABLE_SCROLL_POSITIONS.clear();
 }
 
 /**
@@ -194,7 +194,7 @@ export function clearTableScrollPositions(): void {
  * @param next - フォーカス後のスクロール量（px）
  * @returns 維持するスクロール量（px）
  */
-export function resolveFocusedTableScroll(previous: number, next: number): number {
+export function ResolveFocusedTableScroll(previous: number, next: number): number {
 	// 数でない位置は、次の値が数ならそれを使う。どちらも数でなければ先頭
 	if (!Number.isFinite(previous) || !Number.isFinite(next)) {
 		return Number.isFinite(next) ? Math.max(0, next) : 0;
@@ -217,7 +217,7 @@ export function resolveFocusedTableScroll(previous: number, next: number): numbe
  * @param scrollLeft - いまの横位置か、覚えている横位置の大きい方（px）
  * @returns 横スクロールを維持するなら true
  */
-export function shouldKeepTableHorizontalOverflow(rectOverflow: boolean, scrollWidth: number, clientWidth: number, scrollLeft: number): boolean {
+export function ShouldKeepTableHorizontalOverflow(rectOverflow: boolean, scrollWidth: number, clientWidth: number, scrollLeft: number): boolean {
 	// 表本体が表示幅を超えていれば維持する
 	if (rectOverflow) {
 		return true;
@@ -241,7 +241,7 @@ export function shouldKeepTableHorizontalOverflow(rectOverflow: boolean, scrollW
  * @param scrollTop - いまの縦位置か、覚えている縦位置の大きい方（px）
  * @returns 縦スクロールを維持するなら true
  */
-export function shouldKeepTableVerticalOverflow(heightConstrained: boolean, rectOverflow: boolean, scrollHeight: number, clientHeight: number, scrollTop: number): boolean {
+export function ShouldKeepTableVerticalOverflow(heightConstrained: boolean, rectOverflow: boolean, scrollHeight: number, clientHeight: number, scrollTop: number): boolean {
 	// 高さ制限が無い表は縦スクロールを持たない
 	if (!heightConstrained) {
 		return false;
@@ -269,11 +269,11 @@ export function shouldKeepTableVerticalOverflow(heightConstrained: boolean, rect
  * @param table - 表
  * @returns 表位置・寸法が変わったときの再同期処理
  */
-export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTableElement): () => void {
+export function AttachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTableElement): () => void {
 	// 再生成前に覚えた位置。開始位置が無ければ未記憶
-	const stored               = recallTableScroll(wrap.dataset.tableFrom ?? '');
+	const STORED               = RecallTableScroll(wrap.dataset.tableFrom ?? '');
 	// フォーカス前、または再生成前の位置。未記憶なら先頭
-	let scrollMemory           = stored ?? {
+	let scrollMemory           = STORED ?? {
 		// 横は先頭
 		left: 0,
 		// 縦は先頭
@@ -291,25 +291,25 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 	/**
 	 * いまの位置を、表の開始位置へ残す
 	 */
-	const publishScroll = (): void => {
-		rememberTableScroll(wrap.dataset.tableFrom ?? '', scrollMemory);
+	const PUBLISH_SCROLL = (): void => {
+		RememberTableScroll(wrap.dataset.tableFrom ?? '', scrollMemory);
 	};
 
 	/**
 	 * 現在の表実寸から縦横スクロールの要否を同期し、フォーカスで先頭へ戻った位置を戻す
 	 */
-	const sync = (): void => {
+	const SYNC = (): void => {
 		// 表が文書から外れていれば、位置もクラスも変えない
 		if (!table.isConnected) {
 			return;
 		}
 
 		// 枠と表の画面矩形。はみ出し判定の基準
-		const wrapRect  = wrap.getBoundingClientRect();
+		const WRAP_RECT  = wrap.getBoundingClientRect();
 		// 表本体の画面矩形。絶対配置のヘッダーは含まない
-		const tableRect = table.getBoundingClientRect();
+		const TABLE_RECT = table.getBoundingClientRect();
 		// まだ寸法が無い。覚えている位置を、この計測では消さない
-		if (wrap.clientHeight <= 0 || tableRect.height <= 0) {
+		if (wrap.clientHeight <= 0 || TABLE_RECT.height <= 0) {
 			return;
 		}
 
@@ -324,38 +324,38 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 		}
 
 		// スクロール領域内の表の左端
-		const tableLeft      = resolveTableRelativeOffset(wrapRect.left, tableRect.left, wrap.scrollLeft);
+		const TABLE_LEFT      = ResolveTableRelativeOffset(WRAP_RECT.left, TABLE_RECT.left, wrap.scrollLeft);
 		// 表が枠の表示幅を超えているか
-		const horizontalRect = isTableHorizontallyOverflowing(tableLeft, tableRect.width, wrap.clientWidth);
+		const HORIZONTAL_RECT = IsTableHorizontallyOverflowing(TABLE_LEFT, TABLE_RECT.width, wrap.clientWidth);
 		// スクロール領域内の表の上端
-		const tableTop       = resolveTableRelativeOffset(wrapRect.top, tableRect.top, wrap.scrollTop);
+		const TABLE_TOP       = ResolveTableRelativeOffset(WRAP_RECT.top, TABLE_RECT.top, wrap.scrollTop);
 		// 算出済みの max-height。none のときは高さ制限が無い
-		const maxHeight      = getComputedStyle(wrap).maxHeight;
+		const MAX_HEIGHT      = getComputedStyle(wrap).maxHeight;
 		// 高さ制限があるか。無い表は縦スクロールにしない
-		const constrained    = isTableHeightConstrained(maxHeight);
+		const CONSTRAINED     = IsTableHeightConstrained(MAX_HEIGHT);
 		// 高さ制限があり、かつ表本体が表示高を超えているか
-		const verticalRect   = constrained && isTableVerticallyOverflowing(tableTop, tableRect.height, wrap.clientHeight);
+		const VERTICAL_RECT   = CONSTRAINED && IsTableVerticallyOverflowing(TABLE_TOP, TABLE_RECT.height, wrap.clientHeight);
 		// 横スクロールを維持するか。矩形が外れても、進んでいる位置は scrollWidth で見る
-		const horizontal     = shouldKeepTableHorizontalOverflow(horizontalRect, wrap.scrollWidth, wrap.clientWidth, Math.max(wrap.scrollLeft, scrollMemory.left));
+		const HORIZONTAL      = ShouldKeepTableHorizontalOverflow(HORIZONTAL_RECT, wrap.scrollWidth, wrap.clientWidth, Math.max(wrap.scrollLeft, scrollMemory.left));
 		// 縦スクロールを維持するか。矩形が外れても、進んでいる位置は scrollHeight で見る
-		const vertical       = shouldKeepTableVerticalOverflow(constrained, verticalRect, wrap.scrollHeight, wrap.clientHeight, Math.max(wrap.scrollTop, scrollMemory.top));
+		const VERTICAL        = ShouldKeepTableVerticalOverflow(CONSTRAINED, VERTICAL_RECT, wrap.scrollHeight, wrap.clientHeight, Math.max(wrap.scrollTop, scrollMemory.top));
 		// セルのクリックではなく、スクロールバーかホイールで動いたか
-		const userMoved      = scrollbarGesture || wheelScroll;
+		const USER_MOVED      = scrollbarGesture || wheelScroll;
 		// 書く横位置。はみ出していないときは先頭。ユーザー操作でない先頭への飛びは取り消す
-		const nextLeft       = !horizontal ? 0 : userMoved ? wrap.scrollLeft : resolveFocusedTableScroll(scrollMemory.left, wrap.scrollLeft);
+		const NEXT_LEFT       = !HORIZONTAL ? 0 : USER_MOVED ? wrap.scrollLeft : ResolveFocusedTableScroll(scrollMemory.left, wrap.scrollLeft);
 		// 書く縦位置。はみ出していないときは先頭。ユーザー操作でない先頭への飛びは取り消す
-		const nextTop        = !vertical ? 0 : userMoved ? wrap.scrollTop : resolveFocusedTableScroll(scrollMemory.top, wrap.scrollTop);
+		const NEXT_TOP        = !VERTICAL ? 0 : USER_MOVED ? wrap.scrollTop : ResolveFocusedTableScroll(scrollMemory.top, wrap.scrollTop);
 
-		wrap.classList.toggle(TABLE_HORIZONTAL_OVERFLOW_CLASS, horizontal);
-		wrap.classList.toggle(TABLE_VERTICAL_OVERFLOW_CLASS, vertical);
+		wrap.classList.toggle(TABLE_HORIZONTAL_OVERFLOW_CLASS, HORIZONTAL);
+		wrap.classList.toggle(TABLE_VERTICAL_OVERFLOW_CLASS, VERTICAL);
 		holdingScroll = true;
 		// 横位置が違うときだけ書く。同じ値の再代入では scroll を再入させない
-		if (wrap.scrollLeft !== nextLeft) {
-			wrap.scrollLeft = nextLeft;
+		if (wrap.scrollLeft !== NEXT_LEFT) {
+			wrap.scrollLeft = NEXT_LEFT;
 		}
 		// 縦位置が違うときだけ書く。同じ値の再代入では scroll を再入させない
-		if (wrap.scrollTop !== nextTop) {
-			wrap.scrollTop = nextTop;
+		if (wrap.scrollTop !== NEXT_TOP) {
+			wrap.scrollTop = NEXT_TOP;
 		}
 		holdingScroll = false;
 		scrollMemory  = {
@@ -364,7 +364,7 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 			// 書き戻したあとの縦位置。はみ出しが無ければ 0
 			top: wrap.scrollTop
 		};
-		publishScroll();
+		PUBLISH_SCROLL();
 	};
 
 	// 枠自身を押したときはスクロールバー。離すまでユーザーの移動として扱う
@@ -388,13 +388,13 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 	 * ボタンを離した次のフレームで、スクロールバー操作を終える
 	 * 離した瞬間の scroll は、まだユーザーの移動として扱う
 	 */
-	const endScrollbarGesture = (): void => {
+	const END_SCROLLBAR_GESTURE = (): void => {
 		requestAnimationFrame(() => {
 			scrollbarGesture = false;
 		});
 	};
-	wrap.addEventListener('pointerup', endScrollbarGesture, true);
-	wrap.addEventListener('pointercancel', endScrollbarGesture, true);
+	wrap.addEventListener('pointerup', END_SCROLLBAR_GESTURE, true);
+	wrap.addEventListener('pointercancel', END_SCROLLBAR_GESTURE, true);
 	// ホイールの移動は、同じフレームの先頭への飛びと区別する
 	wrap.addEventListener(
 		'wheel',
@@ -423,29 +423,29 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 					// ユーザーが動かした縦位置
 					top: wrap.scrollTop
 				};
-				publishScroll();
+				PUBLISH_SCROLL();
 				return;
 			}
 
 			// 戻す横位置。先頭への飛びでなければ、いまの位置と同じ
-			const nextLeft = resolveFocusedTableScroll(scrollMemory.left, wrap.scrollLeft);
+			const NEXT_LEFT = ResolveFocusedTableScroll(scrollMemory.left, wrap.scrollLeft);
 			// 戻す縦位置。先頭への飛びでなければ、いまの位置と同じ
-			const nextTop  = resolveFocusedTableScroll(scrollMemory.top, wrap.scrollTop);
+			const NEXT_TOP  = ResolveFocusedTableScroll(scrollMemory.top, wrap.scrollTop);
 			// 先頭へ飛んだので戻すか。少しの移動はここに入らない
-			const jumped   = nextLeft !== wrap.scrollLeft || nextTop !== wrap.scrollTop;
+			const JUMPED    = NEXT_LEFT !== wrap.scrollLeft || NEXT_TOP !== wrap.scrollTop;
 			// 先頭への飛びでなければ、いまの位置を次の基準にする
-			if (!jumped) {
+			if (!JUMPED) {
 				scrollMemory = {
 					// いまの横位置
 					left: wrap.scrollLeft,
 					// いまの縦位置
 					top: wrap.scrollTop
 				};
-				publishScroll();
+				PUBLISH_SCROLL();
 				return;
 			}
 
-			sync();
+			SYNC();
 		},
 		{ passive: true }
 	);
@@ -453,41 +453,41 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
 	wrap.addEventListener('focusin', () => {
 		focusRestoreGeneration += 1;
 		// このフォーカスの番号。次のフォーカスが来たら、この予約は捨てる
-		const generation        = focusRestoreGeneration;
+		const GENERATION        = focusRestoreGeneration;
 		/**
 		 * このフォーカスの予約が生きていれば、位置を同期する
 		 */
-		const finish            = (): void => {
+		const FINISH            = (): void => {
 			// 新しいフォーカスが来ていれば、古い予約では動かさない
-			if (generation !== focusRestoreGeneration) {
+			if (GENERATION !== focusRestoreGeneration) {
 				return;
 			}
 
-			sync();
+			SYNC();
 		};
-		finish();
-		queueMicrotask(finish);
+		FINISH();
+		queueMicrotask(FINISH);
 		setTimeout(() => {
-			finish();
-			requestAnimationFrame(finish);
+			FINISH();
+			requestAnimationFrame(FINISH);
 		}, 0);
 	});
 
-	sync();
-	requestAnimationFrame(sync);
+	SYNC();
+	requestAnimationFrame(SYNC);
 	// 枠と表の寸法変化ではみ出しを見直す
-	const observer = new ResizeObserver(() => {
+	const OBSERVER = new ResizeObserver(() => {
 		// 表が文書から外れたら監視を止める
 		if (!table.isConnected) {
-			observer.disconnect();
+			OBSERVER.disconnect();
 			return;
 		}
 
-		sync();
+		SYNC();
 	});
-	observer.observe(wrap);
-	observer.observe(table);
-	return sync;
+	OBSERVER.observe(wrap);
+	OBSERVER.observe(table);
+	return SYNC;
 }
 
 /**
@@ -496,7 +496,7 @@ export function attachTableHorizontalOverflow(wrap: HTMLElement, table: HTMLTabl
  * @param columnCount - 列数
  * @returns キー
  */
-export function getTableLayoutKey(tableFrom: number, columnCount: number): string {
+export function GetTableLayoutKey(tableFrom: number, columnCount: number): string {
 	return `${tableFrom}:${columnCount}`;
 }
 
@@ -505,9 +505,9 @@ export function getTableLayoutKey(tableFrom: number, columnCount: number): strin
  * @param key - 保存キー
  * @param layout - レイアウト
  */
-export function rememberTableLayout(key: string, layout: TableLayout): void {
+export function RememberTableLayout(key: string, layout: TableLayout): void {
 	// 配列を複製して覚える。呼び出し側の配列を後から変えても影響しない
-	layouts.set(key, {
+	LAYOUTS.set(key, {
 		// 列幅の複製。未設定ならプロパティ自体を置かない
 		widths: layout.widths ? [...layout.widths] : undefined,
 		// 行高の複製。未設定ならプロパティ自体を置かない
@@ -519,8 +519,8 @@ export function rememberTableLayout(key: string, layout: TableLayout): void {
  * 1 表の保存レイアウトを消す
  * @param key - 保存キー
  */
-export function forgetTableLayout(key: string): void {
-	layouts.delete(key);
+export function ForgetTableLayout(key: string): void {
+	LAYOUTS.delete(key);
 }
 
 /**
@@ -528,28 +528,28 @@ export function forgetTableLayout(key: string): void {
  * @param key - 保存キー
  * @returns レイアウト
  */
-export function recallTableLayout(key: string): TableLayout | undefined {
+export function RecallTableLayout(key: string): TableLayout | undefined {
 	// 覚えたレイアウト。無ければ undefined
-	const layout = layouts.get(key);
+	const LAYOUT = LAYOUTS.get(key);
 	// 未記憶の表は undefined のまま返す
-	if (!layout) {
+	if (!LAYOUT) {
 		return undefined;
 	}
 
 	// 配列を複製して返す。記憶側を呼び出し側から書き換えさせない
 	return {
 		// 列幅の複製。未設定なら undefined
-		widths: layout.widths ? [...layout.widths] : undefined,
+		widths: LAYOUT.widths ? [...LAYOUT.widths] : undefined,
 		// 行高の複製。未設定なら undefined
-		heights: layout.heights ? [...layout.heights] : undefined
+		heights: LAYOUT.heights ? [...LAYOUT.heights] : undefined
 	};
 }
 
 /**
  * 試験用に保存レイアウトを消す
  */
-export function clearTableLayouts(): void {
-	layouts.clear();
+export function ClearTableLayouts(): void {
+	LAYOUTS.clear();
 }
 
 /**
@@ -558,7 +558,7 @@ export function clearTableLayouts(): void {
  * @param rowHit - 行
  * @returns ヒット
  */
-export function resolveTableResizeHit(columnHit: { index: number; distance: number } | null, rowHit: { index: number; distance: number } | null): TableResizeHit | null {
+export function ResolveTableResizeHit(columnHit: { index: number; distance: number } | null, rowHit: { index: number; distance: number } | null): TableResizeHit | null {
 	// 列と行の両方に当たったときは、距離が近い軸を採用する
 	if (columnHit && rowHit) {
 		return columnHit.distance <= rowHit.distance
@@ -606,7 +606,7 @@ export function resolveTableResizeHit(columnHit: { index: number; distance: numb
  * @param width - 幅
  * @returns クランプ後
  */
-export function clampColumnWidth(width: number): number {
+export function ClampColumnWidth(width: number): number {
 	return Math.max(MIN_COLUMN_WIDTH, Math.round(width));
 }
 
@@ -615,7 +615,7 @@ export function clampColumnWidth(width: number): number {
  * @param height - 高さ
  * @returns クランプ後
  */
-export function clampRowHeight(height: number): number {
+export function ClampRowHeight(height: number): number {
 	return Math.max(MIN_ROW_HEIGHT, Math.round(height));
 }
 
@@ -624,40 +624,40 @@ export function clampRowHeight(height: number): number {
  * @param table - 表
  * @param layout - レイアウト
  */
-export function applyTableLayout(table: HTMLTableElement, layout: TableLayout | undefined): void {
+export function ApplyTableLayout(table: HTMLTableElement, layout: TableLayout | undefined): void {
 	// 描画上の列数。0 なら幅を当てない
-	const columnCount = getRenderedColumnCount(table);
+	const COLUMN_COUNT = GetRenderedColumnCount(table);
 	// レイアウトが無い、幅も高さも空、または列が 0 のときは固定を外す。どれか一つでも外す
-	if (!layout || (!layout.widths?.length && !layout.heights?.length) || columnCount === 0) {
+	if (!layout || (!layout.widths?.length && !layout.heights?.length) || COLUMN_COUNT === 0) {
 		table.classList.remove('is-resized');
 		table.style.tableLayout = '';
 		table.style.width       = '';
-		clearColWidths(table);
-		clearRowHeights(table);
-		syncTableCellWrapping(table);
+		ClearColWidths(table);
+		ClearRowHeights(table);
+		SyncTableCellWrapping(table);
 		return;
 	}
 
 	// 列幅の配列があるか。行高だけなら表全体の幅は固定しない
-	const hasWidths = Boolean(layout.widths?.length);
+	const HAS_WIDTHS = Boolean(layout.widths?.length);
 	// 列幅があるときだけ fixed レイアウトと col 幅を入れる
-	if (hasWidths) {
+	if (HAS_WIDTHS) {
 		// 列数に揃えた colgroup
-		const columns = ensureColGroup(table, columnCount);
+		const COLUMNS = EnsureColGroup(table, COLUMN_COUNT);
 
 		table.classList.add('is-resized');
 		table.style.tableLayout = 'fixed';
 		// 正の列幅の合計（px）。0 なら表幅は自動に戻す
 		let total               = 0;
-		[...columns.children].forEach((column, index) => {
+		[...COLUMNS.children].forEach((column, index) => {
 			// この列の保存幅。未設定は 0
-			const width = layout.widths?.[index] ?? 0;
+			const WIDTH = layout.widths?.[index] ?? 0;
 			// 正の幅だけ下限を適用して col へ入れる
-			if (width > 0) {
+			if (WIDTH > 0) {
 				// 下限を適用した幅（px）
-				const clamped                       = clampColumnWidth(width);
-				(column as HTMLElement).style.width = `${clamped}px`;
-				total                              += clamped;
+				const CLAMPED                       = ClampColumnWidth(WIDTH);
+				(column as HTMLElement).style.width = `${CLAMPED}px`;
+				total                              += CLAMPED;
 			} else {
 				(column as HTMLElement).style.width = '';
 			}
@@ -667,21 +667,21 @@ export function applyTableLayout(table: HTMLTableElement, layout: TableLayout | 
 		table.classList.remove('is-resized');
 		table.style.tableLayout = '';
 		table.style.width       = '';
-		clearColWidths(table);
+		ClearColWidths(table);
 	}
 
 	// 行高の配列があるときだけ、各行へ高さを入れる
 	if (layout.heights && layout.heights.length > 0) {
 		[...table.rows].forEach((row, index) => {
 			// この行の保存高さ。未設定は undefined
-			const height     = layout.heights?.[index];
-			row.style.height = height && height > 0 ? `${clampRowHeight(height)}px` : '';
+			const HEIGHT     = layout.heights?.[index];
+			row.style.height = HEIGHT && HEIGHT > 0 ? `${ClampRowHeight(HEIGHT)}px` : '';
 		});
 	} else {
-		clearRowHeights(table);
+		ClearRowHeights(table);
 	}
 
-	syncTableCellWrapping(table, hasWidths ? layout.widths : undefined);
+	SyncTableCellWrapping(table, HAS_WIDTHS ? layout.widths : undefined);
 }
 
 /**
@@ -689,81 +689,101 @@ export function applyTableLayout(table: HTMLTableElement, layout: TableLayout | 
  * @param contentWidth - セル内容の折り返し前の横幅
  * @param availableWidth - セル内の利用可能幅
  * @param tolerance - サブピクセル丸めの許容値
+ * @returns 折り返すとき true
  */
-export function shouldWrapTableCell(contentWidth: number, availableWidth: number, tolerance = 1): boolean {
+export function ShouldWrapTableCell(contentWidth: number, availableWidth: number, tolerance = 1): boolean {
 	return contentWidth > availableWidth + tolerance;
 }
 
-/** 固定列幅に収まらないセルだけへ折り返しクラスを付ける */
-function syncTableCellWrapping(table: HTMLTableElement, widths?: number[]): void {
+/**
+ * 固定列幅に収まらないセルだけへ折り返しクラスを付ける
+ * @param table - 表
+ * @param widths - 固定した列幅。無いときは今の幅
+ */
+function SyncTableCellWrapping(table: HTMLTableElement, widths?: number[]): void {
 	// 折り返しを見直すセル。一度クラスを外してから付け直す
-	const cells = [...table.querySelectorAll<HTMLElement>('th, td')];
-	cells.forEach((cell) => cell.classList.remove(TABLE_CELL_WRAP_CLASS));
+	const CELLS = [...table.querySelectorAll<HTMLElement>('th, td')];
+	CELLS.forEach((cell) => cell.classList.remove(TABLE_CELL_WRAP_CLASS));
 	// 固定列幅が無い表は折り返しクラスを付けない
 	if (!widths?.length) {
 		return;
 	}
 
-	cells.forEach((cell) => {
+	CELLS.forEach((cell) => {
 		// 列番号と結合を読むためのセル
-		const tableCell      = cell as HTMLTableCellElement;
+		const TABLE_CELL      = cell as HTMLTableCellElement;
 		// 開始列。dataset が無ければ 0
-		const column         = Number(tableCell.dataset.tableColumn) || 0;
+		const COLUMN          = Number(TABLE_CELL.dataset.tableColumn) || 0;
 		// 占める列数。1 未満にはしない
-		const colspan        = Math.max(1, tableCell.colSpan || 1);
+		const COLSPAN         = Math.max(1, TABLE_CELL.colSpan || 1);
 		// 結合範囲の固定幅の合計（px）
-		const fixedWidth     = widths.slice(column, column + colspan).reduce((total, width) => total + clampColumnWidth(width), 0);
+		const FIXED_WIDTH     = widths.slice(COLUMN, COLUMN + COLSPAN).reduce((total, width) => total + ClampColumnWidth(width), 0);
 		// パディングを引くための計算スタイル。窓が無ければ undefined
-		const style          = cell.ownerDocument.defaultView?.getComputedStyle(cell);
+		const STYLE           = cell.ownerDocument.defaultView?.getComputedStyle(cell);
 		// 折り返す前の内容幅（px）
-		const contentWidth   = measureTableCellContentWidth(cell, style);
+		const CONTENT_WIDTH   = MeasureTableCellContentWidth(cell, STYLE);
 		// 左右パディングの合計（px）。スタイルが無ければ 0
-		const padding        = Number.parseFloat(style?.paddingLeft ?? '0') + Number.parseFloat(style?.paddingRight ?? '0');
+		const PADDING         = Number.parseFloat(STYLE?.paddingLeft ?? '0') + Number.parseFloat(STYLE?.paddingRight ?? '0');
 		// 内容に使える幅（px）。負なら 0
-		const availableWidth = Math.max(0, fixedWidth - padding);
-		cell.classList.toggle(TABLE_CELL_WRAP_CLASS, shouldWrapTableCell(contentWidth, availableWidth));
+		const AVAILABLE_WIDTH = Math.max(0, FIXED_WIDTH - PADDING);
+		cell.classList.toggle(TABLE_CELL_WRAP_CLASS, ShouldWrapTableCell(CONTENT_WIDTH, AVAILABLE_WIDTH));
 	});
 }
 
-/** セル文字列を折り返さない状態で測定する。セル内の block 要素幅には依存しない */
-function measureTableCellContentWidth(cell: HTMLElement, style: CSSStyleDeclaration | undefined): number {
+/**
+ * セル文字列を折り返さない状態で測定する。セル内の block 要素幅には依存しない
+ * @param cell - セル
+ * @param style - セルの計算済みのスタイル。無いときは既定の字で測る
+ * @returns 折り返さない幅（px）
+ */
+function MeasureTableCellContentWidth(cell: HTMLElement, style: CSSStyleDeclaration | undefined): number {
 	// 折り返さずに幅を測るための見えない要素
-	const probe = cell.ownerDocument.createElement('span');
+	const PROBE = cell.ownerDocument.createElement('span');
 
-	probe.textContent         = cell.textContent ?? '';
-	probe.style.position      = 'fixed';
-	probe.style.left          = '-100000px';
-	probe.style.top           = '0';
-	probe.style.display       = 'inline-block';
-	probe.style.visibility    = 'hidden';
-	probe.style.pointerEvents = 'none';
-	probe.style.whiteSpace    = 'pre';
-	probe.style.width         = 'max-content';
-	probe.style.maxWidth      = 'none';
-	probe.style.font          = style?.font ?? '';
-	probe.style.letterSpacing = style?.letterSpacing ?? '';
-	probe.style.wordSpacing   = style?.wordSpacing ?? '';
-	probe.style.textTransform = style?.textTransform ?? '';
-	cell.ownerDocument.body.appendChild(probe);
+	PROBE.textContent         = cell.textContent ?? '';
+	PROBE.style.position      = 'fixed';
+	PROBE.style.left          = '-100000px';
+	PROBE.style.top           = '0';
+	PROBE.style.display       = 'inline-block';
+	PROBE.style.visibility    = 'hidden';
+	PROBE.style.pointerEvents = 'none';
+	PROBE.style.whiteSpace    = 'pre';
+	PROBE.style.width         = 'max-content';
+	PROBE.style.maxWidth      = 'none';
+	PROBE.style.font          = style?.font ?? '';
+	PROBE.style.letterSpacing = style?.letterSpacing ?? '';
+	PROBE.style.wordSpacing   = style?.wordSpacing ?? '';
+	PROBE.style.textTransform = style?.textTransform ?? '';
+	cell.ownerDocument.body.appendChild(PROBE);
 	// 折り返さない内容幅（px）
-	const width = probe.getBoundingClientRect().width;
-	probe.remove();
-	return width;
+	const WIDTH = PROBE.getBoundingClientRect().width;
+	PROBE.remove();
+	return WIDTH;
 }
 
 /**
  * リサイズ対象の軸で、クリックではなくドラッグとみなす距離を移動したか判定する
+ * @param hit - 動かす境界
+ * @param start - 押した位置
+ * @param current - 今の位置
+ * @param threshold - ドラッグとみなす距離（px）
+ * @returns ドラッグとみなすとき true
  */
-export function hasTableResizePointerMoved(hit: TableResizeHit, start: { x: number; y: number }, current: { x: number; y: number }, threshold = TABLE_RESIZE_DRAG_THRESHOLD_PX): boolean {
+export function HasTableResizePointerMoved(hit: TableResizeHit, start: { x: number; y: number }, current: { x: number; y: number }, threshold = TABLE_RESIZE_DRAG_THRESHOLD_PX): boolean {
 	// 列なら横移動、行なら縦移動（px）
-	const delta = hit.kind === 'col' ? current.x - start.x : current.y - start.y;
-	return Math.abs(delta) >= threshold;
+	const DELTA = hit.kind === 'col' ? current.x - start.x : current.y - start.y;
+	return Math.abs(DELTA) >= threshold;
 }
 
 /**
  * 操作対象以外の寸法は、既に保存済みの場合だけドラッグ中の固定値へ含める
+ * @param hit - 動かす境界
+ * @param measured - 測った寸法
+ * @param hadPersistedWidths - 列幅を保存済みか
+ * @param hadPersistedHeights - 行高を保存済みか
+ * @returns ドラッグ中に使う寸法
  */
-export function resolveActiveTableResizeLayout(hit: TableResizeHit, measured: TableLayout, hadPersistedWidths: boolean, hadPersistedHeights: boolean): TableLayout {
+export function ResolveActiveTableResizeLayout(hit: TableResizeHit, measured: TableLayout, hadPersistedWidths: boolean, hadPersistedHeights: boolean): TableLayout {
 	// 動かした軸は測った値を使い、動かしていない軸は保存済みのときだけ残す
 	return {
 		// 列ドラッグか、もともと列幅を保存していたときだけ列幅を返す
@@ -781,30 +801,30 @@ export function resolveActiveTableResizeLayout(hit: TableResizeHit, measured: Ta
  * @param options - ソースのレイアウトと確定時の書き戻し。省略可
  * @returns 表位置が変わったときの再同期処理
  */
-export function attachTableResize(wrap: HTMLElement, table: HTMLTableElement, key: string, options: TableResizeOptions = {}): () => void {
-	applyTableLayout(table, options.layout);
+export function AttachTableResize(wrap: HTMLElement, table: HTMLTableElement, key: string, options: TableResizeOptions = {}): () => void {
+	ApplyTableLayout(table, options.layout);
 
 	// 罫線上へハンドルを置く透明な層
-	const overlay     = document.createElement('div');
-	overlay.className = 'cm-md-table-resize-overlay';
-	overlay.setAttribute('aria-hidden', 'true');
-	wrap.appendChild(overlay);
+	const OVERLAY     = document.createElement('div');
+	OVERLAY.className = 'cm-md-table-resize-overlay';
+	OVERLAY.setAttribute('aria-hidden', 'true');
+	wrap.appendChild(OVERLAY);
 
 	/**
 	 * ハンドル位置を表の実寸に合わせる
 	 */
-	const sync = (): void => {
-		syncTableResizeHandles(overlay, table, key, options.onPersist);
+	const SYNC = (): void => {
+		SyncTableResizeHandles(OVERLAY, table, key, options.onPersist);
 	};
 
-	sync();
-	requestAnimationFrame(sync);
+	SYNC();
+	requestAnimationFrame(SYNC);
 
 	// 表の寸法変化でハンドル位置を合わせ直す。ドラッグ中は動かさない
-	const observer = new ResizeObserver(() => {
+	const OBSERVER = new ResizeObserver(() => {
 		// 表が文書から外れたら監視を止める
 		if (!table.isConnected) {
-			observer.disconnect();
+			OBSERVER.disconnect();
 			return;
 		}
 
@@ -813,18 +833,18 @@ export function attachTableResize(wrap: HTMLElement, table: HTMLTableElement, ke
 			return;
 		}
 
-		sync();
+		SYNC();
 	});
-	observer.observe(table);
+	OBSERVER.observe(table);
 	table.querySelectorAll('img').forEach((image) => {
 		// まだ読み終わっていない画像だけ、読み込み後にハンドルを合わせ直す
 		if (!image.complete) {
 			// 画像の寸法が決まってから、一度だけハンドル位置を更新する
-			image.addEventListener('load', sync, { once: true });
+			image.addEventListener('load', SYNC, { once: true });
 		}
 	});
 
-	return sync;
+	return SYNC;
 }
 
 /**
@@ -834,51 +854,51 @@ export function attachTableResize(wrap: HTMLElement, table: HTMLTableElement, ke
  * @param key - 保存キー
  * @param onPersist - 確定時。省略可
  */
-export function syncTableResizeHandles(overlay: HTMLElement, table: HTMLTableElement, key: string, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
+export function SyncTableResizeHandles(overlay: HTMLElement, table: HTMLTableElement, key: string, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
 	overlay.replaceChildren();
 	// 表の画面矩形。オーバーレイの大きさと行ハンドルの基準
-	const tableRect = table.getBoundingClientRect();
+	const TABLE_RECT = table.getBoundingClientRect();
 	// オーバーレイの親。無ければ null
-	const wrap      = overlay.parentElement;
+	const WRAP       = overlay.parentElement;
 	// 親の画面矩形。無ければ undefined
-	const wrapRect  = wrap?.getBoundingClientRect();
+	const WRAP_RECT  = WRAP?.getBoundingClientRect();
 	// 親があるときはスクロールを補正した左端。無ければ offsetLeft
-	const tableLeft = wrap && wrapRect ? resolveTableRelativeOffset(wrapRect.left, tableRect.left, wrap.scrollLeft) : table.offsetLeft;
+	const TABLE_LEFT = WRAP && WRAP_RECT ? ResolveTableRelativeOffset(WRAP_RECT.left, TABLE_RECT.left, WRAP.scrollLeft) : table.offsetLeft;
 	// 親があるときはスクロールを補正した上端。無ければ offsetTop
-	const tableTop  = wrap && wrapRect ? resolveTableRelativeOffset(wrapRect.top, tableRect.top, wrap.scrollTop) : table.offsetTop;
+	const TABLE_TOP  = WRAP && WRAP_RECT ? ResolveTableRelativeOffset(WRAP_RECT.top, TABLE_RECT.top, WRAP.scrollTop) : table.offsetTop;
 
-	overlay.style.left   = `${tableLeft}px`;
-	overlay.style.top    = `${tableTop}px`;
-	overlay.style.width  = `${tableRect.width}px`;
-	overlay.style.height = `${tableRect.height}px`;
+	overlay.style.left   = `${TABLE_LEFT}px`;
+	overlay.style.top    = `${TABLE_TOP}px`;
+	overlay.style.width  = `${TABLE_RECT.width}px`;
+	overlay.style.height = `${TABLE_RECT.height}px`;
 
 	// 行要素。空ならハンドルを置かない
-	const rows = [...table.rows];
+	const ROWS = [...table.rows];
 	// 行が無い表には列ハンドルも置かない
-	if (rows.length === 0) {
+	if (ROWS.length === 0) {
 		return;
 	}
 
 	// 描画上の列数。右端の計算に使う
-	const columnCount = getRenderedColumnCount(table);
+	const COLUMN_COUNT = GetRenderedColumnCount(table);
 	// セルの位置と幅。結合をまたいだ境界を出す
-	const boxes       = collectTableCellBoxes(table);
-	computeColumnRightEdges(boxes, columnCount).forEach((right, index) => {
+	const BOXES        = CollectTableCellBoxes(table);
+	ComputeColumnRightEdges(BOXES, COLUMN_COUNT).forEach((right, index) => {
 		// 右端が 0 以下の列には境界が無いのでハンドルを置かない
 		if (right <= 0) {
 			return;
 		}
 
 		// 列境界のハンドル。右端からヒット幅だけ左へずらす
-		const handle        = document.createElement('div');
-		handle.className    = 'cm-md-table-col-resizer';
-		handle.title        = 'ドラッグして列幅を変更';
-		handle.style.left   = `${right - TABLE_RESIZE_HANDLE_PX}px`;
-		handle.style.top    = '0';
-		handle.style.height = `${tableRect.height}px`;
+		const HANDLE        = document.createElement('div');
+		HANDLE.className    = 'cm-md-table-col-resizer';
+		HANDLE.title        = 'ドラッグして列幅を変更';
+		HANDLE.style.left   = `${right - TABLE_RESIZE_HANDLE_PX}px`;
+		HANDLE.style.top    = '0';
+		HANDLE.style.height = `${TABLE_RECT.height}px`;
 		// この列境界を動かすハンドル
-		bindResizeHandle(
-			handle,
+		BindResizeHandle(
+			HANDLE,
 			table,
 			key,
 			{
@@ -890,22 +910,22 @@ export function syncTableResizeHandles(overlay: HTMLElement, table: HTMLTableEle
 			overlay,
 			onPersist
 		);
-		overlay.appendChild(handle);
+		overlay.appendChild(HANDLE);
 	});
 
-	rows.forEach((row, index) => {
+	ROWS.forEach((row, index) => {
 		// 行の画面矩形。ハンドルは下端へ置く
-		const rowRect      = row.getBoundingClientRect();
+		const ROW_RECT     = row.getBoundingClientRect();
 		// 行境界のハンドル
-		const handle       = document.createElement('div');
-		handle.className   = 'cm-md-table-row-resizer';
-		handle.title       = 'ドラッグして行高を変更';
-		handle.style.left  = '0';
-		handle.style.top   = `${rowRect.bottom - tableRect.top - TABLE_RESIZE_HANDLE_PX}px`;
-		handle.style.width = `${tableRect.width}px`;
+		const HANDLE       = document.createElement('div');
+		HANDLE.className   = 'cm-md-table-row-resizer';
+		HANDLE.title       = 'ドラッグして行高を変更';
+		HANDLE.style.left  = '0';
+		HANDLE.style.top   = `${ROW_RECT.bottom - TABLE_RECT.top - TABLE_RESIZE_HANDLE_PX}px`;
+		HANDLE.style.width = `${TABLE_RECT.width}px`;
 		// この行境界を動かすハンドル
-		bindResizeHandle(
-			handle,
+		BindResizeHandle(
+			HANDLE,
 			table,
 			key,
 			{
@@ -917,7 +937,7 @@ export function syncTableResizeHandles(overlay: HTMLElement, table: HTMLTableEle
 			overlay,
 			onPersist
 		);
-		overlay.appendChild(handle);
+		overlay.appendChild(HANDLE);
 	});
 }
 
@@ -926,15 +946,15 @@ export function syncTableResizeHandles(overlay: HTMLElement, table: HTMLTableEle
  * @param table - 表
  * @returns レイアウト
  */
-export function measureTableLayout(table: HTMLTableElement): TableLayout {
+export function MeasureTableLayout(table: HTMLTableElement): TableLayout {
 	// 描画上の列数。幅配列の長さ
-	const columnCount = getRenderedColumnCount(table);
+	const COLUMN_COUNT = GetRenderedColumnCount(table);
 	// いまの列幅と行高。ドラッグ開始の基準
 	return {
 		// 結合を割った列幅
-		widths: computeColumnWidths(collectTableCellBoxes(table), columnCount),
+		widths: ComputeColumnWidths(CollectTableCellBoxes(table), COLUMN_COUNT),
 		// 各行の高さ。下限を適用する
-		heights: [...table.rows].map((row) => clampRowHeight(row.getBoundingClientRect().height))
+		heights: [...table.rows].map((row) => ClampRowHeight(row.getBoundingClientRect().height))
 	};
 }
 
@@ -943,12 +963,12 @@ export function measureTableLayout(table: HTMLTableElement): TableLayout {
  * @param table - 表
  * @returns 描画済みセルの列位置と幅を集める
  */
-export function collectTableCellBoxes(table: HTMLTableElement): TableCellBox[] {
+export function CollectTableCellBoxes(table: HTMLTableElement): TableCellBox[] {
 	// 表の画面矩形。セル位置を表の左端からの値にする
-	const tableRect = table.getBoundingClientRect();
+	const TABLE_RECT = table.getBoundingClientRect();
 	return [...table.querySelectorAll('th, td')].map((cell) => {
 		// セルの画面矩形
-		const rect = cell.getBoundingClientRect();
+		const RECT = cell.getBoundingClientRect();
 		// 列位置と表内の横幅
 		return {
 			// 開始列。dataset が無ければ 0
@@ -956,9 +976,9 @@ export function collectTableCellBoxes(table: HTMLTableElement): TableCellBox[] {
 			// 占める列数。未設定は 1
 			colspan: (cell as HTMLTableCellElement).colSpan || 1,
 			// 表の左端からの位置（px）
-			left: rect.left - tableRect.left,
+			left: RECT.left - TABLE_RECT.left,
 			// セルの幅（px）
-			width: rect.width
+			width: RECT.width
 		};
 	});
 }
@@ -969,27 +989,27 @@ export function collectTableCellBoxes(table: HTMLTableElement): TableCellBox[] {
  * @param columnCount - 列数
  * @returns 各列の右端位置を返す。結合セルでも列境界を出す
  */
-export function computeColumnRightEdges(boxes: TableCellBox[], columnCount: number): number[] {
+export function ComputeColumnRightEdges(boxes: TableCellBox[], columnCount: number): number[] {
 	// 列ごとの右端。初期は 0 で、境界が無い列はハンドルを置かない
-	const edges = Array.from({ length: columnCount }, () => 0);
+	const EDGES = Array.from({ length: columnCount }, () => 0);
 	for (let column = 0; column < columnCount; column += 1) {
 		// この列で終わるセル。結合の終端
-		const ending = boxes.find((box) => box.column + box.colspan - 1 === column);
+		const ENDING = boxes.find((box) => box.column + box.colspan - 1 === column);
 		// 終端セルがある列は、その右端を境界にする
-		if (ending) {
-			edges[column] = ending.left + ending.width;
+		if (ENDING) {
+			EDGES[column] = ENDING.left + ENDING.width;
 			continue;
 		}
 
 		// この列を覆う結合セル。終端が先の列にある
-		const covering = boxes.find((box) => box.column <= column && box.column + box.colspan - 1 >= column);
+		const COVERING = boxes.find((box) => box.column <= column && box.column + box.colspan - 1 >= column);
 		// 覆うセルがあるときだけ、列数で割った位置を右端にする
-		if (covering) {
-			edges[column] = covering.left + covering.width * ((column - covering.column + 1) / covering.colspan);
+		if (COVERING) {
+			EDGES[column] = COVERING.left + COVERING.width * ((column - COVERING.column + 1) / COVERING.colspan);
 		}
 	}
 
-	return edges;
+	return EDGES;
 }
 
 /**
@@ -998,37 +1018,39 @@ export function computeColumnRightEdges(boxes: TableCellBox[], columnCount: numb
  * @param columnCount - 列数
  * @returns 各列の幅を返す。結合セルは幅を列数で割る
  */
-export function computeColumnWidths(boxes: TableCellBox[], columnCount: number): number[] {
+export function ComputeColumnWidths(boxes: TableCellBox[], columnCount: number): number[] {
 	// 列ごとの幅。初期は 0 で、後で下限を適用する
-	const widths = Array.from({ length: columnCount }, () => 0);
+	const WIDTHS = Array.from({ length: columnCount }, () => 0);
 	for (let column = 0; column < columnCount; column += 1) {
 		// この列から始まり、結合していないセル
-		const unmerged = boxes.filter((box) => box.column === column && box.colspan === 1);
+		const UNMERGED = boxes.filter((box) => box.column === column && box.colspan === 1);
 		// 非結合セルがある列は、その最大幅を列幅にする
-		if (unmerged.length > 0) {
-			widths[column] = Math.max(...unmerged.map((box) => box.width));
+		if (UNMERGED.length > 0) {
+			WIDTHS[column] = Math.max(...UNMERGED.map((box) => box.width));
 			continue;
 		}
 
 		// この列を覆う結合セル。幅は列数で割る
-		const covering = boxes.find((box) => box.column <= column && box.column + box.colspan - 1 >= column);
+		const COVERING = boxes.find((box) => box.column <= column && box.column + box.colspan - 1 >= column);
 		// 覆うセルがあるときだけ、その幅を列数で割る
-		if (covering) {
-			widths[column] = covering.width / covering.colspan;
+		if (COVERING) {
+			WIDTHS[column] = COVERING.width / COVERING.colspan;
 		}
 	}
 
-	return widths.map((width) => clampColumnWidth(width || MIN_COLUMN_WIDTH));
+	return WIDTHS.map((width) => ClampColumnWidth(width || MIN_COLUMN_WIDTH));
 }
 
 /**
+ * 境界のハンドルへ、ドラッグで寸法を変える操作を付ける
  * @param handle - ハンドル
  * @param table - 表
  * @param key - 保存キー
  * @param hit - ヒット
  * @param overlay - オーバーレイ
+ * @param onPersist - 寸法を保存するときに呼ぶ。無いときは保存しない
  */
-function bindResizeHandle(handle: HTMLElement, table: HTMLTableElement, key: string, hit: TableResizeHit, overlay: HTMLElement, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
+function BindResizeHandle(handle: HTMLElement, table: HTMLTableElement, key: string, hit: TableResizeHit, overlay: HTMLElement, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
 	// 左ボタンの押下だけ、列または行のドラッグを始める
 	handle.addEventListener('pointerdown', (event) => {
 		// 左ボタン以外は寸法を変えない
@@ -1038,7 +1060,7 @@ function bindResizeHandle(handle: HTMLElement, table: HTMLTableElement, key: str
 
 		event.preventDefault();
 		event.stopPropagation();
-		startTableResize(
+		StartTableResize(
 			table,
 			key,
 			hit,
@@ -1046,7 +1068,7 @@ function bindResizeHandle(handle: HTMLElement, table: HTMLTableElement, key: str
 			() => {
 				// ドラッグが終わったあとだけハンドルを置き直す。移動中は追従させない
 				if (!table.classList.contains('is-resizing')) {
-					syncTableResizeHandles(overlay, table, key, onPersist);
+					SyncTableResizeHandles(overlay, table, key, onPersist);
 				}
 			},
 			onPersist
@@ -1055,56 +1077,58 @@ function bindResizeHandle(handle: HTMLElement, table: HTMLTableElement, key: str
 }
 
 /**
+ * 表の寸法のドラッグを始める
  * @param table - 表
  * @param _key - 互換用（ドラッグ中は共有メモリへ書かない）
  * @param hit - ヒット
  * @param event - 開始イベント
  * @param onSync - ハンドル再配置
+ * @param onPersist - 寸法を保存するときに呼ぶ。無いときは保存しない
  */
-function startTableResize(table: HTMLTableElement, _key: string, hit: TableResizeHit, event: PointerEvent, onSync: () => void, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
+function StartTableResize(table: HTMLTableElement, _key: string, hit: TableResizeHit, event: PointerEvent, onSync: () => void, onPersist?: (layout: TableLayout, hit: TableResizeHit) => void): void {
 	// 開始時の列幅と行高。ドラッグ中の基準
-	const measured            = measureTableLayout(table);
+	const MEASURED              = MeasureTableLayout(table);
 	// 書き換える列幅。未計測なら空
-	const widths              = [...(measured.widths ?? [])];
+	const WIDTHS                = [...(MEASURED.widths ?? [])];
 	// 書き換える行高。未計測なら空
-	const heights             = [...(measured.heights ?? [])];
+	const HEIGHTS               = [...(MEASURED.heights ?? [])];
 	// 開始時の画面 X
-	const startX              = event.clientX;
+	const START_X               = event.clientX;
 	// 開始時の画面 Y
-	const startY              = event.clientY;
+	const START_Y               = event.clientY;
 	// 動かす列の開始幅。未設定は下限
-	const startW              = widths[hit.index] ?? MIN_COLUMN_WIDTH;
+	const START_W               = WIDTHS[hit.index] ?? MIN_COLUMN_WIDTH;
 	// 動かす行の開始高さ。未設定は下限
-	const startH              = heights[hit.index] ?? MIN_ROW_HEIGHT;
+	const START_H               = HEIGHTS[hit.index] ?? MIN_ROW_HEIGHT;
 	// 押したハンドル。要素でなければキャプチャしない
-	const handle              = event.currentTarget;
+	const HANDLE                = event.currentTarget;
 	// クリックとドラッグを区別する開始座標
-	const start               = {
+	const START                 = {
 		// 開始時の画面 X
-		x: startX,
+		x: START_X,
 		// 開始時の画面 Y
-		y: startY
+		y: START_Y
 	};
 	// ドラッグ前から列幅が固定されていたか
-	const hadPersistedWidths  = table.classList.contains('is-resized');
+	const HAD_PERSISTED_WIDTHS  = table.classList.contains('is-resized');
 	// どれかの行に高さが入っていたか
-	const hadPersistedHeights = [...table.rows].some((row) => row.style.height !== '');
+	const HAD_PERSISTED_HEIGHTS = [...table.rows].some((row) => row.style.height !== '');
 
 	// しきい値を超えてから true。クリックだけでは確定しない
 	let resizing = false;
 	// ハンドル要素のときだけ、ポインタをキャプチャする
-	if (handle instanceof HTMLElement) {
-		handle.setPointerCapture(event.pointerId);
+	if (HANDLE instanceof HTMLElement) {
+		HANDLE.setPointerCapture(event.pointerId);
 	}
 
 	/**
 	 * @param moveEvent - 移動
 	 */
-	const onMove = (moveEvent: PointerEvent): void => {
+	const ON_MOVE = (moveEvent: PointerEvent): void => {
 		// まだドラッグとみなせず、かつしきい値未満の移動は寸法を変えない。どちらか一方でも return
 		if (
 			!resizing &&
-			!hasTableResizePointerMoved(hit, start, {
+			!HasTableResizePointerMoved(hit, START, {
 				// 移動中の画面 X
 				x: moveEvent.clientX,
 				// 移動中の画面 Y
@@ -1119,31 +1143,31 @@ function startTableResize(table: HTMLTableElement, _key: string, hit: TableResiz
 			resizing = true;
 			table.classList.add('is-resizing');
 			// ハンドル要素のときだけ、操作中の見た目を付ける
-			if (handle instanceof HTMLElement) {
-				handle.classList.add('is-active');
+			if (HANDLE instanceof HTMLElement) {
+				HANDLE.classList.add('is-active');
 			}
 		}
 
 		// 列境界だけ幅を更新する。行境界は高さ側
 		if (hit.kind === 'col') {
-			widths[hit.index] = clampColumnWidth(startW + (moveEvent.clientX - startX));
+			WIDTHS[hit.index] = ClampColumnWidth(START_W + (moveEvent.clientX - START_X));
 		} else {
-			heights[hit.index] = clampRowHeight(startH + (moveEvent.clientY - startY));
+			HEIGHTS[hit.index] = ClampRowHeight(START_H + (moveEvent.clientY - START_Y));
 		}
 
-		applyTableLayout(
+		ApplyTableLayout(
 			table,
-			resolveActiveTableResizeLayout(
+			ResolveActiveTableResizeLayout(
 				hit,
 				// ドラッグ中の測り直し。動かしていない軸は関数側が落とす
 				{
 					// いまの列幅
-					widths,
+					widths: WIDTHS,
 					// いまの行高
-					heights
+					heights: HEIGHTS
 				},
-				hadPersistedWidths,
-				hadPersistedHeights
+				HAD_PERSISTED_WIDTHS,
+				HAD_PERSISTED_HEIGHTS
 			)
 		);
 	};
@@ -1151,25 +1175,25 @@ function startTableResize(table: HTMLTableElement, _key: string, hit: TableResiz
 	/**
 	 * @param endEvent - 終了
 	 */
-	const onUp = (endEvent: PointerEvent): void => {
+	const ON_UP = (endEvent: PointerEvent): void => {
 		// ドラッグになっていたときだけ、移動中の印を外す
 		if (resizing) {
 			table.classList.remove('is-resizing');
 		}
 		// ハンドル要素のときだけ、見た目と監視を外す
-		if (handle instanceof HTMLElement) {
+		if (HANDLE instanceof HTMLElement) {
 			// ドラッグになっていたときだけ、操作中の見た目を外す
 			if (resizing) {
-				handle.classList.remove('is-active');
+				HANDLE.classList.remove('is-active');
 			}
 			// まだキャプチャを持っているときだけ解放する
-			if (handle.hasPointerCapture(endEvent.pointerId)) {
-				handle.releasePointerCapture(endEvent.pointerId);
+			if (HANDLE.hasPointerCapture(endEvent.pointerId)) {
+				HANDLE.releasePointerCapture(endEvent.pointerId);
 			}
 
-			handle.removeEventListener('pointermove', onMove);
-			handle.removeEventListener('pointerup', onUp);
-			handle.removeEventListener('pointercancel', onUp);
+			HANDLE.removeEventListener('pointermove', ON_MOVE);
+			HANDLE.removeEventListener('pointerup', ON_UP);
+			HANDLE.removeEventListener('pointercancel', ON_UP);
 		}
 
 		// しきい値を超えたドラッグだけ、ハンドル再配置と保存を行う
@@ -1178,9 +1202,9 @@ function startTableResize(table: HTMLTableElement, _key: string, hit: TableResiz
 			onPersist?.(
 				{
 					// 確定した列幅
-					widths,
+					widths: WIDTHS,
 					// 確定した行高
-					heights
+					heights: HEIGHTS
 				},
 				hit
 			);
@@ -1188,13 +1212,13 @@ function startTableResize(table: HTMLTableElement, _key: string, hit: TableResiz
 	};
 
 	// ハンドル要素のときだけ、移動と終了をその要素で受ける
-	if (handle instanceof HTMLElement) {
+	if (HANDLE instanceof HTMLElement) {
 		// 移動のたびに、しきい値を超えてから寸法を更新する
-		handle.addEventListener('pointermove', onMove);
+		HANDLE.addEventListener('pointermove', ON_MOVE);
 		// 離したときに寸法を確定する
-		handle.addEventListener('pointerup', onUp);
+		HANDLE.addEventListener('pointerup', ON_UP);
 		// キャンセルでも同じ確定にする
-		handle.addEventListener('pointercancel', onUp);
+		HANDLE.addEventListener('pointercancel', ON_UP);
 	}
 }
 
@@ -1208,24 +1232,24 @@ function startTableResize(table: HTMLTableElement, _key: string, hit: TableResiz
  * @param table - 表
  * @returns 表の論理列数
  */
-export function getRenderedColumnCount(table: HTMLTableElement): number {
+export function GetRenderedColumnCount(table: HTMLTableElement): number {
 	// dataset の列数。未設定や不正は NaN
-	const fromData = Number(table.dataset.columnCount);
+	const FROM_DATA = Number(table.dataset.columnCount);
 	// 正の整数が入っているときだけ、それを論理列数にする。どちらか一方が欠けてもセルから数える
-	if (Number.isInteger(fromData) && fromData > 0) {
-		return fromData;
+	if (Number.isInteger(FROM_DATA) && FROM_DATA > 0) {
+		return FROM_DATA;
 	}
 
 	// セルの終端列の最大。セルが無ければ 0
-	const fromCells = Math.max(
+	const FROM_CELLS = Math.max(
 		0,
 		...[...table.querySelectorAll('th, td')].map((cell) => {
 			// 開始列。dataset が無ければ 0
-			const start = Number((cell as HTMLTableCellElement).dataset.tableColumn) || 0;
-			return start + ((cell as HTMLTableCellElement).colSpan || 1);
+			const START = Number((cell as HTMLTableCellElement).dataset.tableColumn) || 0;
+			return START + ((cell as HTMLTableCellElement).colSpan || 1);
 		})
 	);
-	return fromCells;
+	return FROM_CELLS;
 }
 
 /**
@@ -1233,7 +1257,7 @@ export function getRenderedColumnCount(table: HTMLTableElement): number {
  * @param columnCount - 列数
  * @returns colgroup
  */
-function ensureColGroup(table: HTMLTableElement, columnCount: number): HTMLTableColElement {
+function EnsureColGroup(table: HTMLTableElement, columnCount: number): HTMLTableColElement {
 	// 既存の colgroup。無ければ作る
 	let group = table.querySelector('colgroup');
 	// colgroup が無い表には、先頭へ新しい要素を入れる
@@ -1256,7 +1280,7 @@ function ensureColGroup(table: HTMLTableElement, columnCount: number): HTMLTable
 /**
  * @param table - 表
  */
-function clearColWidths(table: HTMLTableElement): void {
+function ClearColWidths(table: HTMLTableElement): void {
 	table.querySelectorAll('col').forEach((column) => {
 		column.style.width = '';
 	});
@@ -1265,7 +1289,7 @@ function clearColWidths(table: HTMLTableElement): void {
 /**
  * @param table - 表
  */
-function clearRowHeights(table: HTMLTableElement): void {
+function ClearRowHeights(table: HTMLTableElement): void {
 	[...table.rows].forEach((row) => {
 		row.style.height = '';
 	});

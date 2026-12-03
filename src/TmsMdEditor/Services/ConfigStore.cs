@@ -24,38 +24,38 @@ internal sealed class ConfigStore
 	/// <summary>
 	/// このストアが書く schemaVersion。読み込み時の移行判断にも使う
 	/// </summary>
-	public const int CurrentSchemaVersion = 9;
+	public const int CURRENT_SCHEMA_VERSION = 9;
 
 	/// <summary>
 	/// 設定バックアップのファイル名接頭辞。世代の削除もこの名前だけで行う
 	/// </summary>
-	private const string ConfigBackupPrefix = "config";
+	private const string CONFIG_BACKUP_PREFIX = "config";
 
 	/// <summary>
 	/// schemaVersion 1 の置換ショートカット既定値。移行時だけ新しい既定へ寄せる
 	/// </summary>
-	private const string LegacyDefaultReplaceShortcut = "Ctrl+H";
+	private const string LEGACY_DEFAULT_REPLACE_SHORTCUT = "Ctrl+H";
 
 	/// <summary>
 	/// schemaVersion 2 までの分割解除ショートカット。Windows へ届かない予約と重なるため、移行時だけ置き換える
 	/// </summary>
-	private const string LegacyDefaultUnsplitShortcut = "Ctrl+Shift+0";
+	private const string LEGACY_DEFAULT_UNSPLIT_SHORTCUT = "Ctrl+Shift+0";
 
 	/// <summary>
 	/// schemaVersion 4 までの既定下線パターン。取り消し線記法と競合するため、残っているときだけ置き換える
 	/// </summary>
-	private const string LegacyDefaultUnderlinePattern = "~([^~\\n]+)~";
+	private const string LEGACY_DEFAULT_UNDERLINE_PATTERN = "~([^~\\n]+)~";
 
 	/// <summary>
 	/// 現行の既定下線パターン。新規と、旧既定のままのルールへ書く
 	/// </summary>
-	private const string DefaultUnderlinePattern = "_v(.+?)_v";
+	private const string DEFAULT_UNDERLINE_PATTERN = "_v(.+?)_v";
 
 	/// <summary>
 	/// 番号付きリストの文字種として受け付ける値。Web 層の ListNumberKind と同じ並び
 	/// 実行中は増やさない
 	/// </summary>
-	private static readonly HashSet<string> ListNumberKinds =
+	private static readonly HashSet<string> LIST_NUMBER_KINDS =
 	[
 		"decimal",
 		"fullwidth-decimal",
@@ -72,7 +72,7 @@ internal sealed class ConfigStore
 	/// 番号付きリストの囲みとして受け付ける値。Web 層の ListNumberEnclosure と同じ並び
 	/// 実行中は増やさない
 	/// </summary>
-	private static readonly HashSet<string> ListNumberEnclosures =
+	private static readonly HashSet<string> LIST_NUMBER_ENCLOSURES =
 	[
 		"none",
 		"period",
@@ -85,7 +85,7 @@ internal sealed class ConfigStore
 	/// 個別リセットを許す settings の dot 記法キー。dataDir はここへ入れず、移行で扱う
 	/// 実行中は増やさない
 	/// </summary>
-	private static readonly HashSet<string> ResettableSettingKeys =
+	private static readonly HashSet<string> RESETTABLE_SETTING_KEYS =
 	[
 		"theme",
 		"editorFontFamily",
@@ -168,12 +168,12 @@ internal sealed class ConfigStore
 	/// <summary>
 	/// 読み書きの失敗と dataDir の固定を記録するログ。設定ファイルは所有しない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// app-config.json の dataDir を読むストア。config.json 本体はここが書く
 	/// </summary>
-	private readonly BootstrapConfigStore _bootstrapConfigStore;
+	private readonly BootstrapConfigStore BOOTSTRAP_CONFIG_STORE;
 
 	/// <summary>
 	/// 最後に読み書きした設定。未ロードは null。保存のたびに正規化後の値へ置き換える
@@ -196,8 +196,8 @@ internal sealed class ConfigStore
 	/// <param name="bootstrapConfigStore">dataDir の読み書き先。このストアでは破棄しない</param>
 	public ConfigStore(Logger logger, BootstrapConfigStore bootstrapConfigStore)
 	{
-		_logger               = logger;
-		_bootstrapConfigStore = bootstrapConfigStore;
+		LOGGER               = logger;
+		BOOTSTRAP_CONFIG_STORE = bootstrapConfigStore;
 	}
 
 	/// <summary>
@@ -219,7 +219,7 @@ internal sealed class ConfigStore
 		try
 		{
 			// app-config.json。ポータブルでは dataDir が既に exe 隣へ寄っていることがある
-			BootstrapConfigDocument bootstrap = _bootstrapConfigStore.Load();
+			BootstrapConfigDocument bootstrap = BOOTSTRAP_CONFIG_STORE.Load();
 			// 設定を読む dataDir。ポータブルでずれていれば直後に固定する
 			string dataDir                    = bootstrap.DataDir;
 			// ポータブルは保存先を exe 隣の data 以外にしない
@@ -230,17 +230,17 @@ internal sealed class ConfigStore
 				// 保存値と exe 隣が違うときだけ警告して固定する。同じなら入らない
 				if (!Path.GetFullPath(dataDir).Equals(Path.GetFullPath(portableDataDir), StringComparison.OrdinalIgnoreCase))
 				{
-					_logger.Warn(LogCategory.Config, "ポータブル版のため dataDir を exe 隣の data に固定しました", new Dictionary<string, object?>
+					LOGGER.Warn(LogCategory.CONFIG, "ポータブル版のため dataDir を exe 隣の data に固定しました", new Dictionary<string, object?>
 					{
-						[LogProperty.Ignored] = dataDir,
-						[LogProperty.DataDir] = portableDataDir,
+						[LogProperty.IGNORED] = dataDir,
+						[LogProperty.DATA_DIR] = portableDataDir,
 					});
 					dataDir = portableDataDir;
 					// 保存先を exe 隣へ固定したブートストラップ。版は現行
-					_bootstrapConfigStore.Save(new BootstrapConfigDocument
+					BOOTSTRAP_CONFIG_STORE.Save(new BootstrapConfigDocument
 					{
 						// ブートストラップの現行版
-						SchemaVersion = BootstrapConfigStore.CurrentSchemaVersion,
+						SchemaVersion = BootstrapConfigStore.CURRENT_SCHEMA_VERSION,
 						// exe 隣の data。別の保存値は捨てる
 						DataDir       = portableDataDir,
 					});
@@ -316,12 +316,12 @@ internal sealed class ConfigStore
 			}
 			catch (Exception ex)
 			{
-				_logger.Warn(LogCategory.Config, "config.json の解析に失敗しました。バックアップ復旧を試行します", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+				LOGGER.Warn(LogCategory.CONFIG, "config.json の解析に失敗しました。バックアップ復旧を試行します", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 
 				// 検証を通過した最新バックアップ。無ければ null で既定へ落とす
 				AppConfigDocument? restored = JsonFileHelper.TryRestoreLatestBackup<AppConfigDocument>(
 					AppPaths.GetBackupDirectory(dataDir),
-					ConfigBackupPrefix,
+					CONFIG_BACKUP_PREFIX,
 					IsValidConfig);
 
 				// 使えるバックアップがあるときだけそれを正規化して書き戻す
@@ -367,7 +367,7 @@ internal sealed class ConfigStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.Config, "設定の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Error(LogCategory.CONFIG, "設定の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// ブートストラップ読み込みなどの外側の失敗。dataDir キャッシュは更新しない
 			AppConfigDocument fallback = CreateDefaultConfig();
 			_cachedConfig = fallback;
@@ -426,7 +426,7 @@ internal sealed class ConfigStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.Config, "設定の保存に失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Error(LogCategory.CONFIG, "設定の保存に失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 
 			// 例外は結果に畳む
 			return new SaveConfigResult
@@ -493,7 +493,7 @@ internal sealed class ConfigStore
 		}
 
 		// 個別リセットを許すキー以外は保存しない
-		if (!ResettableSettingKeys.Contains(itemKey))
+		if (!RESETTABLE_SETTING_KEYS.Contains(itemKey))
 		{
 			// 未知キーの失敗
 			return new SaveConfigResult
@@ -559,7 +559,7 @@ internal sealed class ConfigStore
 		return Save(new AppConfigDocument
 		{
 			// リセット時は現行版へ上げる
-			SchemaVersion     = CurrentSchemaVersion,
+			SchemaVersion     = CURRENT_SCHEMA_VERSION,
 			// ウィンドウ配置は維持
 			Window            = current.Window,
 			// 既定の settings
@@ -578,7 +578,7 @@ internal sealed class ConfigStore
 	public DataDirInfo GetDataDirInfo()
 	{
 		// 読み直したブートストラップ。キャッシュは更新しない
-		BootstrapConfigDocument bootstrap = _bootstrapConfigStore.Load();
+		BootstrapConfigDocument bootstrap = BOOTSTRAP_CONFIG_STORE.Load();
 
 		// 画面が保存先を比べるための参照。フォルダの有無は見ない
 		return new DataDirInfo
@@ -629,7 +629,7 @@ internal sealed class ConfigStore
 		}
 
 		// 現在のブートストラップ。失敗時の戻し先もここから取る
-		BootstrapConfigDocument bootstrap = _bootstrapConfigStore.Load();
+		BootstrapConfigDocument bootstrap = BOOTSTRAP_CONFIG_STORE.Load();
 		// 比較用の現在 dataDir。絶対パス
 		string oldDir                       = Path.GetFullPath(bootstrap.DataDir);
 
@@ -659,16 +659,16 @@ internal sealed class ConfigStore
 			CopyMigrationArtifacts(oldDir, normalized);
 
 			bootstrap.DataDir = normalized;
-			_bootstrapConfigStore.Save(bootstrap);
+			BOOTSTRAP_CONFIG_STORE.Save(bootstrap);
 			configUpdated = true;
 
 			// 新しい dataDir で読み直した結果。メッセージは移行結果へ引き継ぐ
 			LoadConfigResult reload = Load();
 
-			_logger.Info(LogCategory.Config, "dataDir を移行しました", new Dictionary<string, object?>
+			LOGGER.Info(LogCategory.CONFIG, "dataDir を移行しました", new Dictionary<string, object?>
 			{
-				[LogProperty.From] = oldDir,
-				[LogProperty.To]   = normalized,
+				[LogProperty.FROM] = oldDir,
+				[LogProperty.TO]   = normalized,
 			});
 
 			// コピーと読み直しの結果。読み直しが失敗でも dataDir は移っている
@@ -690,20 +690,20 @@ internal sealed class ConfigStore
 				try
 				{
 					bootstrap.DataDir = previousDataDir;
-					_bootstrapConfigStore.Save(bootstrap);
+					BOOTSTRAP_CONFIG_STORE.Save(bootstrap);
 					_cachedDataDir = previousDataDir;
 					Load();
 				}
 				catch (Exception rollbackEx)
 				{
-					_logger.Error(LogCategory.Config, "dataDir 移行のロールバックに失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = rollbackEx.Message });
+					LOGGER.Error(LogCategory.CONFIG, "dataDir 移行のロールバックに失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = rollbackEx.Message });
 				}
 			}
 
-			_logger.Error(LogCategory.Config, "dataDir の移行に失敗しました", new Dictionary<string, object?>
+			LOGGER.Error(LogCategory.CONFIG, "dataDir の移行に失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Error]  = ex.Message,
-				[LogProperty.NewDir] = normalized,
+				[LogProperty.ERROR]  = ex.Message,
+				[LogProperty.NEW_DIR] = normalized,
 			});
 
 			// コピーまたは読み直しの失敗。更新済みならブートストラップは戻してある
@@ -731,7 +731,7 @@ internal sealed class ConfigStore
 		return new AppConfigDocument
 		{
 			// 新規作成時の現行版
-			SchemaVersion = CurrentSchemaVersion,
+			SchemaVersion = CURRENT_SCHEMA_VERSION,
 			// 初回ウィンドウ。最大化は型の既定のまま
 			Window        = new WindowConfig
 			{
@@ -754,7 +754,7 @@ internal sealed class ConfigStore
 					// 初期状態で適用する
 					Enabled         = true,
 					// 区切りを含む一致パターン
-					Pattern         = DefaultUnderlinePattern,
+					Pattern         = DEFAULT_UNDERLINE_PATTERN,
 					// プレビューでは区切り文字を隠す
 					HideDelimiters  = true,
 					// プレビュー側の CSS クラス
@@ -770,7 +770,7 @@ internal sealed class ConfigStore
 	/// <returns>現在の dataDir。フォルダの有無は見ない</returns>
 	private string GetCurrentDataDir()
 	{
-		return _cachedDataDir ?? _bootstrapConfigStore.Load().DataDir;
+		return _cachedDataDir ?? BOOTSTRAP_CONFIG_STORE.Load().DataDir;
 	}
 
 	/// <summary>
@@ -787,7 +787,7 @@ internal sealed class ConfigStore
 		return Save(new AppConfigDocument
 		{
 			// 装飾の保存時は現行版にする
-			SchemaVersion     = CurrentSchemaVersion,
+			SchemaVersion     = CURRENT_SCHEMA_VERSION,
 			// ウィンドウ配置は維持
 			Window            = current.Window,
 			// settings は維持
@@ -829,7 +829,7 @@ internal sealed class ConfigStore
 		// 既存ファイルがある更新だけ世代を残す。初回作成では入らない
 		if (createBackup)
 		{
-			JsonFileHelper.CreateBackup(configPath, backupDirectory, ConfigBackupPrefix);
+			JsonFileHelper.CreateBackup(configPath, backupDirectory, CONFIG_BACKUP_PREFIX);
 		}
 
 		JsonFileHelper.WriteAtomic(configPath, config);
@@ -881,19 +881,19 @@ internal sealed class ConfigStore
 		if (sourceDir.Equals(targetDir, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(sourceDir))
 		{
 			bootstrap.PendingMigrationSourceDir = string.Empty;
-			_bootstrapConfigStore.Save(bootstrap);
+			BOOTSTRAP_CONFIG_STORE.Save(bootstrap);
 			return;
 		}
 
 		EnsureDataDirectories(targetDir);
 		CopyMigrationArtifacts(sourceDir, targetDir);
 		bootstrap.PendingMigrationSourceDir = string.Empty;
-		_bootstrapConfigStore.Save(bootstrap);
+		BOOTSTRAP_CONFIG_STORE.Save(bootstrap);
 
-		_logger.Info(LogCategory.Config, "インストーラ予約のdataDir移行を適用しました", new Dictionary<string, object?>
+		LOGGER.Info(LogCategory.CONFIG, "インストーラ予約のdataDir移行を適用しました", new Dictionary<string, object?>
 		{
-			[LogProperty.From] = sourceDir,
-			[LogProperty.To]   = targetDir,
+			[LogProperty.FROM] = sourceDir,
+			[LogProperty.TO]   = targetDir,
 		});
 	}
 
@@ -985,7 +985,7 @@ internal sealed class ConfigStore
 		// schemaVersion 1 では置換ショートカットの既定値が Ctrl+H だった
 		// schemaVersion 2 への移行時だけ Ctrl+R へ寄せ、移行後のユーザー再設定は尊重する
 		// 版が 2 未満で、かつ旧既定のままのときだけ入る。どちらかが欠けても入らない
-		if (config.SchemaVersion < 2 && ShortcutEquals(settings.Keybindings.Replace, LegacyDefaultReplaceShortcut))
+		if (config.SchemaVersion < 2 && ShortcutEquals(settings.Keybindings.Replace, LEGACY_DEFAULT_REPLACE_SHORTCUT))
 		{
 			settings.Keybindings.Replace = defaults.Settings.Keybindings.Replace;
 		}
@@ -993,7 +993,7 @@ internal sealed class ConfigStore
 		// Ctrl+Shift+0 は Windows の入力言語切替予約により Win32 アプリへ届かない環境がある
 		// schemaVersion 3 への移行時だけ新しい既定値へ寄せ、ユーザー設定は尊重する
 		// 版が 3 未満で、かつ旧既定のままのときだけ入る。どちらかが欠けても入らない
-		if (config.SchemaVersion < 3 && ShortcutEquals(settings.Keybindings.Unsplit, LegacyDefaultUnsplitShortcut))
+		if (config.SchemaVersion < 3 && ShortcutEquals(settings.Keybindings.Unsplit, LEGACY_DEFAULT_UNSPLIT_SHORTCUT))
 		{
 			settings.Keybindings.Unsplit = defaults.Settings.Keybindings.Unsplit;
 		}
@@ -1017,11 +1017,11 @@ internal sealed class ConfigStore
 			{
 				// 名前、旧パターン、区切り隠し、クラスがすべて既定の下線のときだけ Pattern を変える。一つでも違えば入らない
 				if (decoration.Name == "下線"
-					&& decoration.Pattern == LegacyDefaultUnderlinePattern
+					&& decoration.Pattern == LEGACY_DEFAULT_UNDERLINE_PATTERN
 					&& decoration.HideDelimiters
 					&& decoration.CssClass == "tms-underline")
 				{
-					decoration.Pattern = DefaultUnderlinePattern;
+					decoration.Pattern = DEFAULT_UNDERLINE_PATTERN;
 				}
 			}
 		}
@@ -1038,7 +1038,7 @@ internal sealed class ConfigStore
 		return new AppConfigDocument
 		{
 			// 読み込み後の版。古い文書もここまで上げる
-			SchemaVersion     = CurrentSchemaVersion,
+			SchemaVersion     = CURRENT_SCHEMA_VERSION,
 			// 幅と高さを範囲外なら既定へ戻したウィンドウ
 			Window            = NormalizeWindow(config.Window, defaults.Window),
 			// 移行と範囲確認を終えた settings
@@ -1075,7 +1075,7 @@ internal sealed class ConfigStore
 		KeybindingsSettings? keybindings = settings?.Keybindings;
 
 		return keybindings?.Replace is not null
-			&& ShortcutEquals(keybindings.Replace, LegacyDefaultReplaceShortcut);
+			&& ShortcutEquals(keybindings.Replace, LEGACY_DEFAULT_REPLACE_SHORTCUT);
 	}
 
 	/// <summary>
@@ -1320,9 +1320,9 @@ internal sealed class ConfigStore
 		return new ListNumberLevelSettings
 		{
 			// 文字種。null と未知の値は既定。大文字小文字は区別する
-			Kind      = source?.Kind is { } kind && ListNumberKinds.Contains(kind) ? kind : defaults.Kind,
+			Kind      = source?.Kind is { } kind && LIST_NUMBER_KINDS.Contains(kind) ? kind : defaults.Kind,
 			// 囲み。null と未知の値は既定。大文字小文字は区別する
-			Enclosure = source?.Enclosure is { } enclosure && ListNumberEnclosures.Contains(enclosure) ? enclosure : defaults.Enclosure,
+			Enclosure = source?.Enclosure is { } enclosure && LIST_NUMBER_ENCLOSURES.Contains(enclosure) ? enclosure : defaults.Enclosure,
 		};
 	}
 

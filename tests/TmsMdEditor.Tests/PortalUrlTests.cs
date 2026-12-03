@@ -17,7 +17,7 @@ public sealed class PortalUrlTests
 	/// <summary>
 	/// 開発環境として許可するポータル URL。本番のホストではなく、このテストだけが使う
 	/// </summary>
-	private const string TestDevelopmentPortalUrl = "https://portal.dev.example/preview/#apps";
+	private const string TEST_DEVELOPMENT_PORTAL_URL = "https://portal.dev.example/preview/#apps";
 
 	/// <summary>
 	/// デバッグビルドは環境変数より優先して開発になり、リリースでは development の指定があるときだけ開発になる
@@ -38,10 +38,10 @@ public sealed class PortalUrlTests
 	[Fact]
 	public void GetOfficialPortalUrl_uses_env_for_development_and_falls_back_to_production()
 	{
-		Assert.Equal(TestDevelopmentPortalUrl, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, TestDevelopmentPortalUrl));
-		Assert.Equal(PortalUrl.ProductionPortalUrl, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, ""));
-		Assert.Equal(PortalUrl.ProductionPortalUrl, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Production, TestDevelopmentPortalUrl));
-		Assert.Equal(PortalUrl.ProductionPortalUrl, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, "http://portal.dev.example/preview/#apps"));
+		Assert.Equal(TEST_DEVELOPMENT_PORTAL_URL, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, TEST_DEVELOPMENT_PORTAL_URL));
+		Assert.Equal(PortalUrl.PRODUCTION_PORTAL_URL, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, ""));
+		Assert.Equal(PortalUrl.PRODUCTION_PORTAL_URL, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Production, TEST_DEVELOPMENT_PORTAL_URL));
+		Assert.Equal(PortalUrl.PRODUCTION_PORTAL_URL, PortalUrl.GetOfficialPortalUrl(PortalEnvironment.Development, "http://portal.dev.example/preview/#apps"));
 	}
 
 	/// <summary>
@@ -70,9 +70,9 @@ public sealed class PortalUrlTests
 	[Fact]
 	public void IsAllowedOfficialPortalUrl_allows_configured_development_url_only()
 	{
-		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl(TestDevelopmentPortalUrl, TestDevelopmentPortalUrl));
-		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl("https://portal.dev.example/preview#apps", TestDevelopmentPortalUrl));
-		Assert.False(PortalUrl.IsAllowedOfficialPortalUrl("https://evil.example/#apps", TestDevelopmentPortalUrl));
-		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl(PortalUrl.ProductionPortalUrl, TestDevelopmentPortalUrl));
+		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl(TEST_DEVELOPMENT_PORTAL_URL, TEST_DEVELOPMENT_PORTAL_URL));
+		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl("https://portal.dev.example/preview#apps", TEST_DEVELOPMENT_PORTAL_URL));
+		Assert.False(PortalUrl.IsAllowedOfficialPortalUrl("https://evil.example/#apps", TEST_DEVELOPMENT_PORTAL_URL));
+		Assert.True(PortalUrl.IsAllowedOfficialPortalUrl(PortalUrl.PRODUCTION_PORTAL_URL, TEST_DEVELOPMENT_PORTAL_URL));
 	}
 }

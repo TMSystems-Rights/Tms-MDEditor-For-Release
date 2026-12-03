@@ -33,7 +33,7 @@ let changeListener: UiZoomChangeListener | null = null;
  * @param zoom - 倍率。1 が 100%
  * @returns `100%` のような表示文字列
  */
-export function formatUiZoomPercent(zoom: number): string {
+export function FormatUiZoomPercent(zoom: number): string {
 	return `${Math.round(zoom * 100)}%`;
 }
 
@@ -41,7 +41,7 @@ export function formatUiZoomPercent(zoom: number): string {
  * 現在の UI ズーム倍率を返す
  * @returns 倍率。1 が 100%。初期値は 1
  */
-export function getUiZoom(): number {
+export function GetUiZoom(): number {
 	return uiZoom;
 }
 
@@ -52,7 +52,7 @@ export function getUiZoom(): number {
  * @param zoom - 掛ける倍率。省略時は現在の UI ズーム
  * @returns ズーム後のフォントサイズ。単位は px
  */
-export function computeZoomedFontSize(baseFontSize: number, zoom: number = uiZoom): number {
+export function ComputeZoomedFontSize(baseFontSize: number, zoom: number = uiZoom): number {
 	return Math.round(baseFontSize * zoom * 10) / 10;
 }
 
@@ -62,15 +62,15 @@ export function computeZoomedFontSize(baseFontSize: number, zoom: number = uiZoo
  * @param next - 設定したい倍率。範囲外は 0.5〜3 に収める
  * @returns 倍率を変えた場合 true
  */
-export function setUiZoom(next: number): boolean {
+export function SetUiZoom(next: number): boolean {
 	// 0.5〜3 に収め、小数第 1 位へ丸めた倍率。現在値と同じなら状態は変えない
-	const clamped = Math.min(UI_ZOOM_MAX, Math.max(UI_ZOOM_MIN, Math.round(next * 10) / 10));
+	const CLAMPED = Math.min(UI_ZOOM_MAX, Math.max(UI_ZOOM_MIN, Math.round(next * 10) / 10));
 	// 丸めた結果が現在と同じときはリスナーを呼ばせず false を返す。範囲外から丸めて同じ値になったときも入る
-	if (clamped === uiZoom) {
+	if (CLAMPED === uiZoom) {
 		return false;
 	}
 
-	uiZoom = clamped;
+	uiZoom = CLAMPED;
 	return true;
 }
 
@@ -80,15 +80,15 @@ export function setUiZoom(next: number): boolean {
  * @param delta - 増減量。正が増、負が減。通常は `UI_ZOOM_STEP`
  * @returns 倍率を変えた場合 true
  */
-export function adjustUiZoom(delta: number): boolean {
-	return setUiZoom(uiZoom + delta);
+export function AdjustUiZoom(delta: number): boolean {
+	return SetUiZoom(uiZoom + delta);
 }
 
 /**
  * 登録済みリスナーへ現在の倍率を渡す
  * リスナーが無いときは何もしない
  */
-function notifyUiZoomChange(): void {
+function NotifyUiZoomChange(): void {
 	changeListener?.(uiZoom);
 }
 
@@ -99,7 +99,7 @@ function notifyUiZoomChange(): void {
  * @param event - 判定するキーイベント
  * @returns ズームインなら true
  */
-export function isUiZoomInKey(event: KeyboardEvent): boolean {
+export function IsUiZoomInKey(event: KeyboardEvent): boolean {
 	// Ctrl が無い、または Alt があるときはズームインにしない。どちらか一方だけでも対象外
 	if (!event.ctrlKey || event.altKey) {
 		return false;
@@ -117,7 +117,7 @@ export function isUiZoomInKey(event: KeyboardEvent): boolean {
  * @param event - 判定するキーイベント
  * @returns ズームアウトなら true
  */
-export function isUiZoomOutKey(event: KeyboardEvent): boolean {
+export function IsUiZoomOutKey(event: KeyboardEvent): boolean {
 	// Ctrl が無い、Alt がある、Shift がある、のどれかならズームアウトにしない。一つでもあれば対象外
 	if (!event.ctrlKey || event.altKey || event.shiftKey) {
 		return false;
@@ -135,7 +135,7 @@ export function isUiZoomOutKey(event: KeyboardEvent): boolean {
  * @param event - 判定するキーイベント
  * @returns リセットなら true
  */
-export function isUiZoomResetKey(event: KeyboardEvent): boolean {
+export function IsUiZoomResetKey(event: KeyboardEvent): boolean {
 	return event.ctrlKey
 		&& !event.altKey
 		&& !event.shiftKey
@@ -146,10 +146,10 @@ export function isUiZoomResetKey(event: KeyboardEvent): boolean {
  * UI ズームを 100% に戻す
  * すでに 100% ならリスナーは呼ばない
  */
-export function resetUiZoom(): void {
+export function ResetUiZoom(): void {
 	// 100% へ変えられたときだけリスナーへ通知する。すでに 100% なら通知しない
-	if (setUiZoom(1)) {
-		notifyUiZoomChange();
+	if (SetUiZoom(1)) {
+		NotifyUiZoomChange();
 	}
 }
 
@@ -159,11 +159,11 @@ export function resetUiZoom(): void {
  * リスナーは 1 つだけ保持し、呼ぶたびに置き換える。ホイールリスナーは解除しない
  * @param onChange - 倍率変更時に現在値を受け取る関数。省略時は通知しない
  */
-export function bindUiZoom(onChange?: UiZoomChangeListener): void {
+export function BindUiZoom(onChange?: UiZoomChangeListener): void {
 	// ----- リスナーの差し替え -----
 
 	changeListener = onChange ?? null;
-	notifyUiZoomChange();
+	NotifyUiZoomChange();
 
 	// ----- Ctrl+ホイール -----
 
@@ -176,10 +176,10 @@ export function bindUiZoom(onChange?: UiZoomChangeListener): void {
 
 		event.preventDefault();
 		// ホイール上方向（deltaY が負）は拡大、それ以外は縮小。1 段は 0.1。deltaY が 0 のときも縮小
-		const delta = event.deltaY < 0 ? UI_ZOOM_STEP : -UI_ZOOM_STEP;
+		const DELTA = event.deltaY < 0 ? UI_ZOOM_STEP : -UI_ZOOM_STEP;
 		// 上下限の内側で倍率を変えられたときだけ通知する。端で値が変わらなければ通知しない
-		if (adjustUiZoom(delta)) {
-			notifyUiZoomChange();
+		if (AdjustUiZoom(DELTA)) {
+			NotifyUiZoomChange();
 		}
 	},
 	// ホイールリスナーの登録オプション。既定の Ctrl+ホイールを止められるようにする
@@ -195,23 +195,23 @@ export function bindUiZoom(onChange?: UiZoomChangeListener): void {
  * @param event - キーイベント。対象なら `preventDefault` する
  * @returns ズーム操作として処理した場合 true
  */
-export function handleUiZoomKeydown(event: KeyboardEvent): boolean {
+export function HandleUiZoomKeydown(event: KeyboardEvent): boolean {
 	// キーに対応する増減量。拡大は 0.1、縮小は -0.1。リセットと対象外ではこの 0 を使わずに戻る
 	let delta = 0;
 	// ズームインのキーのときだけ 0.1 増やす。Ctrl 無しや Alt 付きはここに入らない
-	if (isUiZoomInKey(event)) {
+	if (IsUiZoomInKey(event)) {
 		// 拡大の 1 段。倍率 0.1
 		delta = UI_ZOOM_STEP;
 		// ズームアウトのキーだけ 0.1 減らす。ズームインに入らなかったキーだけを見る
-	} else if (isUiZoomOutKey(event)) {
+	} else if (IsUiZoomOutKey(event)) {
 		// 縮小の 1 段。倍率 -0.1
 		delta = -UI_ZOOM_STEP;
 		// 100% へ戻すキーだけ既定動作を止める。インでもアウトでもないキーだけを見る。すでに 100% でも処理済みにする
-	} else if (isUiZoomResetKey(event)) {
+	} else if (IsUiZoomResetKey(event)) {
 		event.preventDefault();
 		// 100% へ変えられたときだけ通知する。すでに 100% なら通知せず、このキーは処理済み
-		if (setUiZoom(1)) {
-			notifyUiZoomChange();
+		if (SetUiZoom(1)) {
+			NotifyUiZoomChange();
 		}
 
 		return true;
@@ -221,8 +221,8 @@ export function handleUiZoomKeydown(event: KeyboardEvent): boolean {
 
 	event.preventDefault();
 	// 増減の結果が上下限の内側で変わったときだけ通知する。端に張り付いていれば通知しない
-	if (adjustUiZoom(delta)) {
-		notifyUiZoomChange();
+	if (AdjustUiZoom(delta)) {
+		NotifyUiZoomChange();
 	}
 
 	return true;

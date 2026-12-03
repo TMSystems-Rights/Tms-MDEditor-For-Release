@@ -5,10 +5,10 @@
  */
 import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { createTmsMarkdownSupport } from '../editor/createTmsMarkdown';
-import { createDocumentContextExtensions } from './documentContext';
-import { buildAlignTableCellsChanges, buildMergeTableCellsChanges, buildTableLayoutChange, buildTableOccupancy, buildUnmergeTableCellsChanges, cellAlignmentClassNames, describeTableCellSelection, formatCellSpan, isMultiCellTableSelectionRect, getTableMergeActionState, getVisibleAdjacentTableCellPosition, isCoveredTableCell, parseCellSpan, readTableLayout, resolveTableMergeRect } from './tableMerge';
-import { applyTableAlignSnapshot, applyTableMergeSnapshot, buildTableCellChange, collapseTableDocumentChanges, extractTableData, getTableDataIdentity, resolveTableMergeTargetFromParts, syncRenderedTableAlignment } from './tableWidget';
+import { CreateTmsMarkdownSupport } from '../editor/createTmsMarkdown';
+import { CreateDocumentContextExtensions } from './documentContext';
+import { BuildAlignTableCellsChanges, BuildMergeTableCellsChanges, BuildTableLayoutChange, BuildTableOccupancy, BuildUnmergeTableCellsChanges, CellAlignmentClassNames, DescribeTableCellSelection, FormatCellSpan, IsMultiCellTableSelectionRect, GetTableMergeActionState, GetVisibleAdjacentTableCellPosition, IsCoveredTableCell, ParseCellSpan, ReadTableLayout, ResolveTableMergeRect } from './tableMerge';
+import { ApplyTableAlignSnapshot, ApplyTableMergeSnapshot, BuildTableCellChange, CollapseTableDocumentChanges, ExtractTableData, GetTableDataIdentity, ResolveTableMergeTargetFromParts, SyncRenderedTableAlignment } from './tableWidget';
 import { syntaxTree } from '@codemirror/language';
 
 /**
@@ -16,7 +16,7 @@ import { syntaxTree } from '@codemirror/language';
  * @param doc - ドキュメント全文
  * @returns 文書文脈と TMS Markdown を載せた状態
  */
-function createState(doc: string): EditorState {
+function CreateState(doc: string): EditorState {
 	return EditorState.create({
 		// 結合を読む表を含む本文
 		doc,
@@ -24,8 +24,8 @@ function createState(doc: string): EditorState {
 		selection: EditorSelection.cursor(0),
 		// 表の構文木と、画像解決用のノートパス
 		extensions: [
-			createTmsMarkdownSupport(),
-			...createDocumentContextExtensions({
+			CreateTmsMarkdownSupport(),
+			...CreateDocumentContextExtensions({
 				// 画像解決の基準にするノート。固定パス
 				filePath: 'E:\\vault\\note.md',
 				// リモート画像も読み込む
@@ -40,7 +40,7 @@ function createState(doc: string): EditorState {
  * @param state - 構文木を読む状態
  * @returns 最初の表。無ければ null
  */
-function tableData(state: EditorState) {
+function TableData(state: EditorState) {
 	// 最初の Table。無ければ null のまま
 	let found: import('@lezer/common').SyntaxNode | null = null;
 	syntaxTree(state).iterate({
@@ -62,12 +62,12 @@ function tableData(state: EditorState) {
 		throw new Error('Table が無い');
 	}
 
-	return extractTableData(state, found);
+	return ExtractTableData(state, found);
 }
 
 describe('tableMerge', () => {
 	it('末尾の colspan / rowspan を読む', () => {
-		expect(parseCellSpan('新キャラ{colspan=3}')).toMatchObject({
+		expect(ParseCellSpan('新キャラ{colspan=3}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '新キャラ',
 			// 横にまたぐ列数
@@ -75,7 +75,7 @@ describe('tableMerge', () => {
 			// 縦はまたがない。1 は結合なし
 			rowspan: 1
 		});
-		expect(parseCellSpan('A{rowspan=2}')).toMatchObject({
+		expect(ParseCellSpan('A{rowspan=2}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: 'A',
 			// 横はまたがない。1 は結合なし
@@ -83,7 +83,7 @@ describe('tableMerge', () => {
 			// 縦にまたぐ行数
 			rowspan: 2
 		});
-		expect(parseCellSpan('X{colspan=2 rowspan=2}')).toMatchObject({
+		expect(ParseCellSpan('X{colspan=2 rowspan=2}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: 'X',
 			// 横にまたぐ列数
@@ -91,7 +91,7 @@ describe('tableMerge', () => {
 			// 縦にまたぐ行数
 			rowspan: 2
 		});
-		expect(parseCellSpan('Y{colspan=2}{rowspan=3}')).toMatchObject({
+		expect(ParseCellSpan('Y{colspan=2}{rowspan=3}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: 'Y',
 			// 横にまたぐ列数
@@ -99,12 +99,12 @@ describe('tableMerge', () => {
 			// 別グループの縦結合
 			rowspan: 3
 		});
-		expect(formatCellSpan('新キャラ', 3, 1)).toBe('新キャラ{colspan=3}');
-		expect(formatCellSpan('A', 1, 1)).toBe('A');
+		expect(FormatCellSpan('新キャラ', 3, 1)).toBe('新キャラ{colspan=3}');
+		expect(FormatCellSpan('A', 1, 1)).toBe('A');
 	});
 
 	it('末尾の align / valign を読む', () => {
-		expect(parseCellSpan('100{align=right}')).toMatchObject({
+		expect(ParseCellSpan('100{align=right}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '100',
 			// 右寄せ
@@ -112,7 +112,7 @@ describe('tableMerge', () => {
 			// 縦の既定。top
 			valign: 'top'
 		});
-		expect(parseCellSpan('見出し{valign=middle}')).toMatchObject({
+		expect(ParseCellSpan('見出し{valign=middle}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '見出し',
 			// 横の既定。left
@@ -120,7 +120,7 @@ describe('tableMerge', () => {
 			// 上下中央
 			valign: 'middle'
 		});
-		expect(parseCellSpan('新キャラ{colspan=3 align=center valign=middle}')).toMatchObject({
+		expect(ParseCellSpan('新キャラ{colspan=3 align=center valign=middle}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '新キャラ',
 			// 横にまたぐ列数
@@ -130,7 +130,7 @@ describe('tableMerge', () => {
 			// 上下中央
 			valign: 'middle'
 		});
-		expect(parseCellSpan('A{align=center}{valign=bottom}')).toMatchObject({
+		expect(ParseCellSpan('A{align=center}{valign=bottom}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: 'A',
 			// 左右中央
@@ -138,18 +138,18 @@ describe('tableMerge', () => {
 			// 下寄せ
 			valign: 'bottom'
 		});
-		expect(parseCellSpan('B{valign=center}')).toMatchObject({
+		expect(ParseCellSpan('B{valign=center}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: 'B',
 			// center は middle に正規化する
 			valign: 'middle'
 		});
-		expect(formatCellSpan('100', 1, 1, 'right')).toBe('100{align=right}');
-		expect(formatCellSpan('見出し', 1, 1, 'left', 'middle')).toBe('見出し{valign=middle}');
-		expect(formatCellSpan('新キャラ', 3, 1, 'center', 'middle')).toBe('新キャラ{colspan=3 align=center valign=middle}');
-		expect(formatCellSpan('A', 1, 1, 'left', 'top')).toBe('A');
+		expect(FormatCellSpan('100', 1, 1, 'right')).toBe('100{align=right}');
+		expect(FormatCellSpan('見出し', 1, 1, 'left', 'middle')).toBe('見出し{valign=middle}');
+		expect(FormatCellSpan('新キャラ', 3, 1, 'center', 'middle')).toBe('新キャラ{colspan=3 align=center valign=middle}');
+		expect(FormatCellSpan('A', 1, 1, 'left', 'top')).toBe('A');
 		expect(
-			cellAlignmentClassNames({
+			CellAlignmentClassNames({
 				// 左右中央。クラスが付く
 				align: 'center',
 				// 上下中央。クラスが付く
@@ -157,7 +157,7 @@ describe('tableMerge', () => {
 			})
 		).toBe('cm-md-table-align-center cm-md-table-valign-middle');
 		expect(
-			cellAlignmentClassNames({
+			CellAlignmentClassNames({
 				// 横の既定。クラスは付けない
 				align: 'left',
 				// 縦の既定。クラスは付けない
@@ -167,7 +167,7 @@ describe('tableMerge', () => {
 	});
 
 	it('末尾の colwidths / rowheights を読む', () => {
-		expect(parseCellSpan('{colwidths=120,80,200}')).toMatchObject({
+		expect(ParseCellSpan('{colwidths=120,80,200}')).toMatchObject({
 			// 文字は無い。幅だけのセル
 			text: '',
 			// 列幅。px
@@ -175,7 +175,7 @@ describe('tableMerge', () => {
 			// 行高は未指定。空
 			rowheights: []
 		});
-		expect(parseCellSpan('見出し{colspan=2 colwidths=100,90 rowheights=32,40}')).toMatchObject({
+		expect(ParseCellSpan('見出し{colspan=2 colwidths=100,90 rowheights=32,40}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '見出し',
 			// 横にまたぐ列数
@@ -185,32 +185,32 @@ describe('tableMerge', () => {
 			// 行高。px
 			rowheights: [32, 40]
 		});
-		expect(formatCellSpan('', 1, 1, 'left', 'top', [120, 80], [32, 40])).toBe('{colwidths=120,80 rowheights=32,40}');
-		expect(formatCellSpan('A', 2, 1, 'center', 'top', [100, 90], [])).toBe('A{colspan=2 align=center colwidths=100,90}');
+		expect(FormatCellSpan('', 1, 1, 'left', 'top', [120, 80], [32, 40])).toBe('{colwidths=120,80 rowheights=32,40}');
+		expect(FormatCellSpan('A', 2, 1, 'center', 'top', [100, 90], [])).toBe('A{colspan=2 align=center colwidths=100,90}');
 	});
 
 	it('見出し左上セルから列幅・行高を読み書きする', () => {
 		// 幅も高さも無い 2 列の表
-		const data = tableData(createState('|   |   |\n|---|---|\n|A|B|\n'));
+		const DATA = TableData(CreateState('|   |   |\n|---|---|\n|A|B|\n'));
 		// 未指定。どちらも undefined
-		expect(readTableLayout(data)).toEqual({
+		expect(ReadTableLayout(DATA)).toEqual({
 			// 列幅。未指定
 			widths: undefined,
 			// 行高。未指定
 			heights: undefined
 		});
 		// 列幅と行高を左上セルへ書く変更
-		const change = buildTableLayoutChange(data, {
+		const CHANGE = BuildTableLayoutChange(DATA, {
 			// 左から 120、80。px
 			widths: [120, 80],
 			// 上から 28、40。px
 			heights: [28, 40]
 		});
-		expect(change?.insert).toBe('{colwidths=120,80 rowheights=28,40}');
+		expect(CHANGE?.insert).toBe('{colwidths=120,80 rowheights=28,40}');
 		// 同じ幅と高さが既に書いてある表
-		const sized = tableData(createState('| {colwidths=120,80 rowheights=28,40} |   |\n|---|---|\n|A|B|\n'));
+		const SIZED = TableData(CreateState('| {colwidths=120,80 rowheights=28,40} |   |\n|---|---|\n|A|B|\n'));
 		// 読み戻した幅と高さ
-		expect(readTableLayout(sized)).toEqual({
+		expect(ReadTableLayout(SIZED)).toEqual({
 			// 列幅。px
 			widths: [120, 80],
 			// 行高。px
@@ -220,12 +220,12 @@ describe('tableMerge', () => {
 
 	it('占有グリッドで覆われるマスを付ける', () => {
 		// 1 行目が 3 列をまたぐ表。隣のマスは覆われる
-		const data      = tableData(createState('|   |   |   |\n|---|---|---|\n|新キャラ{colspan=3}|  |  |\n|A|B|C|'));
+		const DATA      = TableData(CreateState('|   |   |   |\n|---|---|---|\n|新キャラ{colspan=3}|  |  |\n|A|B|C|'));
 		// 結合が覆うマス。原点は覆われない
-		const occupancy = buildTableOccupancy(data);
+		const OCCUPANCY = BuildTableOccupancy(DATA);
 		// 結合の原点。覆われない
 		expect(
-			isCoveredTableCell(occupancy, {
+			IsCoveredTableCell(OCCUPANCY, {
 				// データ行の先頭
 				row: 1,
 				// 左端
@@ -234,7 +234,7 @@ describe('tableMerge', () => {
 		).toBe(false);
 		// 原点の右。結合に覆われる
 		expect(
-			isCoveredTableCell(occupancy, {
+			IsCoveredTableCell(OCCUPANCY, {
 				// 同じ行
 				row: 1,
 				// 2 列目
@@ -243,7 +243,7 @@ describe('tableMerge', () => {
 		).toBe(true);
 		// 原点のさらに右。結合に覆われる
 		expect(
-			isCoveredTableCell(occupancy, {
+			IsCoveredTableCell(OCCUPANCY, {
 				// 同じ行
 				row: 1,
 				// 3 列目
@@ -251,7 +251,7 @@ describe('tableMerge', () => {
 			})
 		).toBe(true);
 		// 原点セル。3 列をまたぎ、自分は覆われない
-		expect(occupancy.cells[1]![0]).toMatchObject({
+		expect(OCCUPANCY.cells[1]![0]).toMatchObject({
 			// またぐ列数
 			colspan: 3,
 			// 行はまたがない
@@ -263,9 +263,9 @@ describe('tableMerge', () => {
 
 	it('矩形選択を結合し、解除できる', () => {
 		// 結合前の 3 セル。1 行を矩形にする
-		const data = tableData(createState('|   |   |   |\n|---|---|---|\n|A|B|C|'));
+		const DATA = TableData(CreateState('|   |   |   |\n|---|---|---|\n|A|B|C|'));
 		// データ行の 3 列全部
-		const rect = {
+		const RECT = {
 			// 開始行。最初のデータ行
 			startRow: 1,
 			// 開始列。左端
@@ -275,30 +275,30 @@ describe('tableMerge', () => {
 			// 終了列。右端
 			endColumn: 2
 		};
-		expect(getTableMergeActionState(data, rect).canMerge).toBe(true);
+		expect(GetTableMergeActionState(DATA, RECT).canMerge).toBe(true);
 		// 矩形を 1 セルにまとめる変更
-		const merged = buildMergeTableCellsChanges(data, rect);
-		expect(merged).not.toBeNull();
+		const MERGED = BuildMergeTableCellsChanges(DATA, RECT);
+		expect(MERGED).not.toBeNull();
 		// 見出しセルの文字列。このケースでは書き換えない
-		const next = data.headerSources[0]!.text;
-		void next;
+		const NEXT = DATA.headerSources[0]!.text;
+		void NEXT;
 		// 結合を書き終えた文書
-		const applied    = createState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |');
+		const APPLIED     = CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |');
 		// その表データ。解除できる
-		const mergedData = tableData(applied);
-		expect(getTableMergeActionState(mergedData, rect).canUnmerge).toBe(true);
+		const MERGED_DATA = TableData(APPLIED);
+		expect(GetTableMergeActionState(MERGED_DATA, RECT).canUnmerge).toBe(true);
 		// 結合を外す変更。先頭セルは A に戻る
-		const undone = buildUnmergeTableCellsChanges(mergedData, rect);
-		expect(undone?.[0]?.insert).toBe('A');
+		const UNDONE = BuildUnmergeTableCellsChanges(MERGED_DATA, RECT);
+		expect(UNDONE?.[0]?.insert).toBe('A');
 	});
 
 	it('結合を文書へ書いたあと抽出し、解除で属性を消す', () => {
 		// 結合前の文書。変更を適用してから解除する
-		let state    = createState('|   |   |   |\n|---|---|---|\n|A|B|C|');
+		let state    = CreateState('|   |   |   |\n|---|---|---|\n|A|B|C|');
 		// 結合前の表データ
-		const data   = tableData(state);
+		const DATA   = TableData(state);
 		// データ行 3 列をまとめる変更
-		const merged = buildMergeTableCellsChanges(data, {
+		const MERGED = BuildMergeTableCellsChanges(DATA, {
 			// 開始行。最初のデータ行
 			startRow: 1,
 			// 開始列。左端
@@ -308,11 +308,11 @@ describe('tableMerge', () => {
 			// 終了列。右端
 			endColumn: 2
 		});
-		expect(merged).not.toBeNull();
+		expect(MERGED).not.toBeNull();
 		// 結合を文書へ書く
-		state            = state.update({
+		state             = state.update({
 			// セルごとの置換
-			changes: merged!.map((change) => ({
+			changes: MERGED!.map((change) => ({
 				// 置換の開始。文書オフセット
 				from: change.from,
 				// 置換の終了。文書オフセット
@@ -322,24 +322,24 @@ describe('tableMerge', () => {
 			}))
 		}).state;
 		// 結合を書き込んだあとの表データ
-		const mergedData = tableData(state);
-		expect(mergedData.rowSources[0]![0]!.text).toContain('{colspan=3}');
-		expect(getTableDataIdentity(data)).not.toBe(getTableDataIdentity(mergedData));
+		const MERGED_DATA = TableData(state);
+		expect(MERGED_DATA.rowSources[0]![0]!.text).toContain('{colspan=3}');
+		expect(GetTableDataIdentity(DATA)).not.toBe(GetTableDataIdentity(MERGED_DATA));
 		// 覆われたマスから結合全体を外す変更
-		const undone = buildUnmergeTableCellsChanges(
-			mergedData,
-			resolveTableMergeRect(mergedData, null, {
+		const UNDONE = BuildUnmergeTableCellsChanges(
+			MERGED_DATA,
+			ResolveTableMergeRect(MERGED_DATA, null, {
 				// 覆われたマスの行
 				row: 1,
 				// 覆われたマスの列
 				column: 1
 			})!
 		);
-		expect(undone?.[0]?.insert).toBe('A');
+		expect(UNDONE?.[0]?.insert).toBe('A');
 		// 解除を文書へ書く
 		state = state.update({
 			// セルごとの置換
-			changes: undone!.map((change) => ({
+			changes: UNDONE!.map((change) => ({
 				// 置換の開始。文書オフセット
 				from: change.from,
 				// 置換の終了。文書オフセット
@@ -348,14 +348,14 @@ describe('tableMerge', () => {
 				insert: change.insert
 			}))
 		}).state;
-		expect(tableData(state).rowSources[0]![0]!.text).toBe('A');
+		expect(TableData(state).rowSources[0]![0]!.text).toBe('A');
 	});
 
 	it('結合は配置を残し、解除は結合だけ外す', () => {
 		// 左セルに配置がある。結合しても配置は残す
-		const data = tableData(createState('|   |   |   |\n|---|---|---|\n|A{align=center valign=middle}|B|C|'));
+		const DATA = TableData(CreateState('|   |   |   |\n|---|---|---|\n|A{align=center valign=middle}|B|C|'));
 		// データ行の 3 列
-		const rect = {
+		const RECT = {
 			// 開始行。最初のデータ行
 			startRow: 1,
 			// 開始列。左端
@@ -365,23 +365,23 @@ describe('tableMerge', () => {
 			// 終了列。右端
 			endColumn: 2
 		};
-		expect(buildMergeTableCellsChanges(data, rect)?.map((change) => change.insert)).toContain('A{colspan=3 align=center valign=middle}');
+		expect(BuildMergeTableCellsChanges(DATA, RECT)?.map((change) => change.insert)).toContain('A{colspan=3 align=center valign=middle}');
 		// 配置付きで結合済みの表。解除しても配置は残る
-		const mergedData = tableData(createState('|   |   |   |\n|---|---|---|\n|A{colspan=3 align=center valign=middle}|  |  |'));
-		expect(buildUnmergeTableCellsChanges(mergedData, rect)?.map((change) => change.insert)).toContain('A{align=center valign=middle}');
+		const MERGED_DATA = TableData(CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3 align=center valign=middle}|  |  |'));
+		expect(BuildUnmergeTableCellsChanges(MERGED_DATA, RECT)?.map((change) => change.insert)).toContain('A{align=center valign=middle}');
 	});
 
 	it('見出し結合がある表でも1行目3列目へ配置を書く', () => {
 		// 見出しが 3 列結合。1 行目 3 列目へ配置を書く
-		const doc   = ['|見出し１{colspan=3 colwidths=138,136,169 rowheights=32,32,32}|||', '|---|---|---|', '|データ１－１|データ１－２|a|', '|データ２－１|a<br>b<br>c|b{align=right valign=middle}|'].join('\n');
+		const DOC   = ['|見出し１{colspan=3 colwidths=138,136,169 rowheights=32,32,32}|||', '|---|---|---|', '|データ１－１|データ１－２|a|', '|データ２－１|a<br>b<br>c|b{align=right valign=middle}|'].join('\n');
 		// その表の状態
-		const state = createState(doc);
+		const STATE = CreateState(DOC);
 		// 配置を書く対象の表データ
-		const data  = tableData(state);
-		expect(data.rowSources[0]![2]!.text).toBe('a');
+		const DATA  = TableData(STATE);
+		expect(DATA.rowSources[0]![2]!.text).toBe('a');
 		// 1 行目 3 列目だけを右・中央にする変更
-		const written = buildAlignTableCellsChanges(
-			data,
+		const WRITTEN = BuildAlignTableCellsChanges(
+			DATA,
 			{
 				// 開始行。最初のデータ行
 				startRow: 1,
@@ -399,12 +399,12 @@ describe('tableMerge', () => {
 				valign: 'middle'
 			}
 		);
-		expect(written?.[0]?.insert).toBe('a{align=right valign=middle}');
+		expect(WRITTEN?.[0]?.insert).toBe('a{align=right valign=middle}');
 
 		// 配置を 1 セルへ書くビュー。表の DOM は持たない
-		const view = {
+		const VIEW = {
 			// 書き込み前の状態
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
@@ -421,11 +421,11 @@ describe('tableMerge', () => {
 			}
 		};
 		expect(
-			applyTableAlignSnapshot(
-				view as never,
+			ApplyTableAlignSnapshot(
+				VIEW as never,
 				{
 					// 対象表の開始
-					tableFrom: data.tableFrom,
+					tableFrom: DATA.tableFrom,
 					// 1 行目 3 列目の 1 セル
 					rect: {
 						// 開始行。最初のデータ行
@@ -446,18 +446,18 @@ describe('tableMerge', () => {
 				}
 			)
 		).toBe(true);
-		expect(tableData(view.state).rowSources[0]![2]!.text).toBe('a{align=right valign=middle}');
-		expect(tableData(view.state).rowSources[1]![2]!.text).toBe('b{align=right valign=middle}');
+		expect(TableData(VIEW.state).rowSources[0]![2]!.text).toBe('a{align=right valign=middle}');
+		expect(TableData(VIEW.state).rowSources[1]![2]!.text).toBe('b{align=right valign=middle}');
 	});
 
 	it('配置の書き込みは表全体を1置換にしてウィジェットを作り直す', () => {
 		// 1 セルの表。配置を表全体の 1 置換にする
-		const state   = createState('|   |\n|---|\n|100|');
+		const STATE   = CreateState('|   |\n|---|\n|100|');
 		// その表データ
-		const data    = tableData(state);
+		const DATA    = TableData(STATE);
 		// 右寄せにする変更。1 セル
-		const written = buildAlignTableCellsChanges(
-			data,
+		const WRITTEN = BuildAlignTableCellsChanges(
+			DATA,
 			{
 				// 開始行。最初のデータ行
 				startRow: 1,
@@ -473,24 +473,24 @@ describe('tableMerge', () => {
 				align: 'right'
 			}
 		);
-		expect(written).not.toBeNull();
+		expect(WRITTEN).not.toBeNull();
 		// セル単位の変更を、表全体の 1 置換へまとめた結果
-		const collapsed = collapseTableDocumentChanges(state.doc.sliceString(data.tableFrom, data.tableTo), data.tableFrom, data.tableTo, written!);
-		expect(collapsed.from).toBe(data.tableFrom);
-		expect(collapsed.to).toBe(data.tableTo);
-		expect(collapsed.insert).toContain('100{align=right}');
+		const COLLAPSED = CollapseTableDocumentChanges(STATE.doc.sliceString(DATA.tableFrom, DATA.tableTo), DATA.tableFrom, DATA.tableTo, WRITTEN!);
+		expect(COLLAPSED.from).toBe(DATA.tableFrom);
+		expect(COLLAPSED.to).toBe(DATA.tableTo);
+		expect(COLLAPSED.insert).toContain('100{align=right}');
 
 		// dispatch へ渡した仕様。1 件なら表全体の 1 置換
-		const dispatched: TransactionSpec[] = [];
+		const DISPATCHED: TransactionSpec[] = [];
 		// 仕様を控えるビュー
-		const view                          = {
+		const VIEW                          = {
 			// 書き込み前の 1 セル表
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
 			dispatch(spec: TransactionSpec) {
-				dispatched.push(spec);
+				DISPATCHED.push(spec);
 				// 渡された更新を状態へ反映する
 				this.state = this.state.update(spec).state;
 			},
@@ -503,11 +503,11 @@ describe('tableMerge', () => {
 			}
 		};
 		expect(
-			applyTableAlignSnapshot(
-				view as never,
+			ApplyTableAlignSnapshot(
+				VIEW as never,
 				{
 					// 対象表の開始
-					tableFrom: data.tableFrom,
+					tableFrom: DATA.tableFrom,
 					// データ行の 1 セル
 					rect: {
 						// 開始行。最初のデータ行
@@ -526,22 +526,22 @@ describe('tableMerge', () => {
 				}
 			)
 		).toBe(true);
-		expect(dispatched[0]?.changes).toEqual({
+		expect(DISPATCHED[0]?.changes).toEqual({
 			// 表全体の開始
-			from: data.tableFrom,
+			from: DATA.tableFrom,
 			// 表全体の終了
-			to: data.tableTo,
+			to: DATA.tableTo,
 			// 配置を書き込んだ表
-			insert: collapsed.insert
+			insert: COLLAPSED.insert
 		});
-		expect(tableData(view.state).rowSources[0]![0]!.text).toBe('100{align=right}');
+		expect(TableData(VIEW.state).rowSources[0]![0]!.text).toBe('100{align=right}');
 	});
 
 	it('配置書き込み後は描画中のセルへ揃えクラスを付ける', () => {
 		// セルに付いているクラス。配置クラスの付け外しを見る
-		const names = new Set<string>();
+		const NAMES = new Set<string>();
 		// 1 行目 3 列目の描画セル。配置をクラスと style へ反映する
-		const cell  = {
+		const CELL  = {
 			// 行・列と、配置前のソース
 			dataset: {
 				// 先頭データ行。文字列
@@ -566,28 +566,28 @@ describe('tableMerge', () => {
 				 * @returns クラス
 				 */
 				[Symbol.iterator](): IterableIterator<string> {
-					return names.values();
+					return NAMES.values();
 				},
 				/**
 				 * @param next - 追加
 				 */
 				add(...next: string[]) {
-					for (const name of next) {
-						names.add(name);
+					for (const NAME of next) {
+						NAMES.add(NAME);
 					}
 				},
 				/**
 				 * @param next - 削除
 				 */
 				remove(...next: string[]) {
-					for (const name of next) {
-						names.delete(name);
+					for (const NAME of next) {
+						NAMES.delete(NAME);
 					}
 				}
 			}
 		};
 		// 表の枠。query は描画中のセルを返す
-		const wrap  = {
+		const WRAP  = {
 			// 表枠クラスがあるときだけ真
 			classList: {
 				/**
@@ -606,32 +606,32 @@ describe('tableMerge', () => {
 			 * @returns セル
 			 */
 			querySelectorAll() {
-				return [cell];
+				return [CELL];
 			}
 		};
 		// 3 列目が右寄せの表。描画セルへ同じクラスを付ける
-		const doc   = ['|見出し１{colspan=3 colwidths=138,136,169 rowheights=32,32,32}|||', '|---|---|---|', '|データ１－１|データ１－２|a{align=right}|', '|データ２－１|a<br>b<br>c|b|'].join('\n');
+		const DOC   = ['|見出し１{colspan=3 colwidths=138,136,169 rowheights=32,32,32}|||', '|---|---|---|', '|データ１－１|データ１－２|a{align=right}|', '|データ２－１|a<br>b<br>c|b|'].join('\n');
 		// その表の状態
-		const state = createState(doc);
+		const STATE = CreateState(DOC);
 		// 描画と突き合わせる表データ
-		const data  = tableData(state);
+		const DATA  = TableData(STATE);
 		// 枠の query が描画セルを返すビュー
-		const view  = {
+		const VIEW  = {
 			// 配置を描画セルへ反映する状態
-			state,
+			state: STATE,
 			// 枠を 1 つ返す DOM
 			dom: {
 				/**
 				 * @returns 表
 				 */
 				querySelector() {
-					return wrap;
+					return WRAP;
 				},
 				/**
 				 * @returns 表
 				 */
 				querySelectorAll() {
-					return [wrap];
+					return [WRAP];
 				}
 			},
 			// 編集面も同じ枠を返す
@@ -640,39 +640,39 @@ describe('tableMerge', () => {
 				 * @returns 表
 				 */
 				querySelector() {
-					return wrap;
+					return WRAP;
 				},
 				/**
 				 * @returns 表
 				 */
 				querySelectorAll() {
-					return [wrap];
+					return [WRAP];
 				}
 			}
 		};
 
-		syncRenderedTableAlignment(view as never, data.tableFrom);
-		expect(cell.dataset.source).toBe('a{align=right}');
-		expect([...names]).toEqual(['cm-md-table-align-right']);
-		expect(cell.style.textAlign).toBe('right');
+		SyncRenderedTableAlignment(VIEW as never, DATA.tableFrom);
+		expect(CELL.dataset.source).toBe('a{align=right}');
+		expect([...NAMES]).toEqual(['cm-md-table-align-right']);
+		expect(CELL.style.textAlign).toBe('right');
 	});
 
 	it('配置だけ違う同じ位置の表は identity が違う', () => {
 		// 配置の無い 100
-		const plain   = tableData(createState('|   |\n|---|\n|100|'));
+		const PLAIN   = TableData(CreateState('|   |\n|---|\n|100|'));
 		// 同じ位置で右・中央。identity は別
-		const aligned = tableData(createState('|   |\n|---|\n|100{align=right valign=middle}|'));
-		expect(getTableDataIdentity(plain)).not.toBe(getTableDataIdentity(aligned));
+		const ALIGNED = TableData(CreateState('|   |\n|---|\n|100{align=right valign=middle}|'));
+		expect(GetTableDataIdentity(PLAIN)).not.toBe(GetTableDataIdentity(ALIGNED));
 	});
 
 	it('配置を書いた直後のセル確定は属性を消さない', () => {
 		// 配置を書いた直後にセル確定しても属性を消さない
-		let state     = createState('|   |\n|---|\n|100|');
+		let state     = CreateState('|   |\n|---|\n|100|');
 		// 書き込み前の表データ
-		const data    = tableData(state);
+		const DATA    = TableData(state);
 		// 右・中央にする変更
-		const written = buildAlignTableCellsChanges(
-			data,
+		const WRITTEN = BuildAlignTableCellsChanges(
+			DATA,
 			{
 				// 開始行。最初のデータ行
 				startRow: 1,
@@ -690,11 +690,11 @@ describe('tableMerge', () => {
 				valign: 'middle'
 			}
 		);
-		expect(written?.[0]?.insert).toBe('100{align=right valign=middle}');
+		expect(WRITTEN?.[0]?.insert).toBe('100{align=right valign=middle}');
 		// 配置を文書へ書く
 		state       = state.update({
 			// セルごとの置換
-			changes: written!.map((change) => ({
+			changes: WRITTEN!.map((change) => ({
 				// 置換の開始。文書オフセット
 				from: change.from,
 				// 置換の終了。文書オフセット
@@ -704,11 +704,11 @@ describe('tableMerge', () => {
 			}))
 		}).state;
 		// 配置を書き込んだあとの表データ。確定しても属性が残る
-		const after = tableData(state);
-		expect(after.rowSources[0]![0]!.text).toBe('100{align=right valign=middle}');
+		const AFTER = TableData(state);
+		expect(AFTER.rowSources[0]![0]!.text).toBe('100{align=right valign=middle}');
 		expect(
-			buildTableCellChange(
-				after,
+			BuildTableCellChange(
+				AFTER,
 				{
 					// 先頭データ行
 					row: 1,
@@ -722,9 +722,9 @@ describe('tableMerge', () => {
 
 	it('選択範囲の原点セルへ配置を書く', () => {
 		// 右セルだけ配置がある。矩形の原点へも書く
-		const data    = tableData(createState('|   |   |\n|---|---|\n|A|B{align=right}|'));
+		const DATA    = TableData(CreateState('|   |   |\n|---|---|\n|A|B{align=right}|'));
 		// データ行の 2 列
-		const rect    = {
+		const RECT    = {
 			// 開始行。最初のデータ行
 			startRow: 1,
 			// 開始列。左端
@@ -735,19 +735,19 @@ describe('tableMerge', () => {
 			endColumn: 1
 		};
 		// 両方を中央・上下中央にする変更
-		const written = buildAlignTableCellsChanges(data, rect, {
+		const WRITTEN = BuildAlignTableCellsChanges(DATA, RECT, {
 			// 中央
 			align: 'center',
 			// 上下中央
 			valign: 'middle'
 		});
-		expect(written?.map((change) => change.insert)).toEqual(['B{align=center valign=middle}', 'A{align=center valign=middle}']);
-		expect(buildAlignTableCellsChanges(data, rect, { align: 'left' })?.[0]?.insert).toBe('B');
+		expect(WRITTEN?.map((change) => change.insert)).toEqual(['B{align=center valign=middle}', 'A{align=center valign=middle}']);
+		expect(BuildAlignTableCellsChanges(DATA, RECT, { align: 'left' })?.[0]?.insert).toBe('B');
 	});
 
 	it('1セルだけの矩形は塗らず、複数セルだけ塗る', () => {
 		expect(
-			isMultiCellTableSelectionRect({
+			IsMultiCellTableSelectionRect({
 				// 開始行
 				startRow: 1,
 				// 開始列
@@ -759,7 +759,7 @@ describe('tableMerge', () => {
 			})
 		).toBe(false);
 		expect(
-			isMultiCellTableSelectionRect({
+			IsMultiCellTableSelectionRect({
 				// 開始行
 				startRow: 1,
 				// 開始列
@@ -771,7 +771,7 @@ describe('tableMerge', () => {
 			})
 		).toBe(true);
 		expect(
-			isMultiCellTableSelectionRect({
+			IsMultiCellTableSelectionRect({
 				// 開始行
 				startRow: 1,
 				// 開始列
@@ -786,7 +786,7 @@ describe('tableMerge', () => {
 
 	it('選択範囲の外周辺だけをセルに付ける', () => {
 		// 2 行 3 列の選択。外周だけをセルに付ける
-		const rect = {
+		const RECT = {
 			// 開始行
 			startRow: 1,
 			// 開始列。左端
@@ -797,7 +797,7 @@ describe('tableMerge', () => {
 			endColumn: 2
 		};
 		expect(
-			describeTableCellSelection(
+			DescribeTableCellSelection(
 				{
 					// 選択の上端
 					row: 1,
@@ -806,7 +806,7 @@ describe('tableMerge', () => {
 				},
 				1,
 				1,
-				rect
+				RECT
 			)
 		).toEqual({
 			// 範囲内
@@ -821,7 +821,7 @@ describe('tableMerge', () => {
 			west: true
 		});
 		expect(
-			describeTableCellSelection(
+			DescribeTableCellSelection(
 				{
 					// 選択の下端
 					row: 2,
@@ -830,7 +830,7 @@ describe('tableMerge', () => {
 				},
 				1,
 				1,
-				rect
+				RECT
 			)
 		).toEqual({
 			// 範囲内
@@ -845,7 +845,7 @@ describe('tableMerge', () => {
 			west: false
 		});
 		expect(
-			describeTableCellSelection(
+			DescribeTableCellSelection(
 				{
 					// 結合セルの原点
 					row: 1,
@@ -854,7 +854,7 @@ describe('tableMerge', () => {
 				},
 				2,
 				3,
-				rect
+				RECT
 			)
 		).toEqual({
 			// 結合全体が範囲に入る
@@ -869,7 +869,7 @@ describe('tableMerge', () => {
 			west: true
 		});
 		expect(
-			describeTableCellSelection(
+			DescribeTableCellSelection(
 				{
 					// 範囲の外
 					row: 0,
@@ -878,7 +878,7 @@ describe('tableMerge', () => {
 				},
 				1,
 				1,
-				rect
+				RECT
 			)
 		).toEqual({
 			// 範囲外
@@ -896,10 +896,10 @@ describe('tableMerge', () => {
 
 	it('結合セルからは覆われたマスを飛ばして移動する', () => {
 		// 1 行目が 3 列結合。右のマスは飛ばす
-		const data = tableData(createState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n|D|E|F|'));
+		const DATA = TableData(CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n|D|E|F|'));
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 結合の原点
 					row: 1,
@@ -915,8 +915,8 @@ describe('tableMerge', () => {
 			column: 0
 		});
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 結合の下の行
 					row: 2,
@@ -935,10 +935,10 @@ describe('tableMerge', () => {
 
 	it('上下キーは覆われているマスの結合原点へ入る', () => {
 		// 1 行目と 3 行目が 3 列結合。上下は原点へ入る
-		const data = tableData(createState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n')));
+		const DATA = TableData(CreateState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n')));
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 改行セルの行
 					row: 2,
@@ -954,8 +954,8 @@ describe('tableMerge', () => {
 			column: 0
 		});
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 改行セルの行
 					row: 2,
@@ -971,8 +971,8 @@ describe('tableMerge', () => {
 			column: 0
 		});
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 上の結合の原点
 					row: 1,
@@ -988,8 +988,8 @@ describe('tableMerge', () => {
 			column: 0
 		});
 		expect(
-			getVisibleAdjacentTableCellPosition(
-				data,
+			GetVisibleAdjacentTableCellPosition(
+				DATA,
 				{
 					// 下の結合の原点
 					row: 3,
@@ -1008,24 +1008,24 @@ describe('tableMerge', () => {
 
 	it('検証表の結合セルは表位置だけから解除できる', () => {
 		// 表位置だけで 1 行目の結合を外す
-		const state    = createState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n'));
+		const STATE    = CreateState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n'));
 		// その表データ
-		const data     = tableData(state);
+		const DATA     = TableData(STATE);
 		// 覆われたマスから結合全体を解決した結果
-		const resolved = resolveTableMergeTargetFromParts(state, data.tableFrom, null, {
+		const RESOLVED = ResolveTableMergeTargetFromParts(STATE, DATA.tableFrom, null, {
 			// 覆われたマスの行
 			row: 1,
 			// 覆われたマスの列
 			column: 1
 		});
-		expect(resolved?.state.canUnmerge).toBe(true);
+		expect(RESOLVED?.state.canUnmerge).toBe(true);
 		// 解決した矩形の結合を外す変更
-		const undone = buildUnmergeTableCellsChanges(resolved!.data, resolved!.state.rect);
-		expect(undone?.[0]?.insert).toBe('データ１－１');
+		const UNDONE = BuildUnmergeTableCellsChanges(RESOLVED!.data, RESOLVED!.state.rect);
+		expect(UNDONE?.[0]?.insert).toBe('データ１－１');
 		// 解除を適用した状態
-		const next = state.update({
+		const NEXT = STATE.update({
 			// セルごとの置換
-			changes: undone!.map((change) => ({
+			changes: UNDONE!.map((change) => ({
 				// 置換の開始。文書オフセット
 				from: change.from,
 				// 置換の終了。文書オフセット
@@ -1034,26 +1034,26 @@ describe('tableMerge', () => {
 				insert: change.insert
 			}))
 		}).state;
-		expect(tableData(next).rowSources[0]![0]!.text).toBe('データ１－１');
-		expect(tableData(next).rowSources[0]![0]!.text).not.toContain('colspan');
+		expect(TableData(NEXT).rowSources[0]![0]!.text).toBe('データ１－１');
+		expect(TableData(NEXT).rowSources[0]![0]!.text).not.toContain('colspan');
 	});
 
 	it('メニュー時点のスナップショットから解除すると colspan が消える', () => {
 		// メニューを開いた時点の結合表
-		const state    = createState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n'));
+		const STATE    = CreateState(['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n'));
 		// その表データ。スナップショットの位置
-		const data     = tableData(state);
+		const DATA     = TableData(STATE);
 		// 1 行目の結合。解除対象
-		const resolved = resolveTableMergeTargetFromParts(state, data.tableFrom, null, {
+		const RESOLVED = ResolveTableMergeTargetFromParts(STATE, DATA.tableFrom, null, {
 			// 覆われたマスの行
 			row: 1,
 			// 覆われたマスの列
 			column: 1
 		});
 		// dispatch で解除を書くビュー
-		const view     = {
+		const VIEW     = {
 			// メニュー時点の状態。解除をここに書く
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
@@ -1075,26 +1075,26 @@ describe('tableMerge', () => {
 		};
 
 		expect(
-			applyTableMergeSnapshot(
-				view as never,
+			ApplyTableMergeSnapshot(
+				VIEW as never,
 				{
 					// メニュー時点の表の開始
-					tableFrom: data.tableFrom,
+					tableFrom: DATA.tableFrom,
 					// 解除する結合の矩形
-					rect: resolved!.state.rect
+					rect: RESOLVED!.state.rect
 				},
 				'unmerge'
 			)
 		).toBe(true);
-		expect(tableData(view.state).rowSources[0]![0]!.text).toBe('データ１－１');
-		expect(tableData(view.state).rowSources[2]![0]!.text).toContain('{colspan=3}');
+		expect(TableData(VIEW.state).rowSources[0]![0]!.text).toBe('データ１－１');
+		expect(TableData(VIEW.state).rowSources[2]![0]!.text).toContain('{colspan=3}');
 	});
 
 	it('1セルクリックは結合全体を解除対象にする', () => {
 		// 1 行目が 3 列結合。覆われたマスをクリックする
-		const data = tableData(createState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n|D|E|F|'));
+		const DATA = TableData(CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n|D|E|F|'));
 		expect(
-			resolveTableMergeRect(data, null, {
+			ResolveTableMergeRect(DATA, null, {
 				// 覆われたマスの行
 				row: 1,
 				// 覆われたマスの列
@@ -1111,9 +1111,9 @@ describe('tableMerge', () => {
 			endColumn: 2
 		});
 		expect(
-			getTableMergeActionState(
-				data,
-				resolveTableMergeRect(data, null, {
+			GetTableMergeActionState(
+				DATA,
+				ResolveTableMergeRect(DATA, null, {
 					// 覆われた右端の行
 					row: 1,
 					// 覆われた右端の列
@@ -1122,9 +1122,9 @@ describe('tableMerge', () => {
 			).canUnmerge
 		).toBe(true);
 		expect(
-			buildUnmergeTableCellsChanges(
-				data,
-				resolveTableMergeRect(data, null, {
+			BuildUnmergeTableCellsChanges(
+				DATA,
+				ResolveTableMergeRect(DATA, null, {
 					// 覆われたマスの行
 					row: 1,
 					// 覆われたマスの列
@@ -1133,8 +1133,8 @@ describe('tableMerge', () => {
 			)?.[0]?.insert
 		).toBe('A');
 		expect(
-			resolveTableMergeRect(
-				data,
+			ResolveTableMergeRect(
+				DATA,
 				{
 					// 2 行目の開始
 					startRow: 2,

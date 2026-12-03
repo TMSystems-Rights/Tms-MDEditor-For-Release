@@ -20,11 +20,11 @@ export type WikiLinkAliasSplit = {
  * @param raw - `[[ ]]` の内側。括弧自体は含めない
  * @returns 隠す文字数と表示ラベル。区切りとして使えなければ hideLength は 0、alias は null
  */
-export function splitWikiLinkAlias(raw: string): WikiLinkAliasSplit {
+export function SplitWikiLinkAlias(raw: string): WikiLinkAliasSplit {
 	// 最初の `|` または `\|`。区切りが無ければ null
-	const separator = findAliasSeparator(raw);
+	const SEPARATOR = FindAliasSeparator(raw);
 	// 区切りが無いときは隠す文字も表示ラベルも無い
-	if (!separator) {
+	if (!SEPARATOR) {
 		// エイリアスとして使えない結果。先頭は隠さない
 		return {
 			// 隠す文字数。区切りが無いので 0
@@ -35,11 +35,11 @@ export function splitWikiLinkAlias(raw: string): WikiLinkAliasSplit {
 	}
 
 	// 区切りより左のページ名。空白だけならエイリアスにしない
-	const target = raw.slice(0, separator.start);
+	const TARGET = raw.slice(0, SEPARATOR.start);
 	// 区切りより右の表示ラベル。空白だけならエイリアスにしない
-	const alias  = raw.slice(separator.end);
+	const ALIAS  = raw.slice(SEPARATOR.end);
 	// ページ名か表示ラベルの一方でも空白だけなら、区切りは使わず隠さない
-	if (target.trim().length === 0 || alias.trim().length === 0) {
+	if (TARGET.trim().length === 0 || ALIAS.trim().length === 0) {
 		// 片側が空のときの結果。区切りはあったがエイリアスにはしない
 		return {
 			// 隠す文字数。片側が空白だけなので 0
@@ -52,9 +52,9 @@ export function splitWikiLinkAlias(raw: string): WikiLinkAliasSplit {
 	// ページ名を隠し、右側だけを表示する結果
 	return {
 		// ページ先頭から区切り直後まで隠す文字数。0 にはならない
-		hideLength: separator.end,
+		hideLength: SEPARATOR.end,
 		// `|` または `\|` の右側。空白だけではここに来ない
-		alias
+		alias: ALIAS
 	};
 }
 
@@ -64,7 +64,7 @@ export function splitWikiLinkAlias(raw: string): WikiLinkAliasSplit {
  * @param raw - ページ文字列。`[[ ]]` の内側
  * @returns 区切りの開始と終端（終端は区切り文字の直後）。無ければ null
  */
-function findAliasSeparator(raw: string): { start: number; end: number } | null {
+function FindAliasSeparator(raw: string): { start: number; end: number } | null {
 	for (let index = 0; index < raw.length; index += 1) {
 		// バックスラッシュと直後のパイプが両方あるときだけエスケープ区切りにする。どちらか一方では入らない
 		if (raw[index] === '\\' && raw[index + 1] === '|') {

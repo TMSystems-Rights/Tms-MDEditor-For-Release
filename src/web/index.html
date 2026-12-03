@@ -19,6 +19,7 @@
 		  明示テーマは起動後に TypeScript が body の class へ反映する
 		-->
 		<script>
+			// OS がダークのときは、テーマの印を先に付ける
 			if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
 				document.documentElement.dataset.osTheme = 'dark';
 			}
@@ -59,9 +60,10 @@
 					<p id="tmsMdeOutlineEmpty" class="tms-mde-outline-empty">見出しはありません</p>
 				</aside>
 			</main>
-			<!-- -------------------------------------------------- -->
-			<!-- ステータスバー（レイアウト崩れしないようデフォルト値で埋めておく） -->
-			<!-- -------------------------------------------------- -->
+			<!-- ---------------------------------------------- -->
+			<!-- ステータスバー -->
+			<!-- ---------------------------------------------- -->
+			<!-- レイアウトが崩れないよう、既定の値で埋めておく -->
 			<footer class="tms-mde-status-bar">
 				<!-- カーソル位置の表示専用。隣の操作ボタンと同じ見た目だが、クリックではメニューを開かない -->
 				<button id="tmsMdeStatusCursor" type="button" class="tms-mde-status-item tms-mde-status-static">行 1, 列 1</button>

@@ -60,16 +60,19 @@ if ([string]::IsNullOrWhiteSpace($version)) { throw 'Directory.Build.props か�
 
 # 発行先の指定が空のときだけ、版付きの既定パスにする。指定済みは上書きしない
 if ([string]::IsNullOrWhiteSpace($PublishDir)) {
+	# 版付きの既定の発行先
 	$PublishDir = Join-Path $repoRoot "dist\publish-$version\win-x64"
 }
 
 # ステージ先が空のときだけ、版付きの既定にする
 if ([string]::IsNullOrWhiteSpace($StageDir)) {
+	# 版付きの既定のステージ先
 	$StageDir = Join-Path $repoRoot "dist\zip-stage-$version"
 }
 
 # 起動用の発行先が空のときだけ、版付きの既定にする
 if ([string]::IsNullOrWhiteSpace($LauncherPublishDir)) {
+	# 版付きの既定の、起動用の発行先
 	$LauncherPublishDir = Join-Path $repoRoot "dist\publish-portable-launcher-$version\win-x64"
 }
 

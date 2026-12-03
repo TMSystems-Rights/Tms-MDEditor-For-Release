@@ -22,14 +22,14 @@ internal static class JsonFileHelper
 	/// <summary>
 	/// 同じ接頭辞のバックアップを残す件数。より古い最終更新のファイルから削除する
 	/// </summary>
-	public const int BackupRetentionCount = 10;
+	public const int BACKUP_RETENTION_COUNT = 10;
 
 	/// <summary>
 	/// 読み書きで共有する JSON 設定。camelCase、大文字小文字を無視、インデント、null は書かない
 	/// プロセス起動後は変えない
+	/// 全ストアが同じ形で書くための設定。個別の呼び出しでは上書きしない
 	/// </summary>
-	// 全ストアが同じ形で書くための設定。個別の呼び出しでは上書きしない
-	private static readonly JsonSerializerOptions WriteOptions = new()
+	private static readonly JsonSerializerOptions WRITE_OPTIONS = new()
 	{
 		// ディスク上の名前は camelCase。C# のプロパティ名とは別に揃える
 		PropertyNamingPolicy   = JsonNamingPolicy.CamelCase,
@@ -58,7 +58,7 @@ internal static class JsonFileHelper
 		// 同じディレクトリの一時ファイル。プロセス ID を含め、置換前の本体とは別名
 		string tempPath = Path.Combine(directory, $".{Path.GetFileName(filePath)}.{Environment.ProcessId}.tmp");
 		// 末尾改行付きの JSON。null プロパティは書かない
-		string json     = JsonSerializer.Serialize(data, WriteOptions) + Environment.NewLine;
+		string json     = JsonSerializer.Serialize(data, WRITE_OPTIONS) + Environment.NewLine;
 
 		File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
@@ -81,7 +81,7 @@ internal static class JsonFileHelper
 	{
 		// BOM の有無は Encoding.UTF8 に任せる本文。空ファイルは空文字
 		string json = File.ReadAllText(filePath, Encoding.UTF8);
-		return JsonSerializer.Deserialize<T>(json, WriteOptions)
+		return JsonSerializer.Deserialize<T>(json, WRITE_OPTIONS)
 			?? throw new InvalidOperationException($"Failed to deserialize JSON: {filePath}");
 	}
 
@@ -131,7 +131,7 @@ internal static class JsonFileHelper
 		var files = Directory.EnumerateFiles(backupDirectory, $"{backupPrefix}.*.json")
 			.Select(path => new FileInfo(path))
 			.OrderByDescending(file => file.LastWriteTimeUtc)
-			.Skip(BackupRetentionCount)
+			.Skip(BACKUP_RETENTION_COUNT)
 			.ToList();
 
 		foreach (FileInfo file in files)

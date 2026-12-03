@@ -46,46 +46,46 @@ type HeadingFoldExtensionOptions = {
  * @param state - 構文木を持つ文書。折りたたみ後でも文書全体を解析してから範囲を決める
  * @returns 文書順の折りたたみ範囲。見出しが無いときは空配列
  */
-export function collectHeadingFoldRanges(state: EditorState): HeadingFoldRange[] {
+export function CollectHeadingFoldRanges(state: EditorState): HeadingFoldRange[] {
 	// 文書順の見出し。本文が空でも一旦集め、範囲を作る段で落とす
-	const headings: Array<{ headingFrom: number; headingTo: number; level: number }> = [];
+	const HEADINGS: Array<{ headingFrom: number; headingTo: number; level: number }> = [];
 	// 折りたたみ後は表示範囲外の構文解析が省略されるため、保存・復元でも文書全体を明示的に解析する
-	const tree                                                                       = ensureSyntaxTree(state, state.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(state);
+	const TREE                                                                       = ensureSyntaxTree(state, state.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(state);
 	// 構文木の走査位置。見出し名のノードだけを集める
-	const cursor                                                                     = tree.cursor();
+	const CURSOR                                                                     = TREE.cursor();
 	do {
 		// 見出しノード名に一致したレベル。ATX でも Setext でも、名前が違えば null
-		const match = HEADING_NODE_PATTERN.exec(cursor.name);
+		const MATCH = HEADING_NODE_PATTERN.exec(CURSOR.name);
 		// 見出しでないノードは範囲の材料にしない
-		if (!match) continue;
+		if (!MATCH) continue;
 		// 見出しの位置とレベル。本文の終わりは後段で決める
-		headings.push({
+		HEADINGS.push({
 			// 見出しノード先頭（文書オフセット）。折りたたみ状態のキー
-			headingFrom: cursor.from,
+			headingFrom: CURSOR.from,
 			// 見出しノード末尾（文書オフセット、含まない）
-			headingTo: cursor.to,
+			headingTo: CURSOR.to,
 			// 見出しレベル。1 から 6。キャプチャの数字
-			level: Number(match[1])
+			level: Number(MATCH[1])
 		});
-	} while (cursor.next());
+	} while (CURSOR.next());
 
-	return headings.flatMap((heading, index) => {
+	return HEADINGS.flatMap((heading, index) => {
 		// 本文の終わり（文字）。同レベル以上の次の見出しが無ければ文書末尾
 		let nextBoundary = state.doc.length;
-		for (let nextIndex = index + 1; nextIndex < headings.length; nextIndex += 1) {
+		for (let nextIndex = index + 1; nextIndex < HEADINGS.length; nextIndex += 1) {
 			// 同レベルか、より上位の見出しが次の境界。より深い見出しは本文に含めるので境界にしない
-			if (headings[nextIndex].level <= heading.level) {
+			if (HEADINGS[nextIndex].level <= heading.level) {
 				// 次の境界は、その見出しの先頭。本文はその手前まで
-				nextBoundary = headings[nextIndex].headingFrom;
+				nextBoundary = HEADINGS[nextIndex].headingFrom;
 				break;
 			}
 		}
 
 		// 折りたたむ本文の先頭（文字、含む）。見出しノードの直後で、見出し行自体は含めない
-		const from = heading.headingTo;
+		const FROM = heading.headingTo;
 		// 本文の末尾（文字、含まない）。文書末尾以外は、次の見出し直前の改行を含めない
-		const to   = nextBoundary < state.doc.length ? Math.max(from, nextBoundary - state.lineBreak.length) : state.doc.length;
-		return from < to ? [{ headingFrom: heading.headingFrom, level: heading.level, from, to }] : [];
+		const TO   = nextBoundary < state.doc.length ? Math.max(FROM, nextBoundary - state.lineBreak.length) : state.doc.length;
+		return FROM < TO ? [{ headingFrom: heading.headingFrom, level: heading.level, from: FROM, to: TO }] : [];
 	});
 }
 
@@ -94,9 +94,10 @@ export function collectHeadingFoldRanges(state: EditorState): HeadingFoldRange[]
  * @param state - 折りたたみ状態を持つ文書
  * @returns 折りたたみ中の見出し先頭オフセット。無いときは空配列
  */
-export function getCollapsedHeadingFroms(state: EditorState): number[] {
-	const ranges = collectHeadingFoldRanges(state);
-	return ranges.filter((range) => isFoldedRange(state, range)).map((range) => range.headingFrom);
+export function GetCollapsedHeadingFroms(state: EditorState): number[] {
+	// 見出しの折りたたみの範囲
+	const RANGES = CollectHeadingFoldRanges(state);
+	return RANGES.filter((range) => IsFoldedRange(state, range)).map((range) => range.headingFrom);
 }
 
 // ==============================================
@@ -110,18 +111,18 @@ export function getCollapsedHeadingFroms(state: EditorState): number[] {
  * @param headingFroms - 折りたたむ見出しの先頭オフセット。空なら状態を変えない
  * @returns 折りたたみを適用した状態。適用するものが無ければ state と同じ
  */
-export function restoreCollapsedHeadings(state: EditorState, headingFroms: readonly number[]): EditorState {
+export function RestoreCollapsedHeadings(state: EditorState, headingFroms: readonly number[]): EditorState {
 	// 折りたたむ見出し先頭。整数でない値と負の値は捨てる。残らなければ空集合
-	const requested = new Set(headingFroms.filter((value) => Number.isInteger(value) && value >= 0));
+	const REQUESTED = new Set(headingFroms.filter((value) => Number.isInteger(value) && value >= 0));
 	// 有効な位置が 1 つも無ければ、状態を変えない
-	if (requested.size === 0) return state;
+	if (REQUESTED.size === 0) return state;
 
 	// 主選択の head（文字）。この位置を隠す範囲は折りたたまない
-	const selectionHead = state.selection.main.head;
+	const SELECTION_HEAD = state.selection.main.head;
 	// 保存位置に一致し、選択を隠さない折りたたみ Effect。一致が無ければ空
-	const effects       = collectHeadingFoldRanges(state)
-		.filter((range) => requested.has(range.headingFrom))
-		.filter((range) => !(range.from < selectionHead && selectionHead <= range.to))
+	const EFFECTS        = CollectHeadingFoldRanges(state)
+		.filter((range) => REQUESTED.has(range.headingFrom))
+		.filter((range) => !(range.from < SELECTION_HEAD && SELECTION_HEAD <= range.to))
 		.map((range) =>
 			foldEffect.of(
 				// この見出しの本文を折りたたむ範囲。見出し行自体は含めない
@@ -133,7 +134,7 @@ export function restoreCollapsedHeadings(state: EditorState, headingFroms: reado
 				}
 			)
 		);
-	return effects.length > 0 ? state.update({ effects }).state : state;
+	return EFFECTS.length > 0 ? state.update({ effects: EFFECTS }).state : state;
 }
 
 /**
@@ -141,9 +142,10 @@ export function restoreCollapsedHeadings(state: EditorState, headingFroms: reado
  * @param state - 選択と折りたたみを持つ文書
  * @returns 選択を隠す折りたたみを展開した状態。隠していなければ state と同じ
  */
-export function revealSelectionInCollapsedHeadings(state: EditorState): EditorState {
-	const effects = unfoldEffectsContainingSelection(state);
-	return effects.length > 0 ? state.update({ effects }).state : state;
+export function RevealSelectionInCollapsedHeadings(state: EditorState): EditorState {
+	// 選択を隠している折りたたみを開く効果
+	const EFFECTS = UnfoldEffectsContainingSelection(state);
+	return EFFECTS.length > 0 ? state.update({ effects: EFFECTS }).state : state;
 }
 
 /**
@@ -152,9 +154,10 @@ export function revealSelectionInCollapsedHeadings(state: EditorState): EditorSt
  * @param headingFrom - 展開する見出しの先頭オフセット。この位置を含む親も展開する
  * @returns 展開を適用した状態。対象が折りたたまれていなければ state と同じ
  */
-export function revealHeadingInCollapsedHeadings(state: EditorState, headingFrom: number): EditorState {
-	const effects = unfoldEffectsForHeading(state, headingFrom);
-	return effects.length > 0 ? state.update({ effects }).state : state;
+export function RevealHeadingInCollapsedHeadings(state: EditorState, headingFrom: number): EditorState {
+	// その見出しの折りたたみを開く効果
+	const EFFECTS = UnfoldEffectsForHeading(state, headingFrom);
+	return EFFECTS.length > 0 ? state.update({ effects: EFFECTS }).state : state;
 }
 
 /**
@@ -163,15 +166,15 @@ export function revealHeadingInCollapsedHeadings(state: EditorState, headingFrom
  * @param headingFrom - 展開する見出しの先頭オフセット
  * @returns 1 件以上展開したとき true。対象が無ければ false
  */
-export function expandHeadingAt(view: EditorView, headingFrom: number): boolean {
+export function ExpandHeadingAt(view: EditorView, headingFrom: number): boolean {
 	// 指定見出しと、それを隠している親の展開 Effect。折りたたみ中でなければ空
-	const effects = unfoldEffectsForHeading(view.state, headingFrom);
+	const EFFECTS = UnfoldEffectsForHeading(view.state, headingFrom);
 	// 展開するものが無ければ dispatch しない
-	if (effects.length === 0) return false;
+	if (EFFECTS.length === 0) return false;
 	// アウトラインからの展開。選択は動かさない
 	view.dispatch({
 		// 展開する範囲の Effect
-		effects,
+		effects: EFFECTS,
 		// アウトライン操作。他の折りたたみ更新と区別する
 		userEvent: 'unfold.heading.outline'
 	});
@@ -184,20 +187,20 @@ export function expandHeadingAt(view: EditorView, headingFrom: number): boolean 
  * @param view - 折りたたみを dispatch するエディタ
  * @returns 1 件以上折りたたんだとき true。対象が無ければ false
  */
-export function collapseAllHeadings(view: EditorView): boolean {
+export function CollapseAllHeadings(view: EditorView): boolean {
 	// まだ折りたたまれていない見出し。本文が空の見出しは collect に含まれない
-	const ranges = collectHeadingFoldRanges(view.state).filter((range) => !isFoldedRange(view.state, range));
+	const RANGES = CollectHeadingFoldRanges(view.state).filter((range) => !IsFoldedRange(view.state, range));
 	// 折りたたむものが無ければ dispatch しない
-	if (ranges.length === 0) return false;
+	if (RANGES.length === 0) return false;
 
 	// 主選択の head（文字）。本文の中にある見出しへキャレットを移す判定に使う
-	const selectionHead = view.state.selection.main.head;
+	const SELECTION_HEAD = view.state.selection.main.head;
 	// 選択を本文に含む見出し。無ければ undefined で、選択は動かさない
-	const containing    = ranges.find((range) => range.from < selectionHead && selectionHead <= range.to);
+	const CONTAINING     = RANGES.find((range) => range.from < SELECTION_HEAD && SELECTION_HEAD <= range.to);
 	// 未折りの見出しをすべて畳む。選択が本文の中なら、その見出しの先頭へキャレットを移す
 	view.dispatch({
 		// 折りたたむ範囲の Effect。本文が空の見出しは ranges に含まれない
-		effects: ranges.map((range) =>
+		effects: RANGES.map((range) =>
 			foldEffect.of(
 				// この見出しの本文を折りたたむ範囲。見出し行自体は含めない
 				{
@@ -209,7 +212,7 @@ export function collapseAllHeadings(view: EditorView): boolean {
 			)
 		),
 		// 選択が本文の中にあるときだけ、その見出しの先頭へ移す。無ければ undefined で選択は動かさない
-		selection: containing ? EditorSelection.cursor(containing.headingFrom, 1) : undefined,
+		selection: CONTAINING ? EditorSelection.cursor(CONTAINING.headingFrom, 1) : undefined,
 		// 全文折りたたみ。個別のガター操作と区別する
 		userEvent: 'fold.heading.all'
 	});
@@ -221,30 +224,31 @@ export function collapseAllHeadings(view: EditorView): boolean {
  * @param view - 展開を dispatch するエディタ
  * @returns 1 件以上展開したとき true。折りたたみが無ければ false
  */
-export function expandAllHeadings(view: EditorView): boolean {
-	const effects: StateEffect<unknown>[] = [];
-	for (const range of collectHeadingFoldRanges(view.state)) {
+export function ExpandAllHeadings(view: EditorView): boolean {
+	// 折りたたみを開く効果
+	const EFFECTS: StateEffect<unknown>[] = [];
+	for (const RANGE of CollectHeadingFoldRanges(view.state)) {
 		// 折りたたみ中の見出しだけ展開する。展開済みは Effect に入れない
-		if (isFoldedRange(view.state, range)) {
-			effects.push(
+		if (IsFoldedRange(view.state, RANGE)) {
+			EFFECTS.push(
 				unfoldEffect.of(
 					// 展開する本文の範囲。見出し行自体は折りたたみに含まれていない
 					{
 						// 本文の開始（文字、含む）
-						from: range.from,
+						from: RANGE.from,
 						// 本文の終端（文字、含まない）
-						to: range.to
+						to: RANGE.to
 					}
 				)
 			);
 		}
 	}
 	// 展開するものが無ければ dispatch しない
-	if (effects.length === 0) return false;
+	if (EFFECTS.length === 0) return false;
 	// 折りたたみ中の見出しをすべて開く。選択は動かさない
 	view.dispatch({
 		// 展開する範囲の Effect
-		effects,
+		effects: EFFECTS,
 		// 全文展開。個別のガター操作と区別する
 		userEvent: 'fold.heading.all'
 	});
@@ -256,8 +260,8 @@ export function expandAllHeadings(view: EditorView): boolean {
  * @param state - 範囲を数える文書
  * @returns 本文を持つ見出しが 1 つでもあるとき true
  */
-export function hasFoldableHeadings(state: EditorState): boolean {
-	return collectHeadingFoldRanges(state).length > 0;
+export function HasFoldableHeadings(state: EditorState): boolean {
+	return CollectHeadingFoldRanges(state).length > 0;
 }
 
 /**
@@ -265,8 +269,8 @@ export function hasFoldableHeadings(state: EditorState): boolean {
  * @param state - 折りたたみ状態を持つ文書
  * @returns 1 件でも折りたたまれているとき true
  */
-export function hasCollapsedHeadings(state: EditorState): boolean {
-	return getCollapsedHeadingFroms(state).length > 0;
+export function HasCollapsedHeadings(state: EditorState): boolean {
+	return GetCollapsedHeadingFroms(state).length > 0;
 }
 
 // ==============================================
@@ -279,8 +283,9 @@ export function hasCollapsedHeadings(state: EditorState): boolean {
  * @param options.onFoldChange - 折りたたみ状態が変わったときに呼ぶ。未指定時は呼ばない
  * @returns 折りたたみ、マーカー、ガター、変化通知、ガター用テーマ
  */
-export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions = {}): Extension[] {
-	const markers = ViewPlugin.fromClass(
+export function CreateHeadingFoldExtensions(options: HeadingFoldExtensionOptions = {}): Extension[] {
+	// 表示範囲の見出しに折りたたみの印を描くプラグイン
+	const MARKERS = ViewPlugin.fromClass(
 		/** 表示範囲の見出しマーカーを保持する。文書、表示範囲、構文木、折りたたみ状態が変わったときだけ作り直す */ class {
 			/** 表示範囲の見出しマーカー。該当が無いときは空集合 */
 			public markers = RangeSet.empty as RangeSet<GutterMarker>;
@@ -290,7 +295,7 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 			 * @param view - 初期マーカーを作るエディタ
 			 */
 			constructor(view: EditorView) {
-				this.markers = buildHeadingFoldMarkers(view);
+				this.markers = BuildHeadingFoldMarkers(view);
 			}
 
 			/**
@@ -301,7 +306,7 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 			update(update: ViewUpdate): void {
 				// 文書、表示範囲、構文木、折りたたみ状態のどれかが変わったときだけマーカーを作り直す。四つとも同じ更新では維持する
 				if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state) || update.startState.field(foldState, false) !== update.state.field(foldState, false)) {
-					this.markers = buildHeadingFoldMarkers(update.view);
+					this.markers = BuildHeadingFoldMarkers(update.view);
 				}
 			}
 		}
@@ -309,7 +314,7 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 
 	return [
 		codeFolding({ placeholderText: '…' }),
-		markers,
+		MARKERS,
 		gutter({
 			class: 'cm-headingFoldGutter',
 			/**
@@ -318,7 +323,7 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 			 * @returns 現在の見出しマーカー
 			 */
 			markers(view) {
-				return view.plugin(markers)?.markers ?? RangeSet.empty;
+				return view.plugin(MARKERS)?.markers ?? RangeSet.empty;
 			},
 			/**
 			 * ガター幅を確保する初期マーカーを返す
@@ -338,12 +343,13 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 				 * @returns 見出しを切り替えたとき true。見出し行でなければ false
 				 */
 				click(view, line, event) {
-					const range = collectHeadingFoldRanges(view.state).find((entry) => view.state.doc.lineAt(entry.headingFrom).from === line.from);
+					// クリックした行の見出しの折りたたみの範囲。見出しでなければ undefined
+					const RANGE = CollectHeadingFoldRanges(view.state).find((entry) => view.state.doc.lineAt(entry.headingFrom).from === line.from);
 					// クリック行が見出しでなければ、ガターの既定動作に任せる
-					if (!range) return false;
+					if (!RANGE) return false;
 					event.preventDefault();
 					// 折りたたみ中なら展開する。展開中はこの分岐に入らず、折りたたみへ進む
-					if (isFoldedRange(view.state, range)) {
+					if (IsFoldedRange(view.state, RANGE)) {
 						// 折りたたみ中の見出しを開く。選択は動かさない
 						view.dispatch({
 							// この見出しの本文を展開する
@@ -351,9 +357,9 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 								// 展開する本文の範囲。見出し行自体は折りたたみに含まれていない
 								{
 									// 本文の開始（文字、含む）
-									from: range.from,
+									from: RANGE.from,
 									// 本文の終端（文字、含まない）
-									to: range.to
+									to: RANGE.to
 								}
 							),
 							// ガターのクリック。全文折りたたみと区別する
@@ -363,7 +369,7 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 					}
 
 					// 主選択の head（文字）。本文の中なら、折りたたむ前に見出し先頭へ移す
-					const selectionHead = view.state.selection.main.head;
+					const SELECTION_HEAD = view.state.selection.main.head;
 					// 展開中の見出しを畳む。選択が本文の中なら見出し先頭へ移す
 					view.dispatch({
 						// この見出しの本文を折りたたむ
@@ -371,13 +377,13 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 							// 折りたたむ本文の範囲。見出し行自体は含めない
 							{
 								// 本文の開始（文字、含む）
-								from: range.from,
+								from: RANGE.from,
 								// 本文の終端（文字、含まない）
-								to: range.to
+								to: RANGE.to
 							}
 						),
 						// 選択が本文の中にあるときだけ見出し先頭へ移す。外れていれば undefined で選択は動かさない
-						selection: range.from < selectionHead && selectionHead <= range.to ? EditorSelection.cursor(range.headingFrom, 1) : undefined,
+						selection: RANGE.from < SELECTION_HEAD && SELECTION_HEAD <= RANGE.to ? EditorSelection.cursor(RANGE.headingFrom, 1) : undefined,
 						// ガターのクリック。全文折りたたみと区別する
 						userEvent: 'fold.heading'
 					});
@@ -389,13 +395,13 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 			// 選択が変わったとき、選択を隠している見出しを展開する。選択が動いていない更新では見ない
 			if (update.selectionSet) {
 				// 選択の anchor または head を隠している展開 Effect。隠していなければ空
-				const effects = unfoldEffectsContainingSelection(update.state);
+				const EFFECTS = UnfoldEffectsContainingSelection(update.state);
 				// 隠している範囲があるときだけ展開を送る。無ければ折りたたみ通知の判定へ進む
-				if (effects.length > 0) {
+				if (EFFECTS.length > 0) {
 					// 選択を隠している見出しを開く。選択位置は維持する
 					update.view.dispatch({
 						// 選択の anchor または head を隠している範囲の展開 Effect
-						effects,
+						effects: EFFECTS,
 						// 選択移動に伴う展開。ガター操作と区別する
 						userEvent: 'unfold.heading.reveal'
 					});
@@ -441,9 +447,9 @@ export function createHeadingFoldExtensions(options: HeadingFoldExtensionOptions
 class HeadingFoldMarker extends GutterMarker {
 	/**
 	 * 展開か折りたたみかを保持する
-	 * @param collapsed - true のとき折りたたみ表示。false のとき展開表示
+	 * @param COLLAPSED - true のとき折りたたみ表示。false のとき展開表示
 	 */
-	constructor(readonly collapsed: boolean) {
+	constructor(readonly COLLAPSED: boolean) {
 		super();
 	}
 
@@ -453,7 +459,7 @@ class HeadingFoldMarker extends GutterMarker {
 	 * @returns collapsed が同じ HeadingFoldMarker のとき true
 	 */
 	eq(other: GutterMarker): boolean {
-		return other instanceof HeadingFoldMarker && other.collapsed === this.collapsed;
+		return other instanceof HeadingFoldMarker && other.COLLAPSED === this.COLLAPSED;
 	}
 
 	/**
@@ -463,16 +469,16 @@ class HeadingFoldMarker extends GutterMarker {
 	 */
 	toDOM(): Node {
 		// ガターへ出す span。折りたたみ中かで中身を変える
-		const marker       = document.createElement('span');
+		const MARKER       = document.createElement('span');
 		// テーマが幅と色を当てるクラス。折りたたみ状態では変えない
-		marker.className   = 'cm-headingFoldMarker';
+		MARKER.className   = 'cm-headingFoldMarker';
 		// 折りたたみ中は ▶、展開中は ▼
-		marker.textContent = this.collapsed ? '▶' : '▼';
+		MARKER.textContent = this.COLLAPSED ? '▶' : '▼';
 		// ホバーで示す操作。折りたたみ中は展開、展開中は折りたたみ
-		marker.title       = this.collapsed ? '見出しを展開' : '見出しを折りたたむ';
+		MARKER.title       = this.COLLAPSED ? '見出しを展開' : '見出しを折りたたむ';
 		// 読み上げ対象にしない。操作の説明は title が持つ
-		marker.setAttribute('aria-hidden', 'true');
-		return marker;
+		MARKER.setAttribute('aria-hidden', 'true');
+		return MARKER;
 	}
 }
 
@@ -481,15 +487,17 @@ class HeadingFoldMarker extends GutterMarker {
  * @param view - 表示範囲と折りたたみ状態を持つエディタ
  * @returns 表示範囲内の見出し行だけのマーカー。範囲外は含めない
  */
-function buildHeadingFoldMarkers(view: EditorView): RangeSet<GutterMarker> {
-	const builder = new RangeSetBuilder<GutterMarker>();
-	for (const range of collectHeadingFoldRanges(view.state)) {
-		const line = view.state.doc.lineAt(range.headingFrom);
+function BuildHeadingFoldMarkers(view: EditorView): RangeSet<GutterMarker> {
+	// 印の集まりを作るもの
+	const BUILDER = new RangeSetBuilder<GutterMarker>();
+	for (const RANGE of CollectHeadingFoldRanges(view.state)) {
+		// 見出しの行
+		const LINE = view.state.doc.lineAt(RANGE.headingFrom);
 		// 行が表示範囲より上で終わる、または表示範囲より下で始まるときはマーカーを作らない。どちらか一方でも範囲外
-		if (line.to < view.viewport.from || line.from > view.viewport.to) continue;
-		builder.add(line.from, line.from, new HeadingFoldMarker(isFoldedRange(view.state, range)));
+		if (LINE.to < view.viewport.from || LINE.from > view.viewport.to) continue;
+		BUILDER.add(LINE.from, LINE.from, new HeadingFoldMarker(IsFoldedRange(view.state, RANGE)));
 	}
-	return builder.finish();
+	return BUILDER.finish();
 }
 
 /**
@@ -499,7 +507,7 @@ function buildHeadingFoldMarkers(view: EditorView): RangeSet<GutterMarker> {
  * @param range - 判定する見出し範囲
  * @returns 同じ from と to の折りたたみがあるとき true
  */
-function isFoldedRange(state: EditorState, range: HeadingFoldRange): boolean {
+function IsFoldedRange(state: EditorState, range: HeadingFoldRange): boolean {
 	// 同じ from と to の折りたたみが見つかったか。無ければ false のまま
 	let found = false;
 	foldedRanges(state).between(range.from, range.from, (from, to) => {
@@ -514,9 +522,9 @@ function isFoldedRange(state: EditorState, range: HeadingFoldRange): boolean {
  * @param state - 選択と折りたたみを持つ文書
  * @returns 選択の anchor または head を隠している範囲の展開 Effect。無ければ空配列
  */
-function unfoldEffectsContainingSelection(state: EditorState): StateEffect<unknown>[] {
-	return collectHeadingFoldRanges(state)
-		.filter((range) => isFoldedRange(state, range))
+function UnfoldEffectsContainingSelection(state: EditorState): StateEffect<unknown>[] {
+	return CollectHeadingFoldRanges(state)
+		.filter((range) => IsFoldedRange(state, range))
 		.filter((range) => state.selection.ranges.some((selection) => (range.from < selection.anchor && selection.anchor <= range.to) || (range.from < selection.head && selection.head <= range.to)))
 		.map((range) =>
 			unfoldEffect.of(
@@ -537,9 +545,9 @@ function unfoldEffectsContainingSelection(state: EditorState): StateEffect<unkno
  * @param headingFrom - 展開する見出しの先頭オフセット。この位置を本文に含む親も含める
  * @returns 折りたたみ中のものだけの展開 Effect。無ければ空配列
  */
-function unfoldEffectsForHeading(state: EditorState, headingFrom: number): StateEffect<unknown>[] {
-	return collectHeadingFoldRanges(state)
-		.filter((range) => isFoldedRange(state, range))
+function UnfoldEffectsForHeading(state: EditorState, headingFrom: number): StateEffect<unknown>[] {
+	return CollectHeadingFoldRanges(state)
+		.filter((range) => IsFoldedRange(state, range))
 		.filter((range) => range.headingFrom === headingFrom || (range.from < headingFrom && headingFrom <= range.to))
 		.map((range) =>
 			unfoldEffect.of(

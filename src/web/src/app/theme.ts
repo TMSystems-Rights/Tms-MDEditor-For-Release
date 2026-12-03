@@ -32,24 +32,24 @@ let currentTheme: ThemeMode = 'system';
  * OS のダークモード設定を html の `data-os-theme` へ反映する
  * ダークなら属性を付け、ライトなら属性を外す。body の固定クラスは変えない
  */
-export function syncOsThemeAttribute(): void {
+export function SyncOsThemeAttribute(): void {
 	// OS テーマ属性を書く html 要素。body の固定クラスとは別
-	const root = document.documentElement;
+	const ROOT = document.documentElement;
 	// OS がダークのときだけ data-os-theme を dark にする。ライトのときは属性を外し、light という値は残さない
 	if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-		root.setAttribute(OS_THEME_ATTR, OS_THEME_DARK);
+		ROOT.setAttribute(OS_THEME_ATTR, OS_THEME_DARK);
 		return;
 	}
 
-	root.removeAttribute(OS_THEME_ATTR);
+	ROOT.removeAttribute(OS_THEME_ATTR);
 }
 
 /**
  * 初回描画前に OS テーマ属性を同期する
  * 反映内容は `syncOsThemeAttribute` と同じで、起動時に一度だけ呼ぶ入口である
  */
-export function initOsThemeAttribute(): void {
-	syncOsThemeAttribute();
+export function InitOsThemeAttribute(): void {
+	SyncOsThemeAttribute();
 }
 
 /**
@@ -58,29 +58,29 @@ export function initOsThemeAttribute(): void {
  * @param theme - 設定のテーマ文字列。未知の値は `system` にする
  */
 // prettier-ignore
-export function applyTheme(theme: string): void {
+export function ApplyTheme(theme: string): void {
 	// body に反映するテーマ。dark と light 以外は system。OS 追従の判定用に currentTheme へも入れる
-	const mode: ThemeMode = theme === 'dark' || theme === 'light' ? theme : 'system';
-	currentTheme          = mode;
+	const MODE: ThemeMode = theme === 'dark' || theme === 'light' ? theme : 'system';
+	currentTheme          = MODE;
 
 	document.body.classList.remove(THEME_CLASS_DARK, THEME_CLASS_LIGHT);
 
 	// ダーク固定のときだけダーククラスを付ける。light と system はこの分岐に入らない
-	if (mode === 'dark') {
+	if (MODE === 'dark') {
 		document.body.classList.add(THEME_CLASS_DARK);
 	// ライト固定のときだけライトクラスを付ける。system はどちらのクラスも付けない
-	} else if (mode === 'light') {
+	} else if (MODE === 'light') {
 		document.body.classList.add(THEME_CLASS_LIGHT);
 	}
 
-	syncOsThemeAttribute();
+	SyncOsThemeAttribute();
 }
 
 /**
  * OS の配色変更を、`system` 選択中だけ html 属性へ追従させる
  * リスナーは window に残し、解除しない
  */
-export function bindThemePreferenceListener(): void {
+export function BindThemePreferenceListener(): void {
 	// OS の配色が変わったとき、system のときだけ html 属性を追従させる。リスナーは外さない
 	window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
 		// 固定の dark か light のときは属性を追従させない。system 以外はここで戻る
@@ -88,6 +88,6 @@ export function bindThemePreferenceListener(): void {
 			return;
 		}
 
-		syncOsThemeAttribute();
+		SyncOsThemeAttribute();
 	});
 }

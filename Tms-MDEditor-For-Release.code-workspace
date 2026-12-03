@@ -38,7 +38,7 @@
 				"type": "coreclr",
 				"request": "launch",
 				"preLaunchTask": "build",
-				// ターゲット フレームワークを変更した場合は、プログラム パスを更新するようにしてください。
+				// ターゲット フレームワークを変更した場合は、プログラム パスを更新するようにしてください
 				"program": "${workspaceFolder}/src/TmsMdEditor/bin/Debug/net8.0-windows/TmsMdEditor.dll",
 				"args": [],
 				"cwd": "${workspaceFolder}/src/TmsMdEditor",

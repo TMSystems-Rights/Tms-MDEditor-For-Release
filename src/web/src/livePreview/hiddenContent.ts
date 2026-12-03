@@ -13,7 +13,7 @@ import type { DecorationEntry } from './inlineDecorations';
  * @param from - 隠す範囲の開始。ドキュメント先頭からの文字位置
  * @param to - 隠す範囲の終端。from 以上なら追加しない
  */
-export function pushHiddenReplace(entries: DecorationEntry[], from: number, to: number): void {
+export function PushHiddenReplace(entries: DecorationEntry[], from: number, to: number): void {
 	// 開始が終端以上なら隠す文字が無い。空範囲の装飾は足さない
 	if (from >= to) {
 		return;

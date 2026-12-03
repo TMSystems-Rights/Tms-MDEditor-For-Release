@@ -3,12 +3,12 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { applyTabBarWheelScroll, computeTabRevealScrollLeft, getTabBarWheelScrollDelta } from './tabBarScroll';
+import { ApplyTabBarWheelScroll, ComputeTabRevealScrollLeft, GetTabBarWheelScrollDelta } from './tabBarScroll';
 
 describe('タブバーの横スクロール', () => {
 	it('縦ホイールを横スクロール量として使う', () => {
 		expect(
-			getTabBarWheelScrollDelta({
+			GetTabBarWheelScrollDelta({
 				// 横方向の差分は無い。縦だけを採用する
 				deltaX: 0,
 				// 縦方向の差分。横が 0 なので、この値が横スクロール量になる
@@ -21,7 +21,7 @@ describe('タブバーの横スクロール', () => {
 
 	it('横ホイールの方が大きいときはその値を使う', () => {
 		expect(
-			getTabBarWheelScrollDelta({
+			GetTabBarWheelScrollDelta({
 				// 横方向の差分。絶対値が縦より大きいので、こちらを採用する
 				deltaX: -24,
 				// 縦方向の差分。絶対値は横より小さく、採用しない
@@ -34,7 +34,7 @@ describe('タブバーの横スクロール', () => {
 
 	it('溢れているタブバーへホイール差分を適用する', () => {
 		// 内容幅が可視幅を超えるタブバー。scrollLeft 10 から 30 進む
-		const tabBar = {
+		const TAB_BAR = {
 			// 適用前の横位置。px
 			scrollLeft: 10,
 			// 内容の全幅。px。可視幅より広い
@@ -47,7 +47,7 @@ describe('タブバーの横スクロール', () => {
 			right: 200
 		};
 		expect(
-			applyTabBarWheelScroll(tabBar, {
+			ApplyTabBarWheelScroll(TAB_BAR, {
 				// 横方向の差分は無い
 				deltaX: 0,
 				// 縦ホイール。横スクロール量として 30px 足す
@@ -56,12 +56,12 @@ describe('タブバーの横スクロール', () => {
 				ctrlKey: false
 			})
 		).toBe(true);
-		expect(tabBar.scrollLeft).toBe(40);
+		expect(TAB_BAR.scrollLeft).toBe(40);
 	});
 
 	it('Ctrl+ホイールや溢れが無い場合は横スクロールしない', () => {
 		// 溢れているが、Ctrl 付きなのでスクロールしない容器
-		const overflowing = {
+		const OVERFLOWING = {
 			// 適用前の横位置。px。呼び出し後も 0 のまま
 			scrollLeft: 0,
 			// 内容の全幅。px。可視幅より広い
@@ -74,7 +74,7 @@ describe('タブバーの横スクロール', () => {
 			right: 200
 		};
 		// 内容が可視幅に収まり、ホイールを横へ変えない容器
-		const fitting     = {
+		const FITTING     = {
 			// 適用前の横位置。px。呼び出し後も 0 のまま
 			scrollLeft: 0,
 			// 内容の全幅。px。可視幅より狭い
@@ -87,7 +87,7 @@ describe('タブバーの横スクロール', () => {
 			right: 200
 		};
 		expect(
-			applyTabBarWheelScroll(overflowing, {
+			ApplyTabBarWheelScroll(OVERFLOWING, {
 				// 横方向の差分は無い
 				deltaX: 0,
 				// 縦ホイール。Ctrl があるため適用しない
@@ -97,7 +97,7 @@ describe('タブバーの横スクロール', () => {
 			})
 		).toBe(false);
 		expect(
-			applyTabBarWheelScroll(fitting, {
+			ApplyTabBarWheelScroll(FITTING, {
 				// 横方向の差分は無い
 				deltaX: 0,
 				// 縦ホイール。溢れが無いため適用しない
@@ -106,13 +106,13 @@ describe('タブバーの横スクロール', () => {
 				ctrlKey: false
 			})
 		).toBe(false);
-		expect(overflowing.scrollLeft).toBe(0);
-		expect(fitting.scrollLeft).toBe(0);
+		expect(OVERFLOWING.scrollLeft).toBe(0);
+		expect(FITTING.scrollLeft).toBe(0);
 	});
 
 	it('見切れたタブが可視範囲に入る scrollLeft を返す', () => {
 		// 可視範囲が 100〜300 の容器。scrollLeft は 80
-		const scroller = {
+		const SCROLLER = {
 			// 現在の横位置。px。見えているタブではこの値のまま
 			scrollLeft: 80,
 			// 内容の全幅。px
@@ -125,7 +125,7 @@ describe('タブバーの横スクロール', () => {
 			right: 300
 		};
 		expect(
-			computeTabRevealScrollLeft(scroller, {
+			ComputeTabRevealScrollLeft(SCROLLER, {
 				// タブ左端。px。可視範囲の左より外側
 				left: 60,
 				// タブ右端。px。左へ寄せれば可視範囲に入る
@@ -133,7 +133,7 @@ describe('タブバーの横スクロール', () => {
 			})
 		).toBe(40);
 		expect(
-			computeTabRevealScrollLeft(scroller, {
+			ComputeTabRevealScrollLeft(SCROLLER, {
 				// タブ左端。px。右へ寄せないと見切れる
 				left: 280,
 				// タブ右端。px。可視範囲の右より外側
@@ -141,7 +141,7 @@ describe('タブバーの横スクロール', () => {
 			})
 		).toBe(140);
 		expect(
-			computeTabRevealScrollLeft(scroller, {
+			ComputeTabRevealScrollLeft(SCROLLER, {
 				// タブ左端。px。可視範囲の中
 				left: 140,
 				// タブ右端。px。可視範囲の中なので scrollLeft は変えない

@@ -19,12 +19,12 @@ internal sealed class ConfigApi
 	/// <summary>
 	/// 設定の読み書き先。API より長く生きる
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// 設定の保存に成功したあと、メニューのショートカット表示を更新する。失敗時は呼ばない
 	/// </summary>
-	private readonly Action _onSettingsChanged;
+	private readonly Action ON_SETTINGS_CHANGED;
 
 	/// <summary>
 	/// 設定 API を作る。コンテキストは借用する
@@ -33,8 +33,8 @@ internal sealed class ConfigApi
 	/// <param name="onSettingsChanged">保存成功後に呼ぶ処理。データ保存先の変更成功時も呼ぶ。null は渡さない</param>
 	public ConfigApi(AppContext appContext, Action onSettingsChanged)
 	{
-		_appContext       = appContext;
-		_onSettingsChanged = onSettingsChanged;
+		APP_CONTEXT       = appContext;
+		ON_SETTINGS_CHANGED = onSettingsChanged;
 	}
 
 	/// <summary>
@@ -48,9 +48,9 @@ internal sealed class ConfigApi
 		return new ConfigGetResponse
 		{
 			// メモリ上の設定。保存失敗時は直前の値のまま
-			Config                   = _appContext.Config,
+			Config                   = APP_CONTEXT.Config,
 			// 現在と既定のデータ保存先
-			DataDirInfo              = _appContext.ConfigStore.GetDataDirInfo(),
+			DataDirInfo              = APP_CONTEXT.ConfigStore.GetDataDirInfo(),
 			// true ならポータブル配置。データ保存先の変更は拒否する
 			IsPortable               = AppPaths.IsPortable,
 			// 添付フォルダの既定。設定が空のときの候補
@@ -67,16 +67,16 @@ internal sealed class ConfigApi
 	public SaveConfigResult Update(JsonElement paramsElement)
 	{
 		// settings があるとき。装飾やウィンドウが同時にあっても、こちらを先に保存する
-		if (paramsElement.TryGetProperty(BridgeProperty.Settings, out JsonElement settingsElement))
+		if (paramsElement.TryGetProperty(BridgeProperty.SETTINGS, out JsonElement settingsElement))
 		{
 			// 設定の部分更新の結果。失敗時は Config が null
-			SaveConfigResult result = _appContext.ConfigStore.UpdateSettings(settingsElement);
+			SaveConfigResult result = APP_CONTEXT.ConfigStore.UpdateSettings(settingsElement);
 			ApplySavedConfig(result);
 			return result;
 		}
 
 		// settings が無く、customDecorations があるとき。プロパティが無いとこの分岐には入らない
-		if (paramsElement.TryGetProperty(BridgeProperty.CustomDecorations, out JsonElement decorationsElement))
+		if (paramsElement.TryGetProperty(BridgeProperty.CUSTOM_DECORATIONS, out JsonElement decorationsElement))
 		{
 			// 配列でないとき。オブジェクトや null では保存しない
 			if (decorationsElement.ValueKind != JsonValueKind.Array)
@@ -94,7 +94,7 @@ internal sealed class ConfigApi
 			try
 			{
 				// 配列を規則へ変換した結果。要素の null は形式不正。変換不能なら例外
-				List<CustomDecorationRule?>? parsed = decorationsElement.Deserialize<List<CustomDecorationRule?>>(BridgeJson.Options);
+				List<CustomDecorationRule?>? parsed = decorationsElement.Deserialize<List<CustomDecorationRule?>>(BridgeJson.OPTIONS);
 				// 変換結果が null、または要素に null があるとき。片方でも保存しない
 				if (parsed is null || parsed.Any(rule => rule is null))
 				{
@@ -109,7 +109,7 @@ internal sealed class ConfigApi
 				}
 
 				// 装飾の差し替え結果。成功したときだけメモリとメニューを更新する
-				SaveConfigResult result = _appContext.ConfigStore.UpdateCustomDecorations(parsed.Select(rule => rule!));
+				SaveConfigResult result = APP_CONTEXT.ConfigStore.UpdateCustomDecorations(parsed.Select(rule => rule!));
 				ApplySavedConfig(result);
 				return result;
 			}
@@ -127,14 +127,14 @@ internal sealed class ConfigApi
 		}
 
 		// settings も装飾も無く、window があるとき。プロパティが無いとウィンドウは保存しない
-		if (paramsElement.TryGetProperty(BridgeProperty.Window, out JsonElement windowElement))
+		if (paramsElement.TryGetProperty(BridgeProperty.WINDOW, out JsonElement windowElement))
 		{
 			// ウィンドウ以外を写す現在の文書
-			AppConfigDocument current = _appContext.Config;
+			AppConfigDocument current = APP_CONTEXT.Config;
 			// 要求のウィンドウ。JSON が WindowConfig の形でなければ null で、現在のウィンドウを残す
-			WindowConfig? window = windowElement.Deserialize<WindowConfig>(BridgeJson.Options);
+			WindowConfig? window = windowElement.Deserialize<WindowConfig>(BridgeJson.OPTIONS);
 			// ウィンドウだけを差し替えた保存。他の節は current のまま
-			SaveConfigResult result = _appContext.ConfigStore.Save(new AppConfigDocument
+			SaveConfigResult result = APP_CONTEXT.ConfigStore.Save(new AppConfigDocument
 			{
 				// 形式版。この保存では変えない
 				SchemaVersion     = current.SchemaVersion,
@@ -169,12 +169,12 @@ internal sealed class ConfigApi
 	public SaveConfigResult ResetItem(JsonElement paramsElement)
 	{
 		// 既定値へ戻す項目キー。プロパティが無い、または null のときは空文字で、ストアが失敗にする
-		string itemKey = paramsElement.TryGetProperty(BridgeProperty.ItemKey, out JsonElement keyElement)
+		string itemKey = paramsElement.TryGetProperty(BridgeProperty.ITEM_KEY, out JsonElement keyElement)
 			? keyElement.GetString() ?? string.Empty
 			: string.Empty;
 
 		// 項目だけのリセット結果。失敗時はメモリもメニューも変えない
-		SaveConfigResult result = _appContext.ConfigStore.ResetSettingItem(itemKey);
+		SaveConfigResult result = APP_CONTEXT.ConfigStore.ResetSettingItem(itemKey);
 		ApplySavedConfig(result);
 		return result;
 	}
@@ -186,7 +186,7 @@ internal sealed class ConfigApi
 	public SaveConfigResult ResetAll()
 	{
 		// データ保存先以外を既定値へ戻した結果。失敗時はメモリもメニューも変えない
-		SaveConfigResult result = _appContext.ConfigStore.ResetAllSettings();
+		SaveConfigResult result = APP_CONTEXT.ConfigStore.ResetAllSettings();
 		ApplySavedConfig(result);
 		return result;
 	}
@@ -197,7 +197,7 @@ internal sealed class ConfigApi
 	/// <returns>データ保存先の情報</returns>
 	public DataDirInfo GetDataDir()
 	{
-		return _appContext.ConfigStore.GetDataDirInfo();
+		return APP_CONTEXT.ConfigStore.GetDataDirInfo();
 	}
 
 	/// <summary>
@@ -222,7 +222,7 @@ internal sealed class ConfigApi
 		}
 
 		// dataDir があるとき。プロパティが無いと末尾の失敗を返す
-		if (paramsElement.TryGetProperty(BridgeProperty.DataDir, out JsonElement dataDirElement))
+		if (paramsElement.TryGetProperty(BridgeProperty.DATA_DIR, out JsonElement dataDirElement))
 		{
 			// 移す先。null や空白は失敗で、フォルダは作らない
 			string? dataDir = dataDirElement.GetString();
@@ -240,12 +240,12 @@ internal sealed class ConfigApi
 			}
 
 			// 移行結果。成功したときだけメモリ上の設定をキャッシュで置き換える
-			MigrateDataDirResult result = _appContext.ConfigStore.MigrateDataDir(dataDir);
+			MigrateDataDirResult result = APP_CONTEXT.ConfigStore.MigrateDataDir(dataDir);
 			// 移行に成功したとき。失敗時は保存先もメニューも変えない
 			if (result.Success)
 			{
-				_appContext.Config = _appContext.ConfigStore.CachedConfig ?? _appContext.Config;
-				_onSettingsChanged();
+				APP_CONTEXT.Config = APP_CONTEXT.ConfigStore.CachedConfig ?? APP_CONTEXT.Config;
+				ON_SETTINGS_CHANGED();
 			}
 
 			return result;
@@ -289,7 +289,7 @@ internal sealed class ConfigApi
 			// true なら Description をタイトルバーに出す
 			UseDescriptionForTitle = true,
 			// 初期選択。空のときはダイアログの既定位置
-			SelectedPath       = _appContext.ConfigStore.GetDataDirInfo().DataDir,
+			SelectedPath       = APP_CONTEXT.ConfigStore.GetDataDirInfo().DataDir,
 		};
 
 		// キャンセル、またはパスが空のとき。どちらか一方でも移行しない
@@ -306,12 +306,12 @@ internal sealed class ConfigApi
 		}
 
 		// 選ばれたパスへの移行結果。成功したときだけメモリをキャッシュで置き換える
-		MigrateDataDirResult result = _appContext.ConfigStore.MigrateDataDir(dialog.SelectedPath);
+		MigrateDataDirResult result = APP_CONTEXT.ConfigStore.MigrateDataDir(dialog.SelectedPath);
 		// 移行に成功したとき。失敗時は保存先もメニューも変えない
 		if (result.Success)
 		{
-			_appContext.Config = _appContext.ConfigStore.CachedConfig ?? _appContext.Config;
-			_onSettingsChanged();
+			APP_CONTEXT.Config = APP_CONTEXT.ConfigStore.CachedConfig ?? APP_CONTEXT.Config;
+			ON_SETTINGS_CHANGED();
 		}
 
 		return result;
@@ -327,8 +327,8 @@ internal sealed class ConfigApi
 		// 保存に成功し、かつ文書があるときだけメモリとメニュー表示を更新する。片方でも欠けると何もしない
 		if (result.Success && result.Config is not null)
 		{
-			_appContext.Config = result.Config;
-			_onSettingsChanged();
+			APP_CONTEXT.Config = result.Config;
+			ON_SETTINGS_CHANGED();
 		}
 	}
 }

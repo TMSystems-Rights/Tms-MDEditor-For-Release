@@ -17,12 +17,12 @@ internal sealed class BootstrapConfigStore
 	/// <summary>
 	/// このストアが書く schemaVersion。古い版も読み込み時にこの値へ揃える
 	/// </summary>
-	public const int CurrentSchemaVersion = 1;
+	public const int CURRENT_SCHEMA_VERSION = 1;
 
 	/// <summary>
 	/// 読み込み失敗と、ポータブルで無視した dataDir を記録するログ。設定ファイルは所有しない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// ログを受け取る。ライフタイムは呼び出し元が持つ
@@ -30,7 +30,7 @@ internal sealed class BootstrapConfigStore
 	/// <param name="logger">読み込み失敗と dataDir の固定を記録するログ</param>
 	public BootstrapConfigStore(Logger logger)
 	{
-		_logger = logger;
+		LOGGER = logger;
 	}
 
 	/// <summary>
@@ -62,10 +62,10 @@ internal sealed class BootstrapConfigStore
 				&& !string.IsNullOrWhiteSpace(parsed.DataDir)
 				&& !Path.GetFullPath(parsed.DataDir.Trim()).Equals(normalized.DataDir, StringComparison.OrdinalIgnoreCase))
 			{
-				_logger.Warn(LogCategory.Bootstrap, "ポータブル版のため dataDir を exe 隣の data に固定しました", new Dictionary<string, object?>
+				LOGGER.Warn(LogCategory.BOOTSTRAP, "ポータブル版のため dataDir を exe 隣の data に固定しました", new Dictionary<string, object?>
 				{
-					[LogProperty.Ignored] = parsed.DataDir,
-					[LogProperty.DataDir] = normalized.DataDir,
+					[LogProperty.IGNORED] = parsed.DataDir,
+					[LogProperty.DATA_DIR] = normalized.DataDir,
 				});
 				Save(normalized);
 			}
@@ -74,7 +74,7 @@ internal sealed class BootstrapConfigStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.Bootstrap, "app-config.json の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Error(LogCategory.BOOTSTRAP, "app-config.json の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 
 			// 読めないときの代替。既定を保存して起動は続ける
 			var fallback = CreateDefault();
@@ -108,7 +108,7 @@ internal sealed class BootstrapConfigStore
 		return new BootstrapConfigDocument
 		{
 			// このストアが書く現行版。古いファイルも読み込み時にここへ揃える
-			SchemaVersion = CurrentSchemaVersion,
+			SchemaVersion = CURRENT_SCHEMA_VERSION,
 			// ポータブルなら exe 隣の data、それ以外は AppData 配下の data。フォルダはまだ作らない
 			DataDir       = AppPaths.DefaultDataDir,
 		};
@@ -128,7 +128,7 @@ internal sealed class BootstrapConfigStore
 			return new BootstrapConfigDocument
 			{
 				// 古い版も現行へ上げる
-				SchemaVersion             = CurrentSchemaVersion,
+				SchemaVersion             = CURRENT_SCHEMA_VERSION,
 				// exe 隣の data。保存されていた別の場所は捨てる
 				DataDir                   = AppPaths.DefaultDataDir,
 				// ポータブルではインストーラ予約の移行を残さない
@@ -145,7 +145,7 @@ internal sealed class BootstrapConfigStore
 		return new BootstrapConfigDocument
 		{
 			// 古い版も現行へ上げる
-			SchemaVersion             = CurrentSchemaVersion,
+			SchemaVersion             = CURRENT_SCHEMA_VERSION,
 			// 空白だった dataDir は既定、それ以外は絶対パス
 			DataDir                   = dataDir,
 			// 空白なら空。それ以外は絶対パスにした移行元

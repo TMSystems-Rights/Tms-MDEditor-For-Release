@@ -527,26 +527,31 @@ function New-PortableZipFromStage {
 
 # 版が空のときだけ props から読む。指定済みなら上書きしない
 if ([string]::IsNullOrWhiteSpace($Version)) {
+	# props から読んだ版
 	$Version = Get-ProjectVersion -Root $ProjectRoot
 }
 
 # 発行先が空のときだけ既定の dist 配下にする
 if ([string]::IsNullOrWhiteSpace($PublishDir)) {
+	# 既定の発行先
 	$PublishDir = Join-Path $ProjectRoot 'dist\publish\win-x64'
 }
 
 # ZIP の出力先が空のときだけ dist にする
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+	# 既定の ZIP の出力先
 	$OutputDir = Join-Path $ProjectRoot 'dist'
 }
 
 # ステージ先が空のときだけ既定にする。指定済みの既存ディレクトリは消さない
 if ([string]::IsNullOrWhiteSpace($StageDir)) {
+	# 既定のステージ先
 	$StageDir = Join-Path $ProjectRoot 'dist\zip-stage-portable'
 }
 
 # 起動用発行先が空のときだけ既定にする
 if ([string]::IsNullOrWhiteSpace($LauncherPublishDir)) {
+	# 既定の、起動用の発行先
 	$LauncherPublishDir = Join-Path $ProjectRoot 'dist\publish-portable-launcher\win-x64'
 }
 

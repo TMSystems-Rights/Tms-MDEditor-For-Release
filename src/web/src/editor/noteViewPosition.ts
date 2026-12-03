@@ -5,7 +5,7 @@
  * @file
  */
 import type { EditorView } from '@codemirror/view';
-import { getCollapsedHeadingFroms } from './headingFold';
+import { GetCollapsedHeadingFroms } from './headingFold';
 
 /** 表示位置ドキュメントの版。2 は折りたたみ見出しの位置を含む */
 export const NOTE_VIEW_POSITION_SCHEMA_VERSION = 2;
@@ -21,7 +21,7 @@ const RESTORE_MIN_TRACK_MS  = 1500;
 const RESTORE_STABLE_FRAMES = 8;
 
 /** requestMeasure の同一キー。連続する復元計測を 1 本にまとめる */
-const noteViewScrollMeasureKey = {};
+const NOTE_VIEW_SCROLL_MEASURE_KEY = {};
 
 /**
  * ノートの表示位置
@@ -99,7 +99,7 @@ type ScrollLineBlock = {
  * @param docLength - 文書の文字数。非数のときは 0 を返す
  * @returns 0 以上、文書長以下の整数
  */
-export function clampNoteViewOffset(offset: number, docLength: number): number {
+export function ClampNoteViewOffset(offset: number, docLength: number): number {
 	// オフセットか文書長のどちらかが非数なら、収める位置が無いので 0。どちらか一方でも 0
 	if (!Number.isFinite(offset) || !Number.isFinite(docLength)) return 0;
 	return Math.min(Math.max(0, docLength), Math.max(0, Math.trunc(offset)));
@@ -110,7 +110,7 @@ export function clampNoteViewOffset(offset: number, docLength: number): number {
  * @param filePath - 比較するパス。前後の空白を除き、スラッシュはバックスラッシュへ揃える
  * @returns 区切りと大文字小文字を吸収した比較キー
  */
-export function noteViewPositionKey(filePath: string): string {
+export function NoteViewPositionKey(filePath: string): string {
 	return filePath.trim().replaceAll('/', '\\').toLowerCase();
 }
 
@@ -127,18 +127,18 @@ export function noteViewPositionKey(filePath: string): string {
  * @param input.collapsedHeadingFroms - 折りたたみ中の見出し位置。未指定時は空配列
  * @returns 保存する表示位置。非数のスクロールは 0 として扱う
  */
-export function captureNoteViewPositionFromMetrics(input: { scrollTop: number; scrollLeft: number; blockFrom: number; blockTop: number; selectionAnchor: number; selectionHead: number; docLength: number; collapsedHeadingFroms?: readonly number[] }): NoteViewPosition {
+export function CaptureNoteViewPositionFromMetrics(input: { scrollTop: number; scrollLeft: number; blockFrom: number; blockTop: number; selectionAnchor: number; selectionHead: number; docLength: number; collapsedHeadingFroms?: readonly number[] }): NoteViewPosition {
 	// 縦スクロール（px）。非数は 0 として、行塊上端との差を計算する
-	const scrollTop = Number.isFinite(input.scrollTop) ? input.scrollTop : 0;
+	const SCROLL_TOP = Number.isFinite(input.scrollTop) ? input.scrollTop : 0;
 	// 行塊上端（px）。非数は 0。scrollTop との差が yMargin
-	const blockTop  = Number.isFinite(input.blockTop) ? input.blockTop : 0;
+	const BLOCK_TOP  = Number.isFinite(input.blockTop) ? input.blockTop : 0;
 	return {
-		anchor: clampNoteViewOffset(input.blockFrom, input.docLength),
-		yMargin: blockTop - scrollTop,
+		anchor: ClampNoteViewOffset(input.blockFrom, input.docLength),
+		yMargin: BLOCK_TOP - SCROLL_TOP,
 		scrollLeft: Number.isFinite(input.scrollLeft) ? Math.max(0, input.scrollLeft) : 0,
-		selectionAnchor: clampNoteViewOffset(input.selectionAnchor, input.docLength),
-		selectionHead: clampNoteViewOffset(input.selectionHead, input.docLength),
-		collapsedHeadingFroms: normalizeHeadingFroms(input.collapsedHeadingFroms, input.docLength)
+		selectionAnchor: ClampNoteViewOffset(input.selectionAnchor, input.docLength),
+		selectionHead: ClampNoteViewOffset(input.selectionHead, input.docLength),
+		collapsedHeadingFroms: NormalizeHeadingFroms(input.collapsedHeadingFroms, input.docLength)
 	};
 }
 
@@ -149,55 +149,55 @@ export function captureNoteViewPositionFromMetrics(input: { scrollTop: number; s
  * @param scrollTop - 縦スクロール
  * @returns 行塊。高さマップが scrollTop に届いていなければ null
  */
-export function findLineBlockAtScrollTop(view: EditorView, scrollTop: number): ScrollLineBlock | null {
+export function FindLineBlockAtScrollTop(view: EditorView, scrollTop: number): ScrollLineBlock | null {
 	// 文書の文字数。探索範囲の右端。空文書は 0
-	const docLength = view.state.doc.length;
+	const DOC_LENGTH = view.state.doc.length;
 	// 文書先頭の行塊。scrollTop がこの上端以下なら、高さマップを辿らずここを上端行とする
-	const origin    = view.lineBlockAt(0);
+	const ORIGIN     = view.lineBlockAt(0);
 	// スクロールが先頭行塊の上端より進んでいない。負の scrollTop もここ
-	if (scrollTop <= origin.top) return origin;
+	if (scrollTop <= ORIGIN.top) return ORIGIN;
 
 	// 探索の左端（文字）。これより前は、scrollTop より上と分かった範囲。開始時は文書先頭
 	let low   = 0;
 	// 探索の右端（文字）。これより後は見ない。空文書は 0
-	let high  = docLength;
+	let high  = DOC_LENGTH;
 	// scrollTop 以上に届いた最後の行塊。まだ届いていなければ先頭行
-	let best  = origin;
+	let best  = ORIGIN;
 	// 探索を進めた回数。while の上限に達すると打ち切る
 	let guard = 0;
 	while (low <= high && guard < 64) {
 		// 探索回数を 1 進める。同じ範囲の繰り返しで抜けなくなるのを、while 側の上限で止める
 		guard      += 1;
 		// 左右端の中央（文字）。文書の外には出さない。空文書は 0
-		const mid   = Math.min(docLength, Math.max(0, Math.floor((low + high) / 2)));
+		const MID   = Math.min(DOC_LENGTH, Math.max(0, Math.floor((low + high) / 2)));
 		// 中央の文字を含む行塊。上端が scrollTop の上下どちらにあるかで、次に探す側が決まる
-		const block = view.lineBlockAt(mid);
+		const BLOCK = view.lineBlockAt(MID);
 		// 行塊の上端が scrollTop 以下。この行は候補になり、次は右側を探す。上端がまだ下なら入らない
-		if (block.top <= scrollTop) {
+		if (BLOCK.top <= scrollTop) {
 			// いままでで最も下まで届いた行塊。右側を探し終えても、ここが候補として残る
-			best       = block;
+			best       = BLOCK;
 			// この行塊の次の文字。mid が塊の途中でも、同じ塊を繰り返さないよう 1 文字は進める
-			const next = Math.max(block.to + 1, mid + 1);
+			const NEXT = Math.max(BLOCK.to + 1, MID + 1);
 			// 次の位置が右端を超えた。これより下に未探索は残っていない
-			if (next > high) break;
+			if (NEXT > high) break;
 			// 次の探索は、この行塊の直後から
-			low = next;
+			low = NEXT;
 		} else {
 			// 行塊が scrollTop より下にある。左隣から上側を探す。mid より戻らないときは 1 文字戻す
-			const prev = Math.min(block.from - 1, mid - 1);
+			const PREV = Math.min(BLOCK.from - 1, MID - 1);
 			// 戻した位置が左端より前。これより上に未探索は残っていない
-			if (prev < low) break;
+			if (PREV < low) break;
 			// 次の探索は、この行塊の直前まで
-			high = prev;
+			high = PREV;
 		}
 	}
 
 	// 候補の高さが scrollTop を含むか。上端以上かつ下端未満。どちらか一方が欠けると false
-	const covers = best.top <= scrollTop && scrollTop < best.bottom;
+	const COVERS  = best.top <= scrollTop && scrollTop < best.bottom;
 	// 文書末尾の行塊か。末尾は下端が scrollTop を超えていなくても、届いていれば採用する
-	const isLast = best.to >= docLength;
+	const IS_LAST = best.to >= DOC_LENGTH;
 	// 高さが届いておらず、末尾行でもないときだけ、行塊が無いとみなす。どちらか一方でも候補を返す
-	if (!covers && !isLast) return null;
+	if (!COVERS && !IS_LAST) return null;
 	return best;
 }
 
@@ -206,28 +206,28 @@ export function findLineBlockAtScrollTop(view: EditorView, scrollTop: number): S
  * @param view - エディタ
  * @returns 読めなければ null
  */
-export function captureNoteViewPosition(view: EditorView): NoteViewPosition | null {
+export function CaptureNoteViewPosition(view: EditorView): NoteViewPosition | null {
 	// スクロール要素。未接続なら高さが無く、位置を記録しない
-	const scroller = view.scrollDOM;
+	const SCROLLER = view.scrollDOM;
 	// DOM に繋がっていないビューは scrollTop が信頼できないので記録しない
-	if (!scroller.isConnected) return null;
+	if (!SCROLLER.isConnected) return null;
 	// 現在の縦スクロール（px）。上端行塊を決める
-	const scrollTop = scroller.scrollTop;
+	const SCROLL_TOP = SCROLLER.scrollTop;
 	// scrollTop を含む行塊。高さマップが届いていなければ null
-	const block     = findLineBlockAtScrollTop(view, scrollTop);
+	const BLOCK      = FindLineBlockAtScrollTop(view, SCROLL_TOP);
 	// 行塊が取れなければ、保存できる上端が無い
-	if (!block) return null;
+	if (!BLOCK) return null;
 	// 主選択。anchor と head を記録する
-	const selection = view.state.selection.main;
-	return captureNoteViewPositionFromMetrics({
-		scrollTop,
-		scrollLeft: scroller.scrollLeft,
-		blockFrom: block.from,
-		blockTop: block.top,
-		selectionAnchor: selection.anchor,
-		selectionHead: selection.head,
+	const SELECTION = view.state.selection.main;
+	return CaptureNoteViewPositionFromMetrics({
+		scrollTop: SCROLL_TOP,
+		scrollLeft: SCROLLER.scrollLeft,
+		blockFrom: BLOCK.from,
+		blockTop: BLOCK.top,
+		selectionAnchor: SELECTION.anchor,
+		selectionHead: SELECTION.head,
 		docLength: view.state.doc.length,
-		collapsedHeadingFroms: readCollapsedHeadingFroms(view)
+		collapsedHeadingFroms: ReadCollapsedHeadingFroms(view)
 	});
 }
 
@@ -238,18 +238,22 @@ export function captureNoteViewPosition(view: EditorView): NoteViewPosition | nu
  * @param maxScrollTop - スクロール可能な最大値
  * @returns scrollTop
  */
-export function computeRestoredScrollTop(blockTop: number, yMargin: number, maxScrollTop: number): number {
+export function ComputeRestoredScrollTop(blockTop: number, yMargin: number, maxScrollTop: number): number {
 	// 切り詰める前の scrollTop（px）。行上端から保存時の余白を引く。入力が非数なら 0 扱いで、結果は負にもなる
-	const target = restoredScrollRawTarget(blockTop, yMargin);
+	const TARGET = RestoredScrollRawTarget(blockTop, yMargin);
 	// 書ける最大 scrollTop（px）。非数や負は 0。これを超える目標はここへ収める
-	const max    = Number.isFinite(maxScrollTop) ? Math.max(0, maxScrollTop) : 0;
-	return Math.min(max, Math.max(0, target));
+	const MAX    = Number.isFinite(maxScrollTop) ? Math.max(0, maxScrollTop) : 0;
+	return Math.min(MAX, Math.max(0, TARGET));
 }
 
-/** 実EditorStateから折りたたみ状態を読み、簡易テストビューなど未構成状態では空として扱う */
-function readCollapsedHeadingFroms(view: EditorView): number[] {
+/**
+ * 実EditorStateから折りたたみ状態を読み、簡易テストビューなど未構成状態では空として扱う
+ * @param view - エディタ
+ * @returns 折りたたんだ見出しの先頭の位置。読めないときは空
+ */
+function ReadCollapsedHeadingFroms(view: EditorView): number[] {
 	try {
-		return getCollapsedHeadingFroms(view.state);
+		return GetCollapsedHeadingFroms(view.state);
 	} catch {
 		return [];
 	}
@@ -263,10 +267,10 @@ function readCollapsedHeadingFroms(view: EditorView): number[] {
  * @param maxScrollTop - スクロール可能な最大値
  * @returns 収まるなら true
  */
-export function isRestoredScrollLayoutReady(blockTop: number, yMargin: number, maxScrollTop: number): boolean {
+export function IsRestoredScrollLayoutReady(blockTop: number, yMargin: number, maxScrollTop: number): boolean {
 	// いま書ける最大 scrollTop（px）。非数や負は 0。目標がこれ以下なら、行高は測れている
-	const max = Number.isFinite(maxScrollTop) ? Math.max(0, maxScrollTop) : 0;
-	return restoredScrollRawTarget(blockTop, yMargin) <= max + 1;
+	const MAX = Number.isFinite(maxScrollTop) ? Math.max(0, maxScrollTop) : 0;
+	return RestoredScrollRawTarget(blockTop, yMargin) <= MAX + 1;
 }
 
 /**
@@ -275,7 +279,7 @@ export function isRestoredScrollLayoutReady(blockTop: number, yMargin: number, m
  * @param yMargin - 保存時の行上端とスクロール上端の差
  * @returns scrollTop
  */
-function restoredScrollRawTarget(blockTop: number, yMargin: number): number {
+function RestoredScrollRawTarget(blockTop: number, yMargin: number): number {
 	return (Number.isFinite(blockTop) ? blockTop : 0) - (Number.isFinite(yMargin) ? yMargin : 0);
 }
 
@@ -285,10 +289,10 @@ function restoredScrollRawTarget(blockTop: number, yMargin: number): number {
  * @param docLength - 文書長
  * @returns } 選択範囲
  */
-export function selectionFromNoteViewPosition(position: NoteViewPosition, docLength: number): { anchor: number; head: number } {
+export function SelectionFromNoteViewPosition(position: NoteViewPosition, docLength: number): { anchor: number; head: number } {
 	return {
-		anchor: clampNoteViewOffset(position.selectionAnchor, docLength),
-		head: clampNoteViewOffset(position.selectionHead, docLength)
+		anchor: ClampNoteViewOffset(position.selectionAnchor, docLength),
+		head: ClampNoteViewOffset(position.selectionHead, docLength)
 	};
 }
 
@@ -297,14 +301,17 @@ export function selectionFromNoteViewPosition(position: NoteViewPosition, docLen
  * @param value - 外部 JSON
  * @returns 記録
  */
-export function normalizeNoteViewPositionDocument(value: unknown): NoteViewPositionRecord[] {
-	if (!isRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== NOTE_VIEW_POSITION_SCHEMA_VERSION) || !Array.isArray(value.entries)) return [];
-	const includeCollapsedHeadings = value.schemaVersion >= NOTE_VIEW_POSITION_SCHEMA_VERSION;
-	return mergeNoteViewPositionRecords(
+export function NormalizeNoteViewPositionDocument(value: unknown): NoteViewPositionRecord[] {
+	// 知らない形か、記録の一覧が無ければ空
+	if (!IsRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== NOTE_VIEW_POSITION_SCHEMA_VERSION) || !Array.isArray(value.entries)) return [];
+	// 折りたたみを持つ版の記録か
+	const INCLUDE_COLLAPSED_HEADINGS = value.schemaVersion >= NOTE_VIEW_POSITION_SCHEMA_VERSION;
+	return MergeNoteViewPositionRecords(
 		[],
 		value.entries.flatMap((entry) => {
-			const record = normalizeNoteViewPositionRecord(entry, includeCollapsedHeadings);
-			return record ? [record] : [];
+			// 正規化した記録。正しくないときは null
+			const RECORD = NormalizeNoteViewPositionRecord(entry, INCLUDE_COLLAPSED_HEADINGS);
+			return RECORD ? [RECORD] : [];
 		})
 	);
 }
@@ -316,15 +323,19 @@ export function normalizeNoteViewPositionDocument(value: unknown): NoteViewPosit
  * @param limit - 上限。未指定時は NOTE_VIEW_POSITION_LIMIT
  * @returns マージ結果
  */
-export function mergeNoteViewPositionRecords(current: readonly NoteViewPositionRecord[], incoming: readonly NoteViewPositionRecord[], limit = NOTE_VIEW_POSITION_LIMIT): NoteViewPositionRecord[] {
-	const byKey = new Map<string, NoteViewPositionRecord>();
-	for (const record of current) byKey.set(noteViewPositionKey(record.filePath), record);
-	for (const record of incoming) {
-		const key      = noteViewPositionKey(record.filePath);
-		const existing = byKey.get(key);
-		if (!existing || record.updatedAt >= existing.updatedAt) byKey.set(key, record);
+export function MergeNoteViewPositionRecords(current: readonly NoteViewPositionRecord[], incoming: readonly NoteViewPositionRecord[], limit = NOTE_VIEW_POSITION_LIMIT): NoteViewPositionRecord[] {
+	// パスごとの記録
+	const BY_KEY = new Map<string, NoteViewPositionRecord>();
+	for (const RECORD of current) BY_KEY.set(NoteViewPositionKey(RECORD.filePath), RECORD);
+	for (const RECORD of incoming) {
+		// 比べるためのパス
+		const KEY      = NoteViewPositionKey(RECORD.filePath);
+		// 同じパスの既にある記録
+		const EXISTING = BY_KEY.get(KEY);
+		// 無いか、こちらが新しければ入れる
+		if (!EXISTING || RECORD.updatedAt >= EXISTING.updatedAt) BY_KEY.set(KEY, RECORD);
 	}
-	return trimNoteViewPositionRecords([...byKey.values()], limit);
+	return TrimNoteViewPositionRecords([...BY_KEY.values()], limit);
 }
 
 /**
@@ -333,9 +344,10 @@ export function mergeNoteViewPositionRecords(current: readonly NoteViewPositionR
  * @param limit - 上限。未指定時は NOTE_VIEW_POSITION_LIMIT
  * @returns 残す記録
  */
-export function trimNoteViewPositionRecords(records: readonly NoteViewPositionRecord[], limit = NOTE_VIEW_POSITION_LIMIT): NoteViewPositionRecord[] {
+export function TrimNoteViewPositionRecords(records: readonly NoteViewPositionRecord[], limit = NOTE_VIEW_POSITION_LIMIT): NoteViewPositionRecord[] {
 	return [...records]
 		.sort((left, right) => {
+			// 同じ日時なら元の順
 			if (left.updatedAt === right.updatedAt) return 0;
 			return left.updatedAt < right.updatedAt ? 1 : -1;
 		})
@@ -347,16 +359,16 @@ export function trimNoteViewPositionRecords(records: readonly NoteViewPositionRe
  */
 export class NoteViewPositionMemory {
 	/** パスキーから記録への表。remember のたびに上限へ切り詰める */
-	private readonly entries = new Map<string, NoteViewPositionRecord>();
+	private readonly ENTRIES = new Map<string, NoteViewPositionRecord>();
 
 	/**
 	 * 正規化済みの記録で表を置き換える
 	 * @param records - 置き換える記録。不正な重複は新しい時刻の方を残してから入れる
 	 */
-	public replace(records: readonly NoteViewPositionRecord[]): void {
-		this.entries.clear();
-		for (const record of mergeNoteViewPositionRecords([], records)) {
-			this.entries.set(noteViewPositionKey(record.filePath), record);
+	public Replace(records: readonly NoteViewPositionRecord[]): void {
+		this.ENTRIES.clear();
+		for (const RECORD of MergeNoteViewPositionRecords([], records)) {
+			this.ENTRIES.set(NoteViewPositionKey(RECORD.filePath), RECORD);
 		}
 	}
 
@@ -365,16 +377,18 @@ export class NoteViewPositionMemory {
 	 * @param filePath - 探すノートのパス。区切りと大文字小文字は比較時に吸収する
 	 * @returns 表示位置。記録が無ければ null。折りたたみ位置はコピーして返す
 	 */
-	public get(filePath: string): NoteViewPosition | null {
-		const record = this.entries.get(noteViewPositionKey(filePath));
-		if (!record) return null;
+	public Get(filePath: string): NoteViewPosition | null {
+		// このパスの記録
+		const RECORD = this.ENTRIES.get(NoteViewPositionKey(filePath));
+		// 記録が無い
+		if (!RECORD) return null;
 		return {
-			anchor: record.anchor,
-			yMargin: record.yMargin,
-			scrollLeft: record.scrollLeft,
-			selectionAnchor: record.selectionAnchor,
-			selectionHead: record.selectionHead,
-			collapsedHeadingFroms: [...record.collapsedHeadingFroms]
+			anchor: RECORD.anchor,
+			yMargin: RECORD.yMargin,
+			scrollLeft: RECORD.scrollLeft,
+			selectionAnchor: RECORD.selectionAnchor,
+			selectionHead: RECORD.selectionHead,
+			collapsedHeadingFroms: [...RECORD.collapsedHeadingFroms]
 		};
 	}
 
@@ -384,11 +398,13 @@ export class NoteViewPositionMemory {
 	 * @param position - 表示位置
 	 * @param updatedAt - 更新時刻。ISO 8601。未指定時は現在時刻
 	 */
-	public remember(filePath: string, position: NoteViewPosition, updatedAt = new Date().toISOString()): void {
-		const trimmed = filePath.trim();
-		if (!trimmed) return;
-		this.entries.set(noteViewPositionKey(trimmed), {
-			filePath: trimmed,
+	public Remember(filePath: string, position: NoteViewPosition, updatedAt = new Date().toISOString()): void {
+		// 前後の空白を除いたパス
+		const TRIMMED = filePath.trim();
+		// パスが空
+		if (!TRIMMED) return;
+		this.ENTRIES.set(NoteViewPositionKey(TRIMMED), {
+			filePath: TRIMMED,
 			updatedAt,
 			anchor: position.anchor,
 			yMargin: position.yMargin,
@@ -397,19 +413,20 @@ export class NoteViewPositionMemory {
 			selectionHead: position.selectionHead,
 			collapsedHeadingFroms: [...position.collapsedHeadingFroms]
 		});
-		const kept = trimNoteViewPositionRecords([...this.entries.values()]);
-		this.entries.clear();
-		for (const record of kept) this.entries.set(noteViewPositionKey(record.filePath), record);
+		// 上限件数に切った記録。新しい順
+		const KEPT = TrimNoteViewPositionRecords([...this.ENTRIES.values()]);
+		this.ENTRIES.clear();
+		for (const RECORD of KEPT) this.ENTRIES.set(NoteViewPositionKey(RECORD.filePath), RECORD);
 	}
 
 	/**
 	 * 保存用ドキュメントを返す
 	 * @returns ドキュメント
 	 */
-	public toDocument(): NoteViewPositionDocument {
+	public ToDocument(): NoteViewPositionDocument {
 		return {
 			schemaVersion: NOTE_VIEW_POSITION_SCHEMA_VERSION,
-			entries: trimNoteViewPositionRecords([...this.entries.values()])
+			entries: TrimNoteViewPositionRecords([...this.ENTRIES.values()])
 		};
 	}
 }
@@ -422,11 +439,11 @@ export class NoteViewPositionMemory {
  * @param onSettled - 追従終了時。行高が揃った位置まで戻せたら true
  * @param onLayoutReady - 目標位置が現在の文書高に収まった最初のフレームで呼ぶ。未指定時は通知しない
  */
-export function restoreNoteViewScroll(view: EditorView, position: NoteViewPosition, onSettled: (applied: boolean) => void, onLayoutReady?: () => void): void {
+export function RestoreNoteViewScroll(view: EditorView, position: NoteViewPosition, onSettled: (applied: boolean) => void, onLayoutReady?: () => void): void {
 	// スクロール要素。未接続なら高さが無く、追従を始めない
-	const scroller = view.scrollDOM;
+	const SCROLLER = view.scrollDOM;
 	// DOM に繋がっていないビューは scrollTop を書けない
-	if (!scroller.isConnected) {
+	if (!SCROLLER.isConnected) {
 		onSettled(false);
 		return;
 	}
@@ -444,75 +461,75 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 	// 行高が収まった通知を出したか。false のあいだだけ onLayoutReady を呼ぶ
 	let layoutReadyNotified = false;
 	// 追従を始めた時刻（ms）。制限時間と最短追従時間の起点
-	const startedAt         = Date.now();
+	const STARTED_AT        = Date.now();
 
 	/**
 	 * 追従を終えて購読を外す
 	 * 既に終えていれば、コールバックは再度呼ばない
 	 */
-	const settle = (): void => {
+	const SETTLE = (): void => {
 		// すでに終えていれば、解除とコールバックを重ねない
 		if (settled) return;
 		// 終了済み。以降の計測とタイマーは何もしない
 		settled = true;
-		window.clearTimeout(timeoutId);
-		scroller.removeEventListener('wheel', onUserScroll, true);
-		scroller.removeEventListener('pointerdown', onUserScroll, true);
-		view.contentDOM.removeEventListener('keydown', onKeydown, true);
+		window.clearTimeout(TIMEOUT_ID);
+		SCROLLER.removeEventListener('wheel', ON_USER_SCROLL, true);
+		SCROLLER.removeEventListener('pointerdown', ON_USER_SCROLL, true);
+		view.contentDOM.removeEventListener('keydown', ON_KEYDOWN, true);
 		onSettled(appliedOnce);
 	};
 
 	/**
 	 * ユーザーのホイールまたはポインタ操作で追従をやめる
 	 */
-	const onUserScroll = (): void => {
-		settle();
+	const ON_USER_SCROLL = (): void => {
+		SETTLE();
 	};
 
 	/**
 	 * 文字入力や移動キーで追従をやめる。修飾キーだけではやめない
 	 * @param event - キー。修飾キーだけでは追従をやめない
 	 */
-	const onKeydown = (event: KeyboardEvent): void => {
+	const ON_KEYDOWN = (event: KeyboardEvent): void => {
 		// まだ一度もスクロールを書けていない。復元途中のキーでは追従をやめない
 		if (!appliedOnce) return;
 		// 修飾キー自体の押下。キャレットは動かないので追従を続ける。どれでもないキーは次の判定へ進む
 		if (event.key === 'Control' || event.key === 'Shift' || event.key === 'Alt' || event.key === 'Meta') return;
 		// キャレットかスクロールが動くキーか。修飾と一緒でも追従をやめる対象。これら以外は false
-		const movesCaret = event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'PageUp' || event.key === 'PageDown' || event.key === 'Home' || event.key === 'End' || event.key === ' ';
+		const MOVES_CARET = event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'PageUp' || event.key === 'PageDown' || event.key === 'Home' || event.key === 'End' || event.key === ' ';
 		// Ctrl、Meta、Alt のいずれかがあり、かつキャレットが動くキーでないときだけ追従を続ける。修飾が無い、または移動キーならやめに進む
-		if ((event.ctrlKey || event.metaKey || event.altKey) && !movesCaret) return;
-		settle();
+		if ((event.ctrlKey || event.metaKey || event.altKey) && !MOVES_CARET) return;
+		SETTLE();
 	};
 
 	// ホイール操作が始まったら、保存位置への追従をやめる
-	scroller.addEventListener('wheel', onUserScroll, true);
+	SCROLLER.addEventListener('wheel', ON_USER_SCROLL, true);
 	// ポインタを押したら、保存位置への追従をやめる
-	scroller.addEventListener('pointerdown', onUserScroll, true);
+	SCROLLER.addEventListener('pointerdown', ON_USER_SCROLL, true);
 	// 文字入力や移動キーで追従をやめる。修飾キーだけではやめない
-	view.contentDOM.addEventListener('keydown', onKeydown, true);
+	view.contentDOM.addEventListener('keydown', ON_KEYDOWN, true);
 	// 制限時間で追従を打ち切る。安定する前でも終了を通知する
-	const timeoutId = window.setTimeout(settle, RESTORE_LIMIT_MS);
+	const TIMEOUT_ID = window.setTimeout(SETTLE, RESTORE_LIMIT_MS);
 
 	/**
 	 * 現在の行高でスクロールを合わせ、安定するか制限時間まで繰り返す
 	 */
-	const step = (): void => {
+	const STEP = (): void => {
 		// 終了済み、またはスクロール要素が外れた。どちらか一方でも計測しない
-		if (settled || !scroller.isConnected) {
-			settle();
+		if (settled || !SCROLLER.isConnected) {
+			SETTLE();
 			return;
 		}
 		// 開始から制限時間を過ぎた。安定を待たずに終える
-		if (Date.now() - startedAt >= RESTORE_LIMIT_MS) {
-			settle();
+		if (Date.now() - STARTED_AT >= RESTORE_LIMIT_MS) {
+			SETTLE();
 			return;
 		}
 
 		// 行高を測ってから scrollTop を書く。同じキーの計測は 1 本にまとまる
 		view.requestMeasure<NoteViewScrollMeasure>({
 			// 連続する復元計測を同じ計測として扱うキー
-			key: noteViewScrollMeasureKey,
+			key: NOTE_VIEW_SCROLL_MEASURE_KEY,
 			/**
 			 * 目標 scrollTop を計測する
 			 * @param measuredView - 計測するエディタ。未接続や高さが 0 のときは測らない
@@ -520,27 +537,27 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 			 */
 			read(measuredView) {
 				// 計測時点のスクロール要素。外れているか高さが 0 なら、書ける位置が無い
-				const measuredScroller = measuredView.scrollDOM;
+				const MEASURED_SCROLLER = measuredView.scrollDOM;
 				// 未接続、または表示高さが 0。どちらか一方でも測らない
-				if (!measuredScroller.isConnected || measuredScroller.clientHeight <= 0) return null;
+				if (!MEASURED_SCROLLER.isConnected || MEASURED_SCROLLER.clientHeight <= 0) return null;
 				// 保存した行アンカー（文字）。文書長を超える値は末尾へ収める
-				const anchor      = clampNoteViewOffset(position.anchor, measuredView.state.doc.length);
+				const ANCHOR       = ClampNoteViewOffset(position.anchor, measuredView.state.doc.length);
 				// アンカーを含む行塊。上端が目標 scrollTop の基準
-				const block       = measuredView.lineBlockAt(anchor);
+				const BLOCK        = measuredView.lineBlockAt(ANCHOR);
 				// いま書ける最大 scrollTop（px）。文書高が表示以下なら 0
-				const maxScroll   = Math.max(0, measuredScroller.scrollHeight - measuredScroller.clientHeight);
+				const MAX_SCROLL   = Math.max(0, MEASURED_SCROLLER.scrollHeight - MEASURED_SCROLLER.clientHeight);
 				// 目標が現在の文書高に収まるか。収まらないあいだは先頭へ潰れている可能性がある
-				const layoutReady = isRestoredScrollLayoutReady(block.top, position.yMargin, maxScroll);
+				const LAYOUT_READY = IsRestoredScrollLayoutReady(BLOCK.top, position.yMargin, MAX_SCROLL);
 				// 行高が未確定で、途中のアンカーが先頭へ潰れ、スクロール余地も無い。一つでも欠けると、測れた値を返す
-				if (!layoutReady && anchor > 0 && block.top <= 0 && maxScroll <= 1) return null;
+				if (!LAYOUT_READY && ANCHOR > 0 && BLOCK.top <= 0 && MAX_SCROLL <= 1) return null;
 				// このフレームで書くスクロール。行高が未確定のときは read が null を返し、ここまで来ない
 				return {
 					// 書き込む縦位置（px）。文書高を超える目標は最大値へ収める
-					targetTop: computeRestoredScrollTop(block.top, position.yMargin, maxScroll),
+					targetTop: ComputeRestoredScrollTop(BLOCK.top, position.yMargin, MAX_SCROLL),
 					// 書き込む横位置（px）。負の保存値は 0
 					scrollLeft: Math.max(0, position.scrollLeft),
 					// 目標が現在の文書高に収まったか。false のあいだは安定したと数えない
-					layoutReady
+					layoutReady: LAYOUT_READY
 				};
 			},
 			/**
@@ -554,22 +571,22 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 				// 行高が未確定で計測が無い。次のフレームで測り直す
 				if (!measure) {
 					// 次の描画で、同じ追従をやり直す
-					window.requestAnimationFrame(step);
+					window.requestAnimationFrame(STEP);
 					return;
 				}
 
 				// いまの縦位置（px）。目標との差が 1px 以内なら書き直さない
-				const currentTop    = measuredView.scrollDOM.scrollTop;
+				const CURRENT_TOP    = measuredView.scrollDOM.scrollTop;
 				// いまの横位置（px）。目標との差が 1px 以内なら書き直さない
-				const currentLeft   = measuredView.scrollDOM.scrollLeft;
+				const CURRENT_LEFT   = measuredView.scrollDOM.scrollLeft;
 				// いまの文書高（px）。直前フレームと比べ、行高がまだ動いているかを見る
-				const currentHeight = measuredView.scrollDOM.scrollHeight;
+				const CURRENT_HEIGHT = measuredView.scrollDOM.scrollHeight;
 				// 縦位置が目標と 1px 以内か。超えていれば書き直す
-				const sameTop       = Math.abs(currentTop - measure.targetTop) <= 1;
+				const SAME_TOP       = Math.abs(CURRENT_TOP - measure.targetTop) <= 1;
 				// 横位置が目標と 1px 以内か。超えていれば書き直す
-				const sameLeft      = Math.abs(currentLeft - measure.scrollLeft) <= 1;
+				const SAME_LEFT      = Math.abs(CURRENT_LEFT - measure.scrollLeft) <= 1;
 				// 縦か横のどちらかが 1px を超えてずれているときだけ書く。両方揃っているときは書かない
-				if (!sameTop || !sameLeft) {
+				if (!SAME_TOP || !SAME_LEFT) {
 					// 目標の縦位置（px）。最大値へ収めた計測値
 					measuredView.scrollDOM.scrollTop  = measure.targetTop;
 					// 目標の横位置（px）。負の保存値は計測側で 0 になっている
@@ -577,15 +594,15 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 				}
 
 				// 目標 scrollTop が直前フレームと 1px 以内か。直前が NaN のときは違って見える
-				const unchanged       = Math.abs(measure.targetTop - lastTarget) <= 1;
+				const UNCHANGED        = Math.abs(measure.targetTop - lastTarget) <= 1;
 				// 文書高が直前フレームと 1px 以内か。直前が NaN のときは違って見える
-				const heightUnchanged = Math.abs(currentHeight - lastHeight) <= 1;
+				const HEIGHT_UNCHANGED = Math.abs(CURRENT_HEIGHT - lastHeight) <= 1;
 				// 行高が収まり、縦横が目標どおりで、目標も高さも直前と同じときだけ連続数を足す。一つでも欠けると 0 に戻す
-				stableFrames          = measure.layoutReady && sameTop && sameLeft && unchanged && heightUnchanged ? stableFrames + 1 : 0;
+				stableFrames           = measure.layoutReady && SAME_TOP && SAME_LEFT && UNCHANGED && HEIGHT_UNCHANGED ? stableFrames + 1 : 0;
 				// このフレームの目標（px）。次の比較に使う
-				lastTarget            = measure.targetTop;
+				lastTarget             = measure.targetTop;
 				// このフレームの文書高（px）。次の比較に使う
-				lastHeight            = currentHeight;
+				lastHeight             = CURRENT_HEIGHT;
 				// 目標が文書高に収まった。一度書けたことにし、最初のフレームだけ準備完了を通知する
 				if (measure.layoutReady) {
 					// 書けたあとのキー操作は、ユーザー操作として追従をやめる
@@ -602,20 +619,20 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 					}
 				}
 				// 最短追従時間を過ぎたか。過ぎる前は安定しても終えない
-				const trackedLongEnough = Date.now() - startedAt >= RESTORE_MIN_TRACK_MS;
+				const TRACKED_LONG_ENOUGH = Date.now() - STARTED_AT >= RESTORE_MIN_TRACK_MS;
 				// 最短時間を過ぎ、かつ安定フレームが揃ったときだけ終える。どちらか一方だけでは続ける
-				if (trackedLongEnough && stableFrames >= RESTORE_STABLE_FRAMES) {
-					settle();
+				if (TRACKED_LONG_ENOUGH && stableFrames >= RESTORE_STABLE_FRAMES) {
+					SETTLE();
 					return;
 				}
 				// まだ安定していない。次の描画で測り直す
-				window.requestAnimationFrame(step);
+				window.requestAnimationFrame(STEP);
 			}
 		});
 	};
 
 	// 最初の計測を始める。安定するか、制限時間か、ユーザー操作まで繰り返す
-	step();
+	STEP();
 }
 
 /**
@@ -625,13 +642,19 @@ export function restoreNoteViewScroll(view: EditorView, position: NoteViewPositi
  * @param includeCollapsedHeadings - true のとき見出し位置を残す。スキーマ 1 では false で、空配列にする
  * @returns 検証できた記録。必須項目が欠けていれば null
  */
-function normalizeNoteViewPositionRecord(value: unknown, includeCollapsedHeadings: boolean): NoteViewPositionRecord | null {
-	if (!isRecord(value) || !isNonEmptyString(value.filePath) || !isNonEmptyString(value.updatedAt)) return null;
-	if (!isFiniteNumber(value.anchor) || value.anchor < 0) return null;
-	if (!isFiniteNumber(value.yMargin)) return null;
-	if (!isFiniteNumber(value.scrollLeft) || value.scrollLeft < 0) return null;
-	if (!isFiniteNumber(value.selectionAnchor) || value.selectionAnchor < 0) return null;
-	if (!isFiniteNumber(value.selectionHead) || value.selectionHead < 0) return null;
+function NormalizeNoteViewPositionRecord(value: unknown, includeCollapsedHeadings: boolean): NoteViewPositionRecord | null {
+	// オブジェクトでないか、パスか日時が無い
+	if (!IsRecord(value) || !IsNonEmptyString(value.filePath) || !IsNonEmptyString(value.updatedAt)) return null;
+	// 基準の位置が負か数でない
+	if (!IsFiniteNumber(value.anchor) || value.anchor < 0) return null;
+	// 上からの余白が数でない
+	if (!IsFiniteNumber(value.yMargin)) return null;
+	// 横のスクロールが負か数でない
+	if (!IsFiniteNumber(value.scrollLeft) || value.scrollLeft < 0) return null;
+	// 選択の始まりが負か数でない
+	if (!IsFiniteNumber(value.selectionAnchor) || value.selectionAnchor < 0) return null;
+	// 選択の終わりが負か数でない
+	if (!IsFiniteNumber(value.selectionHead) || value.selectionHead < 0) return null;
 	return {
 		filePath: value.filePath.trim(),
 		updatedAt: value.updatedAt,
@@ -640,15 +663,22 @@ function normalizeNoteViewPositionRecord(value: unknown, includeCollapsedHeading
 		scrollLeft: value.scrollLeft,
 		selectionAnchor: Math.trunc(value.selectionAnchor),
 		selectionHead: Math.trunc(value.selectionHead),
-		collapsedHeadingFroms: includeCollapsedHeadings ? normalizeHeadingFroms(value.collapsedHeadingFroms, Number.MAX_SAFE_INTEGER) : []
+		collapsedHeadingFroms: includeCollapsedHeadings ? NormalizeHeadingFroms(value.collapsedHeadingFroms, Number.MAX_SAFE_INTEGER) : []
 	};
 }
 
-/** 外部入力の見出し位置を、重複のない非負整数へ正規化する */
-function normalizeHeadingFroms(value: unknown, docLength: number): number[] {
+/**
+ * 外部入力の見出し位置を、重複のない非負整数へ正規化する
+ * @param value - 外部入力の見出しの位置
+ * @param docLength - 文書の長さ。これより後ろの位置は捨てる
+ * @returns 正規化した位置。小さい順
+ */
+function NormalizeHeadingFroms(value: unknown, docLength: number): number[] {
+	// 配列でなければ空
 	if (!Array.isArray(value)) return [];
-	const max = Number.isFinite(docLength) ? Math.max(0, Math.trunc(docLength)) : Number.MAX_SAFE_INTEGER;
-	return [...new Set(value.filter((entry): entry is number => Number.isInteger(entry) && entry >= 0 && entry <= max).map((entry) => Math.trunc(entry)))].sort((left, right) => left - right);
+	// 位置の上限
+	const MAX = Number.isFinite(docLength) ? Math.max(0, Math.trunc(docLength)) : Number.MAX_SAFE_INTEGER;
+	return [...new Set(value.filter((entry): entry is number => Number.isInteger(entry) && entry >= 0 && entry <= MAX).map((entry) => Math.trunc(entry)))].sort((left, right) => left - right);
 }
 
 /**
@@ -656,7 +686,7 @@ function normalizeHeadingFroms(value: unknown, docLength: number): number[] {
  * @param value - 検査する値。NaN と無限大は数値として扱わない
  * @returns 有限の number のとき true
  */
-function isFiniteNumber(value: unknown): value is number {
+function IsFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
 }
 
@@ -665,7 +695,7 @@ function isFiniteNumber(value: unknown): value is number {
  * @param value - 検査する値。文字列でないときは false
  * @returns trim して空でなければ true
  */
-function isNonEmptyString(value: unknown): value is string {
+function IsNonEmptyString(value: unknown): value is string {
 	return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -674,6 +704,6 @@ function isNonEmptyString(value: unknown): value is string {
  * @param value - 検査する値。null と配列は記録の入れ物にしない
  * @returns プレーンなオブジェクトのとき true
  */
-function isRecord(value: unknown): value is Record<string, unknown> {
+function IsRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

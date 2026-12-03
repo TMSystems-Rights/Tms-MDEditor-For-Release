@@ -25,32 +25,32 @@ internal static class WindowInterop
 	/// <summary>
 	/// WM_COPYDATA のメッセージ番号。これ以外のメッセージは転送要求として読まない
 	/// </summary>
-	public const int CopyDataMessage = 0x004A;
+	public const int COPY_DATA_MESSAGE = 0x004A;
 
 	/// <summary>
 	/// 自アプリの転送データであることを示す固定値。受信側はこれが一致するバッファだけを読む
 	/// </summary>
-	private const long DetachedTabSignature = 0x544D534D;
+	private const long DETACHED_TAB_SIGNATURE = 0x544D534D;
 
 	/// <summary>
 	/// GetAncestor でトップレベルを取るフラグ。子コントロール上のドロップをウィンドウ単位へ揃える
 	/// </summary>
-	private const uint GetAncestorRoot = 2;
+	private const uint GET_ANCESTOR_ROOT = 2;
 
 	/// <summary>
 	/// 相手が応答不能なら送信を中断する SendMessageTimeout のフラグ
 	/// </summary>
-	private const uint SendMessageAbortIfHung = 0x0002;
+	private const uint SEND_MESSAGE_ABORT_IF_HUNG = 0x0002;
 
 	/// <summary>
 	/// 相手ウィンドウからの応答を待つ上限。単位はミリ秒。超えたら未送信として扱う
 	/// </summary>
-	private const int SendMessageTimeoutMs = 2000;
+	private const int SEND_MESSAGE_TIMEOUT_MS = 2000;
 
 	/// <summary>
 	/// ShowWindow で通常表示へ戻すコマンド。最小化された受け側を前面化する前に使う
 	/// </summary>
-	private const int ShowNormal = 5;
+	private const int SHOW_NORMAL = 5;
 
 	// ==============================================
 	// ウィンドウ検索とメッセージ
@@ -70,7 +70,7 @@ internal static class WindowInterop
 		// 座標直下のウィンドウ。無ければ Zero で対象にしない
 		IntPtr child = WindowFromPoint(new NativePoint(screenPoint.X, screenPoint.Y));
 		// トップレベル。直下が Zero なら Zero のまま
-		IntPtr root  = child == IntPtr.Zero ? IntPtr.Zero : GetAncestor(child, GetAncestorRoot);
+		IntPtr root  = child == IntPtr.Zero ? IntPtr.Zero : GetAncestor(child, GET_ANCESTOR_ROOT);
 		targetWindow = IntPtr.Zero;
 		// ウィンドウが無い、またはドラッグ元自身なら転送しない。どちらか一方でも入る
 		if (root == IntPtr.Zero || root == currentWindow) return false;
@@ -107,7 +107,7 @@ internal static class WindowInterop
 	public static bool SendDetachedTab(IntPtr targetWindow, IntPtr sourceWindow, DetachedTabTransferRequest request)
 	{
 		// 状態ファイルのパスと座標を UTF-16 で送る JSON
-		string json = JsonSerializer.Serialize(request, BridgeJson.Options);
+		string json = JsonSerializer.Serialize(request, BridgeJson.OPTIONS);
 		// 終端 null を含むアンマネージ文字列。finally で解放する
 		IntPtr data = Marshal.StringToHGlobalUni(json);
 		try
@@ -116,7 +116,7 @@ internal static class WindowInterop
 			var copyData = new CopyDataStruct
 			{
 				// 自アプリの固定値。これ以外は受信側が読まない
-				DataIdentifier = new IntPtr(DetachedTabSignature),
+				DataIdentifier = new IntPtr(DETACHED_TAB_SIGNATURE),
 				// 終端 null を含むバイト数。単位はバイト
 				ByteCount      = (json.Length + 1) * sizeof(char),
 				// UTF-16 のポインタ。所有は送信側
@@ -126,11 +126,11 @@ internal static class WindowInterop
 			// タイムアウト前に処理されたか。false は未送信
 			bool sent = SendMessageTimeout(
 				targetWindow,
-				CopyDataMessage,
+				COPY_DATA_MESSAGE,
 				sourceWindow,
 				ref copyData,
-				SendMessageAbortIfHung,
-				SendMessageTimeoutMs,
+				SEND_MESSAGE_ABORT_IF_HUNG,
+				SEND_MESSAGE_TIMEOUT_MS,
 				out IntPtr result);
 			return sent && result == new IntPtr(1);
 		}
@@ -150,19 +150,19 @@ internal static class WindowInterop
 	{
 		request = null;
 		// 転送メッセージでない、またはペイロードが無いときは読まない。どちらか一方でも入る
-		if (message.Msg != CopyDataMessage || message.LParam == IntPtr.Zero) return false;
+		if (message.Msg != COPY_DATA_MESSAGE || message.LParam == IntPtr.Zero) return false;
 		// 受信した COPYDATASTRUCT。ポインタは相手が所有する
 		CopyDataStruct data = Marshal.PtrToStructure<CopyDataStruct>(message.LParam);
 		// メッセージ種別に加えてシグネチャとバッファ長を検証してからポインターを読む
 		// シグネチャ不一致、ポインタ無し、終端 1 文字以下のどれかでも読まない
-		if (data.DataIdentifier.ToInt64() != DetachedTabSignature || data.DataPointer == IntPtr.Zero || data.ByteCount <= sizeof(char)) return false;
+		if (data.DataIdentifier.ToInt64() != DETACHED_TAB_SIGNATURE || data.DataPointer == IntPtr.Zero || data.ByteCount <= sizeof(char)) return false;
 
 		// 終端 null を除いた JSON。空なら要求として使わない
 		string? json = Marshal.PtrToStringUni(data.DataPointer, data.ByteCount / sizeof(char) - 1);
 		// 空白だけの本文は復元しない
 		if (string.IsNullOrWhiteSpace(json)) return false;
 		// 復元した要求。形が違えば null で、パスが空なら受理しない
-		request = JsonSerializer.Deserialize<DetachedTabTransferRequest>(json, BridgeJson.Options);
+		request = JsonSerializer.Deserialize<DetachedTabTransferRequest>(json, BridgeJson.OPTIONS);
 		return request is not null && !string.IsNullOrWhiteSpace(request.TransferPath);
 	}
 
@@ -172,7 +172,7 @@ internal static class WindowInterop
 	/// <param name="window">前面化するトップレベル</param>
 	public static void ActivateWindow(IntPtr window)
 	{
-		ShowWindow(window, ShowNormal);
+		ShowWindow(window, SHOW_NORMAL);
 		SetForegroundWindow(window);
 	}
 

@@ -13,13 +13,13 @@ export const LINE_WRAPPER_CLASS = 'tms-mde-cm-line-wrapper';
  * 各論理行を個別に囲むブロックラッパー
  * 空行には付けない。範囲の from と to は buildLineWrappers が行ごとに決める
  */
-const lineWrapper = BlockWrapper.create({
+const LINE_WRAPPER = BlockWrapper.create({
 	tagName: 'div',
 	attributes: { class: LINE_WRAPPER_CLASS }
 });
 
 /** IME 合成中かを行ラッパー Field へ通知する Effect。true で開始、false で確定後の再構築 */
-export const setLineWrapperCompositionEffect = StateEffect.define<boolean>();
+export const SET_LINE_WRAPPER_COMPOSITION_EFFECT = StateEffect.define<boolean>();
 
 /**
  * 行ラッパー Field が持つ、ラッパー範囲と IME 合成中かどうか
@@ -41,27 +41,27 @@ type LineWrapperState = {
  * @param state - ラッパーを作る文書
  * @returns 空行を除いた行ラッパー。空文書は空集合
  */
-function buildLineWrappers(state: EditorState) {
+function BuildLineWrappers(state: EditorState) {
 	// 空行以外の行ラッパーを積む。空文書は finish しても空集合
-	const builder = new RangeSetBuilder<BlockWrapper>();
+	const BUILDER = new RangeSetBuilder<BlockWrapper>();
 	for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber += 1) {
 		// 走査中の論理行。空行かどうかは length で見る
-		const line = state.doc.line(lineNumber);
+		const LINE = state.doc.line(lineNumber);
 		// 空行は縦方向 margin を持たない。一方で WebView2 の IME は空行を囲む
 		// BlockWrapper の DOM 更新で合成を中断するため、空行には作成しない
-		if (line.length > 0) {
-			builder.add(line.from, line.to, lineWrapper);
+		if (LINE.length > 0) {
+			BUILDER.add(LINE.from, LINE.to, LINE_WRAPPER);
 		}
 	}
 
-	return builder.finish();
+	return BUILDER.finish();
 }
 
 /**
  * 行ラッパーを保持する StateField
  * 合成中と空行への入力では作り直さず、既存範囲を文書差分へ追従させる
  */
-const lineWrappersField = StateField.define<LineWrapperState>({
+const LINE_WRAPPERS_FIELD = StateField.define<LineWrapperState>({
 	/**
 	 * 開いた直後のラッパーを、空行を除いて作る。合成はまだ始まっていない
 	 * @param state - 初期文書
@@ -71,7 +71,7 @@ const lineWrappersField = StateField.define<LineWrapperState>({
 		// 開いた直後のラッパー。合成はまだ始まっていない
 		return {
 			// 空行以外を囲む範囲
-			wrappers: buildLineWrappers(state),
+			wrappers: BuildLineWrappers(state),
 			// まだ合成は始まっていない
 			composing: false
 		};
@@ -84,15 +84,15 @@ const lineWrappersField = StateField.define<LineWrapperState>({
 	 * @returns 合成 Effect があればそのフラグに合わせた状態。文書が変わらなければ value
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 合成フラグの通知。開始なら既存ラッパーを維持し、終了なら文書から作り直す
-			if (effect.is(setLineWrapperCompositionEffect)) {
+			if (EFFECT.is(SET_LINE_WRAPPER_COMPOSITION_EFFECT)) {
 				// 合成の開始と終了で、ラッパーを維持するか作り直すかを切り替える
 				return {
 					// 合成中は既存範囲を維持する。終了（false）のときだけ空行以外を作り直す
-					wrappers: effect.value ? value.wrappers : buildLineWrappers(transaction.state),
+					wrappers: EFFECT.value ? value.wrappers : BuildLineWrappers(transaction.state),
 					// この Effect の値。true は合成中、false は確定後
-					composing: effect.value
+					composing: EFFECT.value
 				};
 			}
 		}
@@ -103,9 +103,9 @@ const lineWrappersField = StateField.define<LineWrapperState>({
 		}
 
 		// 変更前の主選択がある行。空行への入力ではラッパーを作り直さない
-		const activeLine = transaction.startState.doc.lineAt(transaction.startState.selection.main.head);
+		const ACTIVE_LINE = transaction.startState.doc.lineAt(transaction.startState.selection.main.head);
 		// 合成中、または空行への入力なら、既存範囲を差分へ追従させるだけ。どちらか一方でも DOM の作り直しはしない
-		if (value.composing || activeLine.length === 0) {
+		if (value.composing || ACTIVE_LINE.length === 0) {
 			// 差分追従。空行を新たに囲まない
 			return {
 				// 既存ラッパーを文書差分へずらしたもの
@@ -118,7 +118,7 @@ const lineWrappersField = StateField.define<LineWrapperState>({
 		// 通常の編集後は、空行以外を文書から作り直す
 		return {
 			// 空行以外を作り直した範囲
-			wrappers: buildLineWrappers(transaction.state),
+			wrappers: BuildLineWrappers(transaction.state),
 			// 通常の編集後は合成中ではない
 			composing: false
 		};
@@ -135,9 +135,9 @@ const lineWrappersField = StateField.define<LineWrapperState>({
  * 任意の CSS スニペットで行要素へ指定された縦 margin を、CodeMirror の計測対象にする Extension を返す
  * @returns 行ラッパー Field と、IME の合成開始・終了ハンドラ
  */
-export function createLineWrapperExtensions(): Extension[] {
+export function CreateLineWrapperExtensions(): Extension[] {
 	// 合成終了の再構築を予約済みか。false のあいだだけ、次の compositionend を受け付ける
-	let restoreQueued        = false;
+	let restoreQueued          = false;
 	/**
 	 * IME 合成開始を行ラッパー Field へ通知する
 	 * イベント自体は消費しない
@@ -145,8 +145,8 @@ export function createLineWrapperExtensions(): Extension[] {
 	 * @param view - 合成中フラグを Effect で更新するエディタ
 	 * @returns 他のハンドラへ渡す false
 	 */
-	const onCompositionStart = (_event: CompositionEvent, view: EditorView): boolean => {
-		view.dispatch({ effects: setLineWrapperCompositionEffect.of(true) });
+	const ON_COMPOSITION_START = (_event: CompositionEvent, view: EditorView): boolean => {
+		view.dispatch({ effects: SET_LINE_WRAPPER_COMPOSITION_EFFECT.of(true) });
 		return false;
 	};
 	/**
@@ -157,7 +157,7 @@ export function createLineWrapperExtensions(): Extension[] {
 	 * @param view - 合成終了を Effect で通知するエディタ
 	 * @returns 他のハンドラへ渡す false。再構築の予約が済んでいるときも false
 	 */
-	const onCompositionEnd   = (_event: CompositionEvent, view: EditorView): boolean => {
+	const ON_COMPOSITION_END   = (_event: CompositionEvent, view: EditorView): boolean => {
 		// 再構築が既に予約されているときは、終了イベントを重ねて予約しない
 		if (restoreQueued) {
 			return false;
@@ -169,19 +169,19 @@ export function createLineWrapperExtensions(): Extension[] {
 		queueMicrotask(() => {
 			// 予約を消化した。次の合成終了は改めて再構築できる
 			restoreQueued = false;
-			view.dispatch({ effects: setLineWrapperCompositionEffect.of(false) });
+			view.dispatch({ effects: SET_LINE_WRAPPER_COMPOSITION_EFFECT.of(false) });
 		});
 		return false;
 	};
 
 	return [
-		lineWrappersField,
+		LINE_WRAPPERS_FIELD,
 		// 合成の開始と終了を、行ラッパーの作り直しに結びつける。イベント自体は消費しない
 		EditorView.domEventHandlers({
 			// 合成開始でラッパーの再構築を止めるハンドラ
-			compositionstart: onCompositionStart,
+			compositionstart: ON_COMPOSITION_START,
 			// 合成終了の次のマイクロタスクでラッパーを作り直すハンドラ
-			compositionend: onCompositionEnd
+			compositionend: ON_COMPOSITION_END
 		})
 	];
 }

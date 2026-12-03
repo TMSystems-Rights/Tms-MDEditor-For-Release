@@ -18,32 +18,32 @@ public class SessionStoreTests : IDisposable
 	/// <summary>
 	/// セッションファイルを置く一時ルート。テストごとに作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// セッションの保存先ディレクトリを決める実設定ストア。コンストラクタで初期ファイルを作る
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// 検証対象。設定ストアが指す data ディレクトリへセッションを書く
 	/// </summary>
-	private readonly SessionStore _sessionStore;
+	private readonly SessionStore SESSION_STORE;
 
 	/// <summary>
 	/// AppData を一時ディレクトリへ差し替え、設定を初期化してからセッションを操作できる状態にする
 	/// </summary>
 	public SessionStoreTests()
 	{
-		_tempRoot = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-session-test-{Guid.NewGuid():N}");
-		AppPaths.SetOverrideAppDataRoot(_tempRoot);
+		TEMP_ROOT = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-session-test-{Guid.NewGuid():N}");
+		AppPaths.SetOverrideAppDataRoot(TEMP_ROOT);
 		// 設定とセッションの両方へ渡すログ。ファイルへは書かない
 		var logger = new Logger();
 		// データディレクトリのポインタ。このテストでは既定の data を指す
 		var bootstrapConfigStore = new BootstrapConfigStore(logger);
-		_configStore  = new ConfigStore(logger, bootstrapConfigStore);
-		_sessionStore = new SessionStore(logger, _configStore);
-		_configStore.Load();
+		CONFIG_STORE  = new ConfigStore(logger, bootstrapConfigStore);
+		SESSION_STORE = new SessionStore(logger, CONFIG_STORE);
+		CONFIG_STORE.Load();
 	}
 
 	/// <summary>
@@ -53,7 +53,7 @@ public class SessionStoreTests : IDisposable
 	{
 		AppPaths.SetOverrideAppDataRoot(null);
 		// 一時ディレクトリが残っているときだけ削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot)) Directory.Delete(_tempRoot, recursive: true);
+		if (Directory.Exists(TEMP_ROOT)) Directory.Delete(TEMP_ROOT, recursive: true);
 	}
 
 	/// <summary>
@@ -66,9 +66,9 @@ public class SessionStoreTests : IDisposable
 		using JsonDocument document = JsonDocument.Parse("""{"schemaVersion":1,"tabs":[{"tabId":"tab-1","filePath":"C:\\docs\\one.md"}]}""");
 
 		// 保存の成否。失敗時は Success が false で Message に理由がある
-		SessionSaveResult save = _sessionStore.Save(document.RootElement);
+		SessionSaveResult save = SESSION_STORE.Save(document.RootElement);
 		// data ディレクトリから読み戻したセッション。失敗時は Success が false で Session は null
-		SessionLoadResult load = _sessionStore.Load();
+		SessionLoadResult load = SESSION_STORE.Load();
 
 		Assert.True(save.Success, save.Message);
 		Assert.True(load.Success, load.Message);
@@ -86,7 +86,7 @@ public class SessionStoreTests : IDisposable
 		using JsonDocument document = JsonDocument.Parse("""{"schemaVersion":99}""");
 
 		// 拒否された保存結果。Success は false で、ファイルは作らない
-		SessionSaveResult result = _sessionStore.Save(document.RootElement);
+		SessionSaveResult result = SESSION_STORE.Save(document.RootElement);
 
 		Assert.False(result.Success);
 		Assert.False(File.Exists(AppPaths.GetSessionPath(AppPaths.DefaultDataDir)));
@@ -103,7 +103,7 @@ public class SessionStoreTests : IDisposable
 		File.WriteAllText(sessionPath, "{broken");
 
 		// 壊れたファイルの読込結果。Success は false で Session は null
-		SessionLoadResult result = _sessionStore.Load();
+		SessionLoadResult result = SESSION_STORE.Load();
 
 		Assert.False(result.Success);
 		Assert.Null(result.Session);

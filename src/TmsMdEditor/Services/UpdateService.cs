@@ -28,82 +28,82 @@ internal sealed class UpdateService : IDisposable
 	/// <summary>
 	/// Release を読む GitHub の所有者。実行中は変えない
 	/// </summary>
-	private const string RepositoryOwner = "TMSystems-Rights";
+	private const string REPOSITORY_OWNER = "TMSystems-Rights";
 
 	/// <summary>
 	/// Release を読むリポジトリ名
 	/// </summary>
-	private const string RepositoryName  = "Tms-MDEditor-For-Release";
+	private const string REPOSITORY_NAME  = "Tms-MDEditor-For-Release";
 
 	/// <summary>
 	/// GitHub REST API の起点。資産の公開 URL とは別に使う
 	/// </summary>
-	private const string GitHubApiBase   = "https://api.github.com";
+	private const string GIT_HUB_API_BASE   = "https://api.github.com";
 
 	/// <summary>
 	/// Release JSON のタグ名プロパティ
 	/// </summary>
-	private const string ReleaseTagNameProperty       = "tag_name";
+	private const string RELEASE_TAG_NAME_PROPERTY       = "tag_name";
 
 	/// <summary>
 	/// Release の HTML ページ URL プロパティ
 	/// </summary>
-	private const string ReleaseHtmlUrlProperty       = "html_url";
+	private const string RELEASE_HTML_URL_PROPERTY       = "html_url";
 
 	/// <summary>
 	/// Release ノート本文のプロパティ。SHA-256 の記載をここから探す
 	/// </summary>
-	private const string ReleaseBodyProperty          = "body";
+	private const string RELEASE_BODY_PROPERTY          = "body";
 
 	/// <summary>
 	/// Release に付く資産配列のプロパティ
 	/// </summary>
-	private const string ReleaseAssetsProperty        = "assets";
+	private const string RELEASE_ASSETS_PROPERTY        = "assets";
 
 	/// <summary>
 	/// 資産のファイル名プロパティ。setup.exe で終わるものだけを対象にする
 	/// </summary>
-	private const string AssetNameProperty            = "name";
+	private const string ASSET_NAME_PROPERTY            = "name";
 
 	/// <summary>
 	/// 資産 ID のプロパティ。公開 URL が無いときの API 取得に使う
 	/// </summary>
-	private const string AssetIdProperty              = "id";
+	private const string ASSET_ID_PROPERTY              = "id";
 
 	/// <summary>
 	/// 資産の公開ダウンロード URL プロパティ
 	/// </summary>
-	private const string AssetBrowserDownloadProperty = "browser_download_url";
+	private const string ASSET_BROWSER_DOWNLOAD_PROPERTY = "browser_download_url";
 
 	/// <summary>
 	/// 資産サイズのプロパティ。単位はバイト
 	/// </summary>
-	private const string AssetSizeProperty            = "size";
+	private const string ASSET_SIZE_PROPERTY            = "size";
 
 	/// <summary>
 	/// Release ノートから 64 桁の SHA-256 を取り出すパターン。プロセスで共有する
 	/// </summary>
-	private static readonly Regex Sha256Pattern = new(@"(?im)sha(?:-?256)?\s*[:=]\s*`?([a-f0-9]{64})`?", RegexOptions.Compiled);
+	private static readonly Regex SHA256_PATTERN = new(@"(?im)sha(?:-?256)?\s*[:=]\s*`?([a-f0-9]{64})`?", RegexOptions.Compiled);
 
 	/// <summary>
 	/// 更新確認とダウンロードの失敗を記録するログ。利用者向け文言は結果で返す
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// GitHub へ送る HTTP クライアント。テストが差し替えたときはこのサービスでは破棄しない
 	/// </summary>
-	private readonly HttpClient _httpClient;
+	private readonly HttpClient HTTP_CLIENT;
 
 	/// <summary>
 	/// このサービスが HTTP クライアントを生成したか。true のときだけ Dispose で破棄する
 	/// </summary>
-	private readonly bool _ownsHttpClient;
+	private readonly bool OWNS_HTTP_CLIENT;
 
 	/// <summary>
 	/// 比較に使う現行バージョン。先頭の v と、+ または - 以降を除いてある
 	/// </summary>
-	private readonly string _currentVersion;
+	private readonly string CURRENT_VERSION;
 
 	/// <summary>
 	/// 進行中ダウンロードのキャンセル。新しい要求が前回を取り消し、待機中でなければ null
@@ -118,10 +118,10 @@ internal sealed class UpdateService : IDisposable
 	/// <param name="currentVersion">比較する現行バージョン。null ならアセンブリの情報バージョン</param>
 	public UpdateService(Logger logger, HttpClient? httpClient = null, string? currentVersion = null)
 	{
-		_logger         = logger;
-		_httpClient     = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-		_ownsHttpClient = httpClient is null;
-		_currentVersion = NormalizeVersion(currentVersion ?? GetAssemblyInformationalVersion());
+		LOGGER         = logger;
+		HTTP_CLIENT     = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+		OWNS_HTTP_CLIENT = httpClient is null;
+		CURRENT_VERSION = NormalizeVersion(currentVersion ?? GetAssemblyInformationalVersion());
 	}
 
 	// ==============================================
@@ -143,9 +143,9 @@ internal sealed class UpdateService : IDisposable
 		try
 		{
 			// 最新 Release の API 要求。未送信
-			using HttpRequestMessage request = CreateApiRequest(HttpMethod.Get, $"/repos/{RepositoryOwner}/{RepositoryName}/releases/latest");
+			using HttpRequestMessage request = CreateApiRequest(HttpMethod.Get, $"/repos/{REPOSITORY_OWNER}/{REPOSITORY_NAME}/releases/latest");
 			// 応答。失敗ステータスでも本文は失敗結果に変える
-			using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+			using HttpResponseMessage response = await HTTP_CLIENT.SendAsync(request, cancellationToken).ConfigureAwait(false);
 			// 成功ステータス以外は Release を解析せず失敗にする
 			if (!response.IsSuccessStatusCode) return Failure($"更新情報の取得に失敗しました（HTTP {(int)response.StatusCode}）。", mode);
 
@@ -157,7 +157,7 @@ internal sealed class UpdateService : IDisposable
 			UpdateReleaseInfo release = tagNameOnly ? ParseReleaseTagOnly(document.RootElement) : ParseRelease(document.RootElement);
 			// SemVerのビルド・プレリリース部分を除いたVersionで、単純な大小比較へ揃える
 			// 最新か現行のどちらかが Version として読めなければ失敗。両方読めたときだけ比較へ進む
-			if (!TryParseVersion(release.Version, out Version? latestVersion) || !TryParseVersion(_currentVersion, out Version? currentVersion)) return Failure("Release のバージョン形式が不正です。", mode);
+			if (!TryParseVersion(release.Version, out Version? latestVersion) || !TryParseVersion(CURRENT_VERSION, out Version? currentVersion)) return Failure("Release のバージョン形式が不正です。", mode);
 
 			// 比較結果。通信失敗はこの形にしない
 			return new UpdateCheckResult
@@ -165,7 +165,7 @@ internal sealed class UpdateService : IDisposable
 				// 現行より新しければ available。同じか古ければ not-available
 				Status         = latestVersion > currentVersion ? "available" : "not-available",
 				// 比較に使った現行バージョン。先頭の v は除いてある
-				CurrentVersion = _currentVersion,
+				CurrentVersion = CURRENT_VERSION,
 				// 解析した Release。ポータブルは資産項目が空
 				Release        = release,
 				// 問い合わせ方。portable か installer
@@ -178,7 +178,7 @@ internal sealed class UpdateService : IDisposable
 		}
 		catch (Exception ex)
 		{
-			_logger.Info(LogCategory.Update, "更新情報を取得できませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Info(LogCategory.UPDATE, "更新情報を取得できませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			return Failure("更新情報を取得できませんでした。ネットワーク接続を確認してください。", mode);
 		}
 	}
@@ -214,7 +214,7 @@ internal sealed class UpdateService : IDisposable
 			// 公開 URL か API の取得要求
 			using HttpRequestMessage request = CreateDownloadRequest(release);
 			// ヘッダだけ先に受け、本文はストリームで読む
-			using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linkedCancellation.Token).ConfigureAwait(false);
+			using HttpResponseMessage response = await HTTP_CLIENT.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linkedCancellation.Token).ConfigureAwait(false);
 			// 成功ステータス以外は .part を書かず失敗にする
 			if (!response.IsSuccessStatusCode) return new UpdateDownloadResult { Message = $"インストーラーのダウンロードに失敗しました（HTTP {(int)response.StatusCode}）。" };
 
@@ -289,7 +289,7 @@ internal sealed class UpdateService : IDisposable
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.Update, "インストーラーのダウンロードに失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Warn(LogCategory.UPDATE, "インストーラーのダウンロードに失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// 通信やディスクの失敗。Success は既定の false
 			return new UpdateDownloadResult
 			{
@@ -332,7 +332,7 @@ internal sealed class UpdateService : IDisposable
 		CancelDownload();
 		_downloadCancellation?.Dispose();
 		// このサービスが生成したクライアントだけ破棄する。テストが渡したものは触らない
-		if (_ownsHttpClient) _httpClient.Dispose();
+		if (OWNS_HTTP_CLIENT) HTTP_CLIENT.Dispose();
 	}
 
 	// ==============================================
@@ -376,7 +376,7 @@ internal sealed class UpdateService : IDisposable
 		// 通信や形式の失敗を表す status
 		Status = "error",
 		// 比較に使う現行バージョン。取得失敗でも残す
-		CurrentVersion = _currentVersion,
+		CurrentVersion = CURRENT_VERSION,
 		// 利用者向けの失敗理由
 		Message = message,
 		// portable または installer。省略時は installer
@@ -392,7 +392,7 @@ internal sealed class UpdateService : IDisposable
 	private static HttpRequestMessage CreateApiRequest(HttpMethod method, string relativePath)
 	{
 		// API 起点へメソッドと相対パスを付けた未送信の要求
-		var request = new HttpRequestMessage(method, GitHubApiBase + relativePath);
+		var request = new HttpRequestMessage(method, GIT_HUB_API_BASE + relativePath);
 		request.Headers.UserAgent.Add(new ProductInfoHeaderValue("TMS-MDEditor", "1.0"));
 		request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 		request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
@@ -418,7 +418,7 @@ internal sealed class UpdateService : IDisposable
 
 		// 公開URLがない場合も、公開リポジトリのAPI assetエンドポイントから取得する
 		// API の asset エンドポイント。Accept は直後でバイナリへ変える
-		HttpRequestMessage request = CreateApiRequest(HttpMethod.Get, $"/repos/{RepositoryOwner}/{RepositoryName}/releases/assets/{release.InstallerAssetId}");
+		HttpRequestMessage request = CreateApiRequest(HttpMethod.Get, $"/repos/{REPOSITORY_OWNER}/{REPOSITORY_NAME}/releases/assets/{release.InstallerAssetId}");
 		request.Headers.Accept.Clear();
 		request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
 		return request;
@@ -433,21 +433,21 @@ internal sealed class UpdateService : IDisposable
 	private static UpdateReleaseInfo ParseRelease(JsonElement root)
 	{
 		// タグ名。null は空文字。比較前に v を除く
-		string tagName    = root.GetProperty(ReleaseTagNameProperty).GetString() ?? string.Empty;
+		string tagName    = root.GetProperty(RELEASE_TAG_NAME_PROPERTY).GetString() ?? string.Empty;
 		// Release ページ。プロパティが無ければ空文字
-		string releaseUrl = root.TryGetProperty(ReleaseHtmlUrlProperty, out JsonElement urlElement) ? urlElement.GetString() ?? string.Empty : string.Empty;
+		string releaseUrl = root.TryGetProperty(RELEASE_HTML_URL_PROPERTY, out JsonElement urlElement) ? urlElement.GetString() ?? string.Empty : string.Empty;
 		// ノート本文。SHA-256 を探す。無ければ空文字
-		string body       = root.TryGetProperty(ReleaseBodyProperty, out JsonElement bodyElement) ? bodyElement.GetString() ?? string.Empty : string.Empty;
+		string body       = root.TryGetProperty(RELEASE_BODY_PROPERTY, out JsonElement bodyElement) ? bodyElement.GetString() ?? string.Empty : string.Empty;
 		// 配布対象をsetup.exeへ限定し、portable ZIPなどを自動適用しない
 		// setup.exe で終わる資産。配列が無ければ default で未定義
-		JsonElement asset = root.TryGetProperty(ReleaseAssetsProperty, out JsonElement assetsElement) && assetsElement.ValueKind == JsonValueKind.Array
-			? assetsElement.EnumerateArray().FirstOrDefault(item => item.TryGetProperty(AssetNameProperty, out JsonElement nameElement) && (nameElement.GetString() ?? string.Empty).EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase))
+		JsonElement asset = root.TryGetProperty(RELEASE_ASSETS_PROPERTY, out JsonElement assetsElement) && assetsElement.ValueKind == JsonValueKind.Array
+			? assetsElement.EnumerateArray().FirstOrDefault(item => item.TryGetProperty(ASSET_NAME_PROPERTY, out JsonElement nameElement) && (nameElement.GetString() ?? string.Empty).EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase))
 			: default;
 		// インストーラ資産が無い Release はダウンロード対象にしない
 		if (asset.ValueKind == JsonValueKind.Undefined) throw new InvalidDataException("Release にインストーラー資産がありません。");
 
 		// ノートから取った 64 桁。見つからなければ Success は false で Sha256 は null
-		Match hashMatch = Sha256Pattern.Match(body);
+		Match hashMatch = SHA256_PATTERN.Match(body);
 		// 比較とダウンロードに使う Release
 		return new UpdateReleaseInfo
 		{
@@ -458,13 +458,13 @@ internal sealed class UpdateService : IDisposable
 			// Release ページ。空ならリンクを出せない
 			ReleaseUrl       = releaseUrl,
 			// setup.exe のファイル名。null は空文字
-			InstallerName        = asset.GetProperty(AssetNameProperty).GetString() ?? string.Empty,
+			InstallerName        = asset.GetProperty(ASSET_NAME_PROPERTY).GetString() ?? string.Empty,
 			// API 取得に使う資産 ID
-			InstallerAssetId     = asset.GetProperty(AssetIdProperty).GetInt64(),
+			InstallerAssetId     = asset.GetProperty(ASSET_ID_PROPERTY).GetInt64(),
 			// 公開 URL。無ければ空で API 取得へ落ちる
-			InstallerDownloadUrl = asset.TryGetProperty(AssetBrowserDownloadProperty, out JsonElement downloadUrlElement) ? downloadUrlElement.GetString() ?? string.Empty : string.Empty,
+			InstallerDownloadUrl = asset.TryGetProperty(ASSET_BROWSER_DOWNLOAD_PROPERTY, out JsonElement downloadUrlElement) ? downloadUrlElement.GetString() ?? string.Empty : string.Empty,
 			// 資産サイズ。単位はバイト。無ければ 0 でサイズ検証をしない
-			InstallerSize        = asset.TryGetProperty(AssetSizeProperty, out JsonElement sizeElement) ? sizeElement.GetInt64() : 0,
+			InstallerSize        = asset.TryGetProperty(ASSET_SIZE_PROPERTY, out JsonElement sizeElement) ? sizeElement.GetInt64() : 0,
 			// ノートの SHA-256。見つからなければ null でハッシュ検証をしない
 			Sha256           = hashMatch.Success ? hashMatch.Groups[1].Value : null,
 		};
@@ -478,9 +478,9 @@ internal sealed class UpdateService : IDisposable
 	private static UpdateReleaseInfo ParseReleaseTagOnly(JsonElement root)
 	{
 		// タグ名。null は空文字
-		string tagName    = root.GetProperty(ReleaseTagNameProperty).GetString() ?? string.Empty;
+		string tagName    = root.GetProperty(RELEASE_TAG_NAME_PROPERTY).GetString() ?? string.Empty;
 		// Release ページ。無ければ空文字。資産は読まない
-		string releaseUrl = root.TryGetProperty(ReleaseHtmlUrlProperty, out JsonElement urlElement) ? urlElement.GetString() ?? string.Empty : string.Empty;
+		string releaseUrl = root.TryGetProperty(RELEASE_HTML_URL_PROPERTY, out JsonElement urlElement) ? urlElement.GetString() ?? string.Empty : string.Empty;
 		// タグ比較だけの Release。資産項目は空のまま
 		return new UpdateReleaseInfo
 		{

@@ -9,13 +9,13 @@ import { StateEffect, StateField } from '@codemirror/state';
  * 1件のコールアウトについて、折りたたみを上書きする StateEffect
  * value.from は blockquote の開始位置、value.collapsed は折りたたみ中なら true
  */
-export const setCalloutFoldEffect = StateEffect.define<{ from: number; collapsed: boolean }>();
+export const SET_CALLOUT_FOLD_EFFECT = StateEffect.define<{ from: number; collapsed: boolean }>();
 
 /**
  * コールアウト開始位置から折りたたみ上書きへの対応
  * ドキュメント変更時は位置を mapPos で追従し、上書きが無い位置は記法の既定に任せる
  */
-export const calloutFoldField = StateField.define<Map<number, boolean>>({
+export const CALLOUT_FOLD_FIELD = StateField.define<Map<number, boolean>>({
 	/**
 	 * 上書きの無い空の対応表を返す
 	 * @returns 開始位置をキーにする Map。初期は空
@@ -38,15 +38,15 @@ export const calloutFoldField = StateField.define<Map<number, boolean>>({
 		// 文書が変わったときだけ開始位置を追従する。変わっていなければ既存のキーを維持する
 		if (transaction.docChanged) {
 			next = new Map();
-			for (const [from, collapsed] of value) {
-				next.set(transaction.changes.mapPos(from, 1), collapsed);
+			for (const [FROM, COLLAPSED] of value) {
+				next.set(transaction.changes.mapPos(FROM, 1), COLLAPSED);
 			}
 		}
 
 		// ----- 折りたたみ上書きの反映 -----
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 折りたたみ上書き以外の Effect は対応表を変えない
-			if (!effect.is(setCalloutFoldEffect)) {
+			if (!EFFECT.is(SET_CALLOUT_FOLD_EFFECT)) {
 				continue;
 			}
 
@@ -55,7 +55,7 @@ export const calloutFoldField = StateField.define<Map<number, boolean>>({
 				next = new Map(value);
 			}
 
-			next.set(effect.value.from, effect.value.collapsed);
+			next.set(EFFECT.value.from, EFFECT.value.collapsed);
 		}
 
 		return next ?? value;
@@ -70,7 +70,7 @@ export const calloutFoldField = StateField.define<Map<number, boolean>>({
  * @param foldDefault - 記法上の既定。none は折りたためない
  * @returns 折りたたみ中なら true。none は常に false
  */
-export function isCalloutCollapsed(overrides: Map<number, boolean>, calloutFrom: number, foldDefault: 'none' | 'collapsed' | 'expanded'): boolean {
+export function IsCalloutCollapsed(overrides: Map<number, boolean>, calloutFrom: number, foldDefault: 'none' | 'collapsed' | 'expanded'): boolean {
 	// 記法が折りたたみ不可なら上書きを見ない。常に展開とする
 	if (foldDefault === 'none') {
 		return false;

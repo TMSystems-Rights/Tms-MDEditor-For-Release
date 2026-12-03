@@ -27,29 +27,29 @@ const EXPORT_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp
  * @param sourcePath - コピー元の絶対パス
  * @returns `media/1.png` の形。拡張子が未対応なら null
  */
-export function rememberExportMedia(media: ExportMediaFile[], sourcePath: string): string | null {
+export function RememberExportMedia(media: ExportMediaFile[], sourcePath: string): string | null {
 	// 同じ絶対パスの登録。無ければ undefined で新規になる
-	const existing = media.find((item) => item.sourcePath === sourcePath);
+	const EXISTING = media.find((item) => item.sourcePath === sourcePath);
 	// 登録済みなら新しいファイルを作らず、先の相対パスを返す
-	if (existing) {
-		return `media/${existing.name}`;
+	if (EXISTING) {
+		return `media/${EXISTING.name}`;
 	}
 
 	// 連番と拡張子のファイル名。拡張子が未対応なら null
-	const name = exportMediaFileName(media.length + 1, sourcePath);
+	const NAME = ExportMediaFileName(media.length + 1, sourcePath);
 	// 画像として置けない拡張子は一覧へ加えない
-	if (!name) {
+	if (!NAME) {
 		return null;
 	}
 
 	// 今回追加する 1 枚。同じパスの再登録を防ぐ
 	media.push({
 		// media フォルダ内のファイル名。ディレクトリは含まない
-		name,
+		name: NAME,
 		// コピー元の絶対パス。次回の同一判定に使う
 		sourcePath
 	});
-	return `media/${name}`;
+	return `media/${NAME}`;
 }
 
 /**
@@ -58,20 +58,20 @@ export function rememberExportMedia(media: ExportMediaFile[], sourcePath: string
  * @param sourcePath - 拡張子を取るパス
  * @returns `1.png` の形。連番または拡張子が不正なら null
  */
-export function exportMediaFileName(index: number, sourcePath: string): string | null {
+export function ExportMediaFileName(index: number, sourcePath: string): string | null {
 	// 整数でない、または 1 未満。連番として使えないので名前を作らない
 	if (!Number.isInteger(index) || index < 1) {
 		return null;
 	}
 
 	// パス末尾の対応拡張子。未対応やドット無しは null
-	const extension = imageExtension(sourcePath);
+	const EXTENSION = ImageExtension(sourcePath);
 	// 画像として置けないパスは連番も使わない
-	if (!extension) {
+	if (!EXTENSION) {
 		return null;
 	}
 
-	return `${index}${extension}`;
+	return `${index}${EXTENSION}`;
 }
 
 /**
@@ -79,12 +79,12 @@ export function exportMediaFileName(index: number, sourcePath: string): string |
  * @param sourcePath - 拡張子を見るパス。区切りは `/` と `\` のどちらでもよい
  * @returns ドット付きの拡張子。未対応なら null
  */
-function imageExtension(sourcePath: string): string | null {
+function ImageExtension(sourcePath: string): string | null {
 	// パス末尾のファイル名。区切りが無いときはパス全体。空なら拡張子なし
-	const base      = sourcePath.replace(/\\/g, '/').split('/').pop() ?? '';
+	const BASE      = sourcePath.replace(/\\/g, '/').split('/').pop() ?? '';
 	// 最後のドット位置。無いときは -1 で拡張子なし
-	const dot       = base.lastIndexOf('.');
+	const DOT       = BASE.lastIndexOf('.');
 	// ドットが先頭以外にあるときだけ小文字の拡張子。先頭ドットやドット無しは空文字
-	const extension = dot > 0 ? base.slice(dot).toLowerCase() : '';
-	return EXPORT_IMAGE_EXTENSIONS.has(extension) ? extension : null;
+	const EXTENSION = DOT > 0 ? BASE.slice(DOT).toLowerCase() : '';
+	return EXPORT_IMAGE_EXTENSIONS.has(EXTENSION) ? EXTENSION : null;
 }

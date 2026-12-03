@@ -163,13 +163,13 @@ public sealed class UpdateServiceTests
 		/// <summary>
 		/// 要求ごとの応答を決める関数。テストが固定し、実行中は変えない
 		/// </summary>
-		private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
+		private readonly Func<HttpRequestMessage, HttpResponseMessage> HANDLER;
 
 		/// <summary>
 		/// 応答関数を固定する
 		/// </summary>
 		/// <param name="handler">要求を受け取り、返す応答。null は渡さない</param>
-		public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) => _handler = handler;
+		public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) => HANDLER = handler;
 
 		/// <summary>
 		/// 最後に届いた要求。まだ送っていなければ null
@@ -186,7 +186,7 @@ public sealed class UpdateServiceTests
 		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 		{
 			LastRequest = request;
-			return Task.FromResult(_handler(request));
+			return Task.FromResult(HANDLER(request));
 		}
 	}
 }

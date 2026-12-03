@@ -24,28 +24,28 @@ internal static class ClipboardHtmlTableConverter
 	/// <summary>
 	/// CF_HTML ヘッダの開始・終了キーと、そのバイト位置。プロセスで共有し、実行中は変えない
 	/// </summary>
-	private static readonly Regex CfHtmlOffsetPattern = new(
+	private static readonly Regex CF_HTML_OFFSET_PATTERN = new(
 		@"^(StartHTML|EndHTML|StartFragment|EndFragment):(\d+)\s*$",
 		RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// style 要素の中身。改行を含む CSS も 1 件として取る。実行中は変えない
 	/// </summary>
-	private static readonly Regex StyleBlockPattern = new(
+	private static readonly Regex STYLE_BLOCK_PATTERN = new(
 		@"<style\b[^>]*>(.*?)</style>",
 		RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// セレクタと宣言ブロック。入れ子の波括弧は対象にしない。実行中は変えない
 	/// </summary>
-	private static readonly Regex CssRulePattern = new(
+	private static readonly Regex CSS_RULE_PATTERN = new(
 		@"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}",
 		RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// セレクタに現れるクラス名。要素セレクタは取らない。実行中は変えない
 	/// </summary>
-	private static readonly Regex CssClassSelectorPattern = new(
+	private static readonly Regex CSS_CLASS_SELECTOR_PATTERN = new(
 		@"\.([A-Za-z_][\w\-]*)",
 		RegexOptions.CultureInvariant);
 
@@ -565,13 +565,13 @@ internal static class ClipboardHtmlTableConverter
 	{
 		// クラス名から配置。同じクラスは後の宣言で欠けた軸だけを補う
 		Dictionary<string, CellAlignment> result = new(StringComparer.OrdinalIgnoreCase);
-		foreach (Match block in StyleBlockPattern.Matches(html))
+		foreach (Match block in STYLE_BLOCK_PATTERN.Matches(html))
 		{
 			// コメント印を除いた CSS。配置を持たない規則は捨てる
 			string css = block.Groups[1].Value
 				.Replace("<!--", string.Empty, StringComparison.Ordinal)
 				.Replace("-->", string.Empty, StringComparison.Ordinal);
-			foreach (Match rule in CssRulePattern.Matches(css))
+			foreach (Match rule in CSS_RULE_PATTERN.Matches(css))
 			{
 				// セレクタ部。@ 規則はクラス配置にしない
 				string selectors = rule.Groups["selectors"].Value;
@@ -591,7 +591,7 @@ internal static class ClipboardHtmlTableConverter
 					continue;
 				}
 
-				foreach (Match classMatch in CssClassSelectorPattern.Matches(selectors))
+				foreach (Match classMatch in CSS_CLASS_SELECTOR_PATTERN.Matches(selectors))
 				{
 					// セレクタに現れたクラス名。要素セレクタは取らない
 					string name = classMatch.Groups[1].Value;
@@ -1465,7 +1465,7 @@ internal static class ClipboardHtmlTableConverter
 		slice = string.Empty;
 		// ヘッダのキーと位置。同じキーは後の行で上書きする
 		Dictionary<string, int> offsets = [];
-		foreach (Match match in CfHtmlOffsetPattern.Matches(clipboardHtml))
+		foreach (Match match in CF_HTML_OFFSET_PATTERN.Matches(clipboardHtml))
 		{
 			offsets[match.Groups[1].Value] = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
 		}

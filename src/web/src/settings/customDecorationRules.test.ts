@@ -3,12 +3,12 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { createNewCustomDecorationRule, normalizeCustomDecorationRules, validateCustomDecorationRules } from './customDecorationRules';
+import { CreateNewCustomDecorationRule, NormalizeCustomDecorationRules, ValidateCustomDecorationRules } from './customDecorationRules';
 
 describe('customDecorationRules settings helpers', () => {
 	it('日本語と記号を含む正規表現ルールを受け入れる', () => {
 		// 日本語と中黒を含むルール。エラーは出ない
-		const errors = validateCustomDecorationRules([
+		const ERRORS = ValidateCustomDecorationRules([
 			{
 				// ルール名。空ではない
 				name: '重要・要確認',
@@ -23,12 +23,12 @@ describe('customDecorationRules settings helpers', () => {
 			}
 		]);
 
-		expect(errors).toEqual([]);
+		expect(ERRORS).toEqual([]);
 	});
 
 	it('空の名前、不正な正規表現、不正なCSSクラスを項目別に検出する', () => {
 		// 名前、正規表現、CSS クラスが同時に不正なルール
-		const errors = validateCustomDecorationRules([
+		const ERRORS = ValidateCustomDecorationRules([
 			{
 				// 空白だけの名前。空として不正
 				name: ' ',
@@ -39,12 +39,12 @@ describe('customDecorationRules settings helpers', () => {
 			}
 		]);
 
-		expect(errors.map((error) => error.field)).toEqual(['name', 'pattern', 'cssClass']);
+		expect(ERRORS.map((error) => error.field)).toEqual(['name', 'pattern', 'cssClass']);
 	});
 
 	it('不正な旧ルールでも無効状態なら保存を許可する', () => {
 		// 無効なので、中身が不正でも保存を許すルール
-		const errors = validateCustomDecorationRules([
+		const ERRORS = ValidateCustomDecorationRules([
 			{
 				// 空の名前。有効なら不正
 				name: '',
@@ -57,12 +57,12 @@ describe('customDecorationRules settings helpers', () => {
 			}
 		]);
 
-		expect(errors).toEqual([]);
+		expect(ERRORS).toEqual([]);
 	});
 
 	it('追加ルールは既存CSSクラスと重複せず区切り記号を隠す状態で作成する', () => {
 		// 既存クラス tms-custom-2 の次番号を採るためのルール
-		const rule = createNewCustomDecorationRule([
+		const RULE = CreateNewCustomDecorationRule([
 			{
 				// 既存ルールの名前。採番には使わない
 				name: '既存',
@@ -73,7 +73,7 @@ describe('customDecorationRules settings helpers', () => {
 			}
 		]);
 
-		expect(rule).toEqual({
+		expect(RULE).toEqual({
 			// 追加時の名前。連番 3
 			name: '新しい装飾ルール 3',
 			// 追加直後は無効
@@ -89,7 +89,7 @@ describe('customDecorationRules settings helpers', () => {
 
 	it('保存前に名前とCSSクラスだけをトリムしてbooleanを補完する', () => {
 		// 前後の空白と、省略された boolean を補完するルール
-		const normalized = normalizeCustomDecorationRules([
+		const NORMALIZED = NormalizeCustomDecorationRules([
 			{
 				// 前後に空白がある名前。保存前にトリムする
 				name: '  TODO強調  ',
@@ -100,7 +100,7 @@ describe('customDecorationRules settings helpers', () => {
 			}
 		]);
 
-		expect(normalized[0]).toEqual({
+		expect(NORMALIZED[0]).toEqual({
 			// トリム後の名前
 			name: 'TODO強調',
 			// 省略時は有効

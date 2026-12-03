@@ -3,12 +3,12 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { isPointInHorizontalScrollbar, shouldOpenUntitledTabOnTabBarDoubleClick } from './tabBarEmptyClick';
+import { IsPointInHorizontalScrollbar, ShouldOpenUntitledTabOnTabBarDoubleClick } from './tabBarEmptyClick';
 
 describe('タブバー空白のダブルクリック', () => {
 	it('タブ外かつボタン外かつスクロールバー外なら新規タブを開く', () => {
 		expect(
-			shouldOpenUntitledTabOnTabBarDoubleClick({
+			ShouldOpenUntitledTabOnTabBarDoubleClick({
 				// 既存タブの矩形外。true だと開かない
 				onTab: false,
 				// 新規タブボタンの矩形外。true だと開かない
@@ -21,7 +21,7 @@ describe('タブバー空白のダブルクリック', () => {
 
 	it('既存タブ上では開かない', () => {
 		expect(
-			shouldOpenUntitledTabOnTabBarDoubleClick({
+			ShouldOpenUntitledTabOnTabBarDoubleClick({
 				// 既存タブの上。この 1 つで開かない
 				onTab: true,
 				// 新規タブボタンの矩形外
@@ -34,7 +34,7 @@ describe('タブバー空白のダブルクリック', () => {
 
 	it('新規タブボタン上では開かない', () => {
 		expect(
-			shouldOpenUntitledTabOnTabBarDoubleClick({
+			ShouldOpenUntitledTabOnTabBarDoubleClick({
 				// 既存タブの矩形外
 				onTab: false,
 				// 新規タブボタンの上。この 1 つで開かない
@@ -47,7 +47,7 @@ describe('タブバー空白のダブルクリック', () => {
 
 	it('横スクロールバー上では開かない', () => {
 		expect(
-			shouldOpenUntitledTabOnTabBarDoubleClick({
+			ShouldOpenUntitledTabOnTabBarDoubleClick({
 				// 既存タブの矩形外
 				onTab: false,
 				// 新規タブボタンの矩形外
@@ -60,7 +60,7 @@ describe('タブバー空白のダブルクリック', () => {
 
 	it('横スクロールバー領域の点だけ true になる', () => {
 		// 高さが clientHeight より大きい容器。下端の帯がスクロールバー
-		const box = {
+		const BOX = {
 			// 容器の左端。px
 			left: 10,
 			// 容器の右端。px
@@ -72,14 +72,14 @@ describe('タブバー空白のダブルクリック', () => {
 			// 中身の可視高さ。px。下端との差がバーの厚さ
 			clientHeight: 24
 		};
-		expect(isPointInHorizontalScrollbar(box, 100, 48)).toBe(true);
-		expect(isPointInHorizontalScrollbar(box, 100, 30)).toBe(false);
-		expect(isPointInHorizontalScrollbar(box, 5, 48)).toBe(false);
+		expect(IsPointInHorizontalScrollbar(BOX, 100, 48)).toBe(true);
+		expect(IsPointInHorizontalScrollbar(BOX, 100, 30)).toBe(false);
+		expect(IsPointInHorizontalScrollbar(BOX, 5, 48)).toBe(false);
 	});
 
 	it('スクロールバーが無い容器では false になる', () => {
 		// 高さと clientHeight が同じ容器。横スクロールバーは無い
-		const box = {
+		const BOX = {
 			// 容器の左端。px
 			left: 0,
 			// 容器の右端。px
@@ -91,6 +91,6 @@ describe('タブバー空白のダブルクリック', () => {
 			// 中身の可視高さ。px。下端と一致するのでバーは無い
 			clientHeight: 24
 		};
-		expect(isPointInHorizontalScrollbar(box, 100, 20)).toBe(false);
+		expect(IsPointInHorizontalScrollbar(BOX, 100, 20)).toBe(false);
 	});
 });

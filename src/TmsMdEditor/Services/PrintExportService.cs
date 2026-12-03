@@ -26,22 +26,22 @@ internal sealed class PrintExportService : IDisposable
 	/// <summary>
 	/// 印刷用文書を配信する仮想ホスト。編集用の app.tms-mdeditor とは別にする
 	/// </summary>
-	private const string PrintVirtualHost = "print.tms-mdeditor";
+	private const string PRINT_VIRTUAL_HOST = "print.tms-mdeditor";
 
 	/// <summary>
 	/// 文書と画像の読み込みを待つ上限。秒
 	/// </summary>
-	private const int LoadTimeoutSeconds = 30;
+	private const int LOAD_TIMEOUT_SECONDS = 30;
 
 	/// <summary>
 	/// 画像の完了を再確認する間隔。ミリ秒
 	/// </summary>
-	private const int ImagePollMilliseconds = 50;
+	private const int IMAGE_POLL_MILLISECONDS = 50;
 
 	/// <summary>
 	/// ローカル画像が読めたかを返すスクリプト。結果は ready、pending、broken のいずれか
 	/// </summary>
-	private const string ImageReadyScript = """
+	private const string IMAGE_READY_SCRIPT = """
 		(() => {
 			const images = Array.from(document.images);
 			const localBroken = images.some((img) => {
@@ -67,12 +67,12 @@ internal sealed class PrintExportService : IDisposable
 	/// <summary>
 	/// 隠し WebView を載せる親。このサービスは親を破棄しない
 	/// </summary>
-	private readonly Control _owner;
+	private readonly Control OWNER;
 
 	/// <summary>
 	/// PDF と印刷の失敗を記録するログ。ダイアログの成否は結果でも返す
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// 画面外に置く印刷用 WebView。未作成、または破棄後は null。2 回目以降の要求で再利用する
@@ -96,8 +96,8 @@ internal sealed class PrintExportService : IDisposable
 	/// <param name="logger">出力失敗を記録するログ</param>
 	public PrintExportService(Control owner, Logger logger)
 	{
-		_owner  = owner;
-		_logger = logger;
+		OWNER  = owner;
+		LOGGER = logger;
 	}
 
 	// ==============================================
@@ -112,9 +112,9 @@ internal sealed class PrintExportService : IDisposable
 	public static PrintDocumentRequest ReadRequest(JsonElement paramsElement)
 	{
 		// 印刷する HTML。プロパティが null なら空文字
-		string html = paramsElement.GetProperty(BridgeProperty.Html).GetString() ?? string.Empty;
+		string html = paramsElement.GetProperty(BridgeProperty.HTML).GetString() ?? string.Empty;
 		// PDF の保存先。プロパティが無ければ空で、印刷ダイアログでは使わない
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -183,17 +183,17 @@ internal sealed class PrintExportService : IDisposable
 				};
 			}
 
-			_logger.Info(LogCategory.Export, "PDF を出力しました", new Dictionary<string, object?>
+			LOGGER.Info(LogCategory.EXPORT, "PDF を出力しました", new Dictionary<string, object?>
 			{
-				[LogProperty.FilePath] = fullPath,
+				[LogProperty.FILE_PATH] = fullPath,
 			});
 			return new ExportActionResult { Success = true };
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.Export, "PDF 出力に失敗しました", new Dictionary<string, object?>
+			LOGGER.Error(LogCategory.EXPORT, "PDF 出力に失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Error] = ex.Message,
+				[LogProperty.ERROR] = ex.Message,
 			});
 			// 読み込みや書き込みの例外。一時フォルダは finally で消す
 			return new ExportActionResult
@@ -240,9 +240,9 @@ internal sealed class PrintExportService : IDisposable
 				ReleaseStagedDirectory();
 			}
 
-			_logger.Error(LogCategory.Export, "印刷ダイアログの表示に失敗しました", new Dictionary<string, object?>
+			LOGGER.Error(LogCategory.EXPORT, "印刷ダイアログの表示に失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Error] = ex.Message,
+				[LogProperty.ERROR] = ex.Message,
 			});
 			// ダイアログを出せなかった失敗
 			return new ExportActionResult
@@ -271,7 +271,7 @@ internal sealed class PrintExportService : IDisposable
 		// 作った WebView があるときだけ親から外して破棄する。未作成では入らない
 		if (_view is not null)
 		{
-			_owner.Controls.Remove(_view);
+			OWNER.Controls.Remove(_view);
 			_view.Dispose();
 			_view = null;
 		}
@@ -301,10 +301,10 @@ internal sealed class PrintExportService : IDisposable
 		try
 		{
 			core.SetVirtualHostNameToFolderMapping(
-				PrintVirtualHost,
+				PRINT_VIRTUAL_HOST,
 				directory,
 				CoreWebView2HostResourceAccessKind.DenyCors);
-			await NavigateAsync(core, $"https://{PrintVirtualHost}/{PrintDocumentStaging.DocumentFileName}")
+			await NavigateAsync(core, $"https://{PRINT_VIRTUAL_HOST}/{PrintDocumentStaging.DOCUMENT_FILE_NAME}")
 				.ConfigureAwait(true);
 			await WaitForImagesAsync(core).ConfigureAwait(true);
 		}
@@ -354,7 +354,7 @@ internal sealed class PrintExportService : IDisposable
 			// 親の上外。単位は px
 			Top     = -2000,
 		};
-		_owner.Controls.Add(_view);
+		OWNER.Controls.Add(_view);
 
 		// 印刷用プロファイル。編集用とは別フォルダ
 		string userDataFolder = AppPaths.WebView2PrintUserDataDirectory;
@@ -426,7 +426,7 @@ internal sealed class PrintExportService : IDisposable
 		core.Navigate(uri);
 
 		// 30 秒で遷移待ちを打ち切るトークン
-		using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(LoadTimeoutSeconds));
+		using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(LOAD_TIMEOUT_SECONDS));
 		using (timeout.Token.Register(() =>
 			completed.TrySetException(new TimeoutException("印刷用ページの読み込みがタイムアウトしました。"))))
 		{
@@ -443,11 +443,11 @@ internal sealed class PrintExportService : IDisposable
 	private static async Task WaitForImagesAsync(CoreWebView2 core)
 	{
 		// 画像待ちの期限。単位は UTC。30 秒
-		DateTime deadline = DateTime.UtcNow.AddSeconds(LoadTimeoutSeconds);
+		DateTime deadline = DateTime.UtcNow.AddSeconds(LOAD_TIMEOUT_SECONDS);
 		while (true)
 		{
 			// スクリプトの戻り。JSON 文字列なので引用符が付くことがある
-			string status = await core.ExecuteScriptAsync(ImageReadyScript).ConfigureAwait(true);
+			string status = await core.ExecuteScriptAsync(IMAGE_READY_SCRIPT).ConfigureAwait(true);
 			// 引用符と空白を除いた ready、pending、broken
 			string token = status.Trim().Trim('"');
 			// すべての img が完了したので印刷へ進める
@@ -468,7 +468,7 @@ internal sealed class PrintExportService : IDisposable
 				throw new TimeoutException("印刷用ページの画像の読み込みがタイムアウトしました。");
 			}
 
-			await Task.Delay(ImagePollMilliseconds).ConfigureAwait(true);
+			await Task.Delay(IMAGE_POLL_MILLISECONDS).ConfigureAwait(true);
 		}
 	}
 
@@ -485,7 +485,7 @@ internal sealed class PrintExportService : IDisposable
 		}
 
 		core.SetVirtualHostNameToFolderMapping(
-			PrintVirtualHost,
+			PRINT_VIRTUAL_HOST,
 			_stagedDirectory,
 			CoreWebView2HostResourceAccessKind.DenyCors);
 	}
@@ -509,7 +509,7 @@ internal sealed class PrintExportService : IDisposable
 		// コピーする画像。配列でなければ空のまま返す
 		var media = new List<PrintMediaFile>();
 		// media が無い、または配列でないときは画像なし。どちらか一方でも入る
-		if (!paramsElement.TryGetProperty(BridgeProperty.Media, out JsonElement mediaElement)
+		if (!paramsElement.TryGetProperty(BridgeProperty.MEDIA, out JsonElement mediaElement)
 			|| mediaElement.ValueKind != JsonValueKind.Array)
 		{
 			return media;
@@ -524,11 +524,11 @@ internal sealed class PrintExportService : IDisposable
 			}
 
 			// フォルダ内のファイル名。無ければ空で後段が失敗にする
-			string name = item.TryGetProperty(BridgeProperty.Name, out JsonElement nameElement)
+			string name = item.TryGetProperty(BridgeProperty.NAME, out JsonElement nameElement)
 				? nameElement.GetString() ?? string.Empty
 				: string.Empty;
 			// コピー元の絶対パス。無ければ空で後段が失敗にする
-			string sourcePath = item.TryGetProperty(BridgeProperty.SourcePath, out JsonElement sourceElement)
+			string sourcePath = item.TryGetProperty(BridgeProperty.SOURCE_PATH, out JsonElement sourceElement)
 				? sourceElement.GetString() ?? string.Empty
 				: string.Empty;
 			// 欠けた項目も空文字のまま一覧へ載せ、コピー時に失敗させる

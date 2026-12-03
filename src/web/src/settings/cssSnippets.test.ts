@@ -3,12 +3,12 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { getCssSnippetsReloadStatus } from './cssSnippets';
+import { GetCssSnippetsReloadStatus } from './cssSnippets';
 
 describe('getCssSnippetsReloadStatus', () => {
 	it('ファイルが存在しても未有効なら有効なファイルがないことを表示する', () => {
 		// ファイルはあるが有効件数が 0 の再読み込み結果
-		const status = getCssSnippetsReloadStatus({
+		const STATUS = GetCssSnippetsReloadStatus({
 			// スニペットのディレクトリ。件数の文言には出ない
 			directoryPath: 'C:\\data\\snippets',
 			// 無効な 1 件だけ。有効なファイルはない
@@ -24,7 +24,7 @@ describe('getCssSnippetsReloadStatus', () => {
 			]
 		});
 
-		expect(status).toEqual({
+		expect(STATUS).toEqual({
 			// 有効なファイルが無いときの文言
 			message: 'CSSスニペットを再読み込みしました（有効なファイルはありません）。',
 			// 読み込み失敗ではない
@@ -34,7 +34,7 @@ describe('getCssSnippetsReloadStatus', () => {
 
 	it('有効なファイル数を表示する', () => {
 		// 有効 1 件、無効 1 件。文言は有効件数だけを出す
-		const status = getCssSnippetsReloadStatus({
+		const STATUS = GetCssSnippetsReloadStatus({
 			// スニペットのディレクトリ。文言には出ない
 			directoryPath: 'C:\\data\\snippets',
 			// 有効と無効が混ざる。数えるのは enabled が true の件
@@ -60,13 +60,13 @@ describe('getCssSnippetsReloadStatus', () => {
 			]
 		});
 
-		expect(status.message).toBe('CSSスニペットを再読み込みしました（有効 1件）。');
-		expect(status.isError).toBe(false);
+		expect(STATUS.message).toBe('CSSスニペットを再読み込みしました（有効 1件）。');
+		expect(STATUS.isError).toBe(false);
 	});
 
 	it('読み込みエラー件数をエラーとして表示する', () => {
 		// 有効だが読み込みに失敗した 1 件。エラー文言になる
-		const status = getCssSnippetsReloadStatus({
+		const STATUS = GetCssSnippetsReloadStatus({
 			// スニペットのディレクトリ。文言には出ない
 			directoryPath: 'C:\\data\\snippets',
 			// エラー付きの 1 件。有効でも本文は空
@@ -84,7 +84,7 @@ describe('getCssSnippetsReloadStatus', () => {
 			]
 		});
 
-		expect(status.message).toBe('CSSスニペットを再読み込みしました（1件の読み込みエラー）。');
-		expect(status.isError).toBe(true);
+		expect(STATUS.message).toBe('CSSスニペットを再読み込みしました（1件の読み込みエラー）。');
+		expect(STATUS.isError).toBe(true);
 	});
 });

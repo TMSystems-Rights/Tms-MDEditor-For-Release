@@ -18,17 +18,17 @@ internal sealed class SessionStore
 	/// <summary>
 	/// 読み書きを受け付ける schemaVersion。これ以外は保存も復元もしない
 	/// </summary>
-	public const int CurrentSchemaVersion = 1;
+	public const int CURRENT_SCHEMA_VERSION = 1;
 
 	/// <summary>
 	/// 読み書きの失敗を記録するログ。セッションファイルは所有しない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// session.json の置き場所を決める dataDir の読み元
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// ログと dataDir の読み元を受け取る。どちらもこのストアでは破棄しない
@@ -37,8 +37,8 @@ internal sealed class SessionStore
 	/// <param name="configStore">session.json を置く dataDir を持つ設定</param>
 	public SessionStore(Logger logger, ConfigStore configStore)
 	{
-		_logger      = logger;
-		_configStore = configStore;
+		LOGGER      = logger;
+		CONFIG_STORE = configStore;
 	}
 
 	/// <summary>
@@ -70,7 +70,7 @@ internal sealed class SessionStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.Session, "セッションを読み込めませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Warn(LogCategory.SESSION, "セッションを読み込めませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// 壊れていても起動は続け、新しいタブで始める失敗
 			return new SessionLoadResult
 			{
@@ -98,7 +98,7 @@ internal sealed class SessionStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.Session, "セッションを保存できませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Error(LogCategory.SESSION, "セッションを保存できませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// 検証失敗や書き込み失敗。既存ファイルは Validate の前なら残る
 			return new SessionSaveResult
 			{
@@ -117,7 +117,7 @@ internal sealed class SessionStore
 	private string GetSessionPath()
 	{
 		// キャッシュが null のときはブートストラップを読み直す。未ロードでもパスは決まる
-		string dataDir = _configStore.CachedDataDir ?? _configStore.GetDataDirInfo().DataDir;
+		string dataDir = CONFIG_STORE.CachedDataDir ?? CONFIG_STORE.GetDataDirInfo().DataDir;
 		return AppPaths.GetSessionPath(dataDir);
 	}
 
@@ -130,9 +130,9 @@ internal sealed class SessionStore
 	{
 		// オブジェクトであり、数値の schemaVersion が現行と一致するときだけ通過する。どれか一つが欠けても失敗にする
 		if (session.ValueKind != JsonValueKind.Object
-			|| !session.TryGetProperty(StoredJsonProperty.SchemaVersion, out JsonElement schemaVersion)
+			|| !session.TryGetProperty(StoredJsonProperty.SCHEMA_VERSION, out JsonElement schemaVersion)
 			|| schemaVersion.ValueKind != JsonValueKind.Number
-			|| schemaVersion.GetInt32() != CurrentSchemaVersion)
+			|| schemaVersion.GetInt32() != CURRENT_SCHEMA_VERSION)
 		{
 			throw new InvalidDataException("未対応または不正なセッション形式です。");
 		}

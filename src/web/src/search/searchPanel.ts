@@ -6,9 +6,9 @@
 import { EditorSelection, Facet, StateEffect, StateField, type Extension, type Transaction } from '@codemirror/state';
 import { SearchQuery, closeSearchPanel, getSearchQuery, openSearchPanel, replaceAll, replaceNext, search, searchPanelOpen, setSearchQuery } from '@codemirror/search';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type Panel, type ViewUpdate } from '@codemirror/view';
-import { countSearchMatches, findSearchMatchFromPosition, findSearchMatchFromRange, getRegularExpressionError, type SearchMatchDirection, type SearchMatchRange } from './searchLogic';
-import { calloutFoldField, isCalloutCollapsed, setCalloutFoldEffect } from '../livePreview/calloutFold';
-import { findCalloutContainingRange } from '../livePreview/lineDecorations';
+import { CountSearchMatches, FindSearchMatchFromPosition, FindSearchMatchFromRange, GetRegularExpressionError, type SearchMatchDirection, type SearchMatchRange } from './searchLogic';
+import { CALLOUT_FOLD_FIELD, IsCalloutCollapsed, SET_CALLOUT_FOLD_EFFECT } from '../livePreview/calloutFold';
+import { FindCalloutContainingRange } from '../livePreview/lineDecorations';
 import type { SearchSettings } from '../types/app';
 
 /**
@@ -26,11 +26,11 @@ type SearchBehaviorSettings = {
 };
 
 /** パネルを検索か置換のどちらで開くかを渡す effect */
-const setSearchPanelModeEffect     = StateEffect.define<SearchPanelMode>();
+const SET_SEARCH_PANEL_MODE_EFFECT     = StateEffect.define<SearchPanelMode>();
 /** CodeMirror 標準の一致へのスクロールを置き換える印。位置合わせはこちらの補正が行う */
-const noSearchScrollEffect         = StateEffect.define<void>();
+const NO_SEARCH_SCROLL_EFFECT          = StateEffect.define<void>();
 /** 検索で開いたコールアウトの開始位置を更新する effect。null は自動展開が無い */
-const setAutoExpandedCalloutEffect = StateEffect.define<number | null>({
+const SET_AUTO_EXPANDED_CALLOUT_EFFECT = StateEffect.define<number | null>({
 	/**
 	 * ドキュメント変更後も自動展開コールアウト位置を追従させる
 	 * @param value - コールアウト開始位置
@@ -40,7 +40,7 @@ const setAutoExpandedCalloutEffect = StateEffect.define<number | null>({
 	map: (value, changes) => (value === null ? null : changes.mapPos(value, 1))
 });
 /** いま強調する一致範囲を更新する effect。null は強調を消す */
-const setCurrentSearchMatchEffect  = StateEffect.define<SearchMatchRange | null>({
+const SET_CURRENT_SEARCH_MATCH_EFFECT  = StateEffect.define<SearchMatchRange | null>({
 	/**
 	 * ドキュメント変更後も検索一致範囲を可能な限り追従させる
 	 * @param value - 現在一致範囲
@@ -59,7 +59,7 @@ const setCurrentSearchMatchEffect  = StateEffect.define<SearchMatchRange | null>
 });
 
 /** スクロール補正の requestMeasure を、他の計測と区別するキー */
-const searchScrollCorrectionKey    = {};
+const SEARCH_SCROLL_CORRECTION_KEY = {};
 /** 一致をビューポート上端から何割の位置へ置くか */
 const SEARCH_SCROLL_VIEWPORT_RATIO = 0.35;
 /** 端に近すぎるときに再調整する余白（px） */
@@ -70,12 +70,12 @@ const SEARCH_SCROLL_FINE_ATTEMPTS  = 5;
 const SEARCH_SCROLL_DELAY_MS       = 35;
 
 /** 設定が無いときの検索挙動。移動後にコールアウトは閉じ直さない */
-const defaultSearchBehaviorSettings: SearchBehaviorSettings = {
+const DEFAULT_SEARCH_BEHAVIOR_SETTINGS: SearchBehaviorSettings = {
 	restoreCalloutFoldStateOnMove: false
 };
 
 /** エディタへ渡した検索設定を、パネルが読む形へ揃える */
-const searchBehaviorSettingsFacet = Facet.define<SearchSettings | undefined, SearchBehaviorSettings>({
+const SEARCH_BEHAVIOR_SETTINGS_FACET = Facet.define<SearchSettings | undefined, SearchBehaviorSettings>({
 	/**
 	 * 検索挙動設定を統合する
 	 * @param values - 設定値
@@ -83,15 +83,15 @@ const searchBehaviorSettingsFacet = Facet.define<SearchSettings | undefined, Sea
 	 */
 	combine(values: readonly (SearchSettings | undefined)[]): SearchBehaviorSettings {
 		// 最後に渡された設定。未設定だけなら undefined で既定の折り戻しを使う
-		const latest = [...values].reverse().find((value) => value);
+		const LATEST = [...values].reverse().find((value) => value);
 		return {
-			restoreCalloutFoldStateOnMove: latest?.restoreCalloutFoldStateOnMove ?? defaultSearchBehaviorSettings.restoreCalloutFoldStateOnMove
+			restoreCalloutFoldStateOnMove: LATEST?.restoreCalloutFoldStateOnMove ?? DEFAULT_SEARCH_BEHAVIOR_SETTINGS.restoreCalloutFoldStateOnMove
 		};
 	}
 });
 
 /** いまの一致に付ける装飾。標準の検索ハイライトとは別に出す */
-const currentSearchMatchDecoration = Decoration.mark({
+const CURRENT_SEARCH_MATCH_DECORATION = Decoration.mark({
 	class: 'cm-searchMatch cm-searchMatch-selected tms-mde-search-current-match'
 });
 
@@ -122,7 +122,7 @@ type SearchScrollTarget = SearchMatchRange | null;
 type SearchScrollCancelCheck = () => boolean;
 
 /** パネルが検索か置換かを保持する状態 */
-const searchPanelModeField = StateField.define<SearchPanelMode>({
+const SEARCH_PANEL_MODE_FIELD = StateField.define<SearchPanelMode>({
 	/**
 	 * 検索モードの初期値を返す
 	 * @returns 初期モード
@@ -135,10 +135,10 @@ const searchPanelModeField = StateField.define<SearchPanelMode>({
 	 * @returns 更新後のモード
 	 */
 	update: (value: SearchPanelMode, transaction: Transaction) => {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// パネルを検索か置換のどちらで開くか。この effect が無ければ今のモードを残す
-			if (effect.is(setSearchPanelModeEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_SEARCH_PANEL_MODE_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -147,7 +147,7 @@ const searchPanelModeField = StateField.define<SearchPanelMode>({
 });
 
 /** 検索移動で開いたコールアウトの開始位置。閉じ直すときに使う */
-const autoExpandedCalloutField = StateField.define<number | null>({
+const AUTO_EXPANDED_CALLOUT_FIELD = StateField.define<number | null>({
 	/**
 	 * 検索移動で自動展開したコールアウト位置の初期値を返す
 	 * @returns コールアウト開始位置
@@ -163,10 +163,10 @@ const autoExpandedCalloutField = StateField.define<number | null>({
 		// 文書変更後の開始位置。未展開の null は追従させず null のまま
 		let nextValue = transaction.docChanged && value !== null ? transaction.changes.mapPos(value, 1) : value;
 
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 自動展開の指定。null は展開が無い。文書追従より後に来た指定が残る
-			if (effect.is(setAutoExpandedCalloutEffect)) {
-				nextValue = effect.value;
+			if (EFFECT.is(SET_AUTO_EXPANDED_CALLOUT_EFFECT)) {
+				nextValue = EFFECT.value;
 			}
 		}
 
@@ -175,7 +175,7 @@ const autoExpandedCalloutField = StateField.define<number | null>({
 });
 
 /** いまの一致範囲。文書編集後も追従する */
-const currentSearchMatchField = StateField.define<SearchMatchRange | null>({
+const CURRENT_SEARCH_MATCH_FIELD = StateField.define<SearchMatchRange | null>({
 	/**
 	 * 現在の検索一致範囲の初期値を返す
 	 * @returns 初期一致範囲
@@ -199,15 +199,15 @@ const currentSearchMatchField = StateField.define<SearchMatchRange | null>({
 				}
 				: value;
 
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 検索文字列が変わった。古い一致は捨てる
-			if (effect.is(setSearchQuery)) {
+			if (EFFECT.is(setSearchQuery)) {
 				nextValue = null;
 			}
 
 			// 明示の現在一致。同じトランザクションでクエリも変わったときはこちらが後に残る
-			if (effect.is(setCurrentSearchMatchEffect)) {
-				nextValue = effect.value;
+			if (EFFECT.is(SET_CURRENT_SEARCH_MATCH_EFFECT)) {
+				nextValue = EFFECT.value;
 			}
 		}
 
@@ -218,7 +218,7 @@ const currentSearchMatchField = StateField.define<SearchMatchRange | null>({
 	 * @param field - 状態フィールド
 	 * @returns デコレーション拡張
 	 */
-	provide: (field) => EditorView.decorations.from(field, (match): DecorationSet => (match && match.from < match.to ? Decoration.set([currentSearchMatchDecoration.range(match.from, match.to)]) : Decoration.none))
+	provide: (field) => EditorView.decorations.from(field, (match): DecorationSet => (match && match.from < match.to ? Decoration.set([CURRENT_SEARCH_MATCH_DECORATION.range(match.from, match.to)]) : Decoration.none))
 });
 
 /**
@@ -226,14 +226,14 @@ const currentSearchMatchField = StateField.define<SearchMatchRange | null>({
  * @param view - エディタビュー
  * @returns コマンド処理結果
  */
-export function openFindPanel(view: EditorView): boolean {
+export function OpenFindPanel(view: EditorView): boolean {
 	// パネルを開く前に検索モードへする。開く処理がモードを読む
-	view.dispatch({ effects: setSearchPanelModeEffect.of('find') });
+	view.dispatch({ effects: SET_SEARCH_PANEL_MODE_EFFECT.of('find') });
 	// パネルを開けたか。false でもモードは検索のままにする
-	const handled = openSearchPanel(view);
+	const HANDLED = openSearchPanel(view);
 	// 開いた後も検索モードを維持する。開く処理がモードを変えても戻す
-	view.dispatch({ effects: setSearchPanelModeEffect.of('find') });
-	return handled;
+	view.dispatch({ effects: SET_SEARCH_PANEL_MODE_EFFECT.of('find') });
+	return HANDLED;
 }
 
 /**
@@ -241,14 +241,14 @@ export function openFindPanel(view: EditorView): boolean {
  * @param view - エディタビュー
  * @returns コマンド処理結果
  */
-export function openReplacePanel(view: EditorView): boolean {
+export function OpenReplacePanel(view: EditorView): boolean {
 	// パネルを開く前に置換モードへする。開く処理がモードを読む
-	view.dispatch({ effects: setSearchPanelModeEffect.of('replace') });
+	view.dispatch({ effects: SET_SEARCH_PANEL_MODE_EFFECT.of('replace') });
 	// パネルを開けたか。false でもモードは置換のままにする
-	const handled = openSearchPanel(view);
+	const HANDLED = openSearchPanel(view);
 	// 開いた後も置換モードを維持する
-	view.dispatch({ effects: setSearchPanelModeEffect.of('replace') });
-	return handled;
+	view.dispatch({ effects: SET_SEARCH_PANEL_MODE_EFFECT.of('replace') });
+	return HANDLED;
 }
 
 /**
@@ -256,13 +256,13 @@ export function openReplacePanel(view: EditorView): boolean {
  * @param view - エディタビュー
  * @returns 閉じた場合 true
  */
-export function closeOpenSearchPanel(view: EditorView): boolean {
+export function CloseOpenSearchPanel(view: EditorView): boolean {
 	// パネルが閉じていれば、一致解除も閉じる処理もしない
 	if (!searchPanelOpen(view.state)) {
 		return false;
 	}
 
-	clearCurrentSearchMatch(view);
+	ClearCurrentSearchMatch(view);
 	return closeSearchPanel(view);
 }
 
@@ -272,18 +272,18 @@ export function closeOpenSearchPanel(view: EditorView): boolean {
  * @param direction - 検索方向
  * @returns 移動した場合 true
  */
-export function moveToSearchMatch(view: EditorView, direction: SearchMatchDirection): boolean {
+export function MoveToSearchMatch(view: EditorView, direction: SearchMatchDirection): boolean {
 	// いまの検索条件。無効なら移動先は無い
-	const query = getSearchQuery(view.state);
+	const QUERY = getSearchQuery(view.state);
 	// 現在の一致から見た隣。一致が無ければ null
-	const match = findSearchMatchFromRange(view.state, query, view.state.field(currentSearchMatchField), direction);
+	const MATCH = FindSearchMatchFromRange(view.state, QUERY, view.state.field(CURRENT_SEARCH_MATCH_FIELD), direction);
 	// 隣が無い。ハイライトを外して移動しない
-	if (!match) {
-		clearCurrentSearchMatch(view);
+	if (!MATCH) {
+		ClearCurrentSearchMatch(view);
 		return false;
 	}
 
-	setCurrentSearchMatch(view, match);
+	SetCurrentSearchMatch(view, MATCH);
 	return true;
 }
 
@@ -295,15 +295,15 @@ export function moveToSearchMatch(view: EditorView, direction: SearchMatchDirect
  * @param direction - 検索方向
  * @returns 移動先がある場合 true
  */
-function setSearchQueryAndMoveFromPosition(view: EditorView, query: SearchQuery, position: number, direction: SearchMatchDirection): boolean {
+function SetSearchQueryAndMoveFromPosition(view: EditorView, query: SearchQuery, position: number, direction: SearchMatchDirection): boolean {
 	// 基準位置から見た移動先。無ければ null
-	const match = findSearchMatchFromPosition(view.state, query, position, direction);
+	const MATCH = FindSearchMatchFromPosition(view.state, query, position, direction);
 	// 移動先が無い。条件だけ更新し、一致表示は外す
-	if (!match) {
+	if (!MATCH) {
 		// 条件の更新と一致解除を同じトランザクションにする
 		view.dispatch({
 			// 新しい条件と、一致を消す印
-			effects: [setSearchQuery.of(query), ...getClearSearchEffects(view)]
+			effects: [setSearchQuery.of(query), ...GetClearSearchEffects(view)]
 		});
 		return false;
 	}
@@ -311,9 +311,9 @@ function setSearchQueryAndMoveFromPosition(view: EditorView, query: SearchQuery,
 	// 条件更新と一致への移動を同じトランザクションにする
 	view.dispatch({
 		// 新しい条件と、一致を出す印
-		effects: [setSearchQuery.of(query), ...getSearchMatchEffects(view, match)],
+		effects: [setSearchQuery.of(query), ...GetSearchMatchEffects(view, MATCH)],
 		// 実選択は一致の先頭の空キャレット。範囲選択にはしない
-		selection: EditorSelection.cursor(match.from),
+		selection: EditorSelection.cursor(MATCH.from),
 		// 検索移動であることを示す userEvent
 		userEvent: 'select.search'
 	});
@@ -325,11 +325,11 @@ function setSearchQueryAndMoveFromPosition(view: EditorView, query: SearchQuery,
  * @param view - エディタビュー
  * @param match - 検索一致範囲
  */
-function setCurrentSearchMatch(view: EditorView, match: SearchMatchRange): void {
+function SetCurrentSearchMatch(view: EditorView, match: SearchMatchRange): void {
 	// 一致の表示と、実選択を先頭へ畳む更新
 	view.dispatch({
 		// コールアウト展開と現在一致の印
-		effects: getSearchMatchEffects(view, match),
+		effects: GetSearchMatchEffects(view, match),
 		// 実選択は一致の先頭。範囲はハイライト側が持つ
 		selection: EditorSelection.cursor(match.from),
 		// 検索移動であることを示す userEvent
@@ -343,30 +343,30 @@ function setCurrentSearchMatch(view: EditorView, match: SearchMatchRange): void 
  * @param match - 検索一致範囲
  * @returns 検索一致反映 Effect
  */
-function getSearchMatchEffects(view: EditorView, match: SearchMatchRange): StateEffect<unknown>[] {
+function GetSearchMatchEffects(view: EditorView, match: SearchMatchRange): StateEffect<unknown>[] {
 	// この移動で足す印。空のまま返すことはない
-	const effects: StateEffect<unknown>[] = [];
+	const EFFECTS: StateEffect<unknown>[]   = [];
 	// 検索の折りたたみ挙動。移動のたびに折りを戻すかが入る
-	const settings                        = view.state.facet(searchBehaviorSettingsFacet);
+	const SETTINGS                          = view.state.facet(SEARCH_BEHAVIOR_SETTINGS_FACET);
 	// 移動のたびに、検索で開いたコールアウトを閉じ直すか
-	const shouldRestoreCalloutFoldState   = settings.restoreCalloutFoldStateOnMove;
+	const SHOULD_RESTORE_CALLOUT_FOLD_STATE = SETTINGS.restoreCalloutFoldStateOnMove;
 	// 検索で開いたコールアウトの開始位置。開いていなければ null
-	const autoExpandedCalloutFrom         = view.state.field(autoExpandedCalloutField, false) ?? null;
+	const AUTO_EXPANDED_CALLOUT_FROM        = view.state.field(AUTO_EXPANDED_CALLOUT_FIELD, false) ?? null;
 	// 一致を含むコールアウト。外なら null
-	const targetCallout                   = findCalloutContainingRange(view.state, match.from, match.to);
+	const TARGET_CALLOUT                    = FindCalloutContainingRange(view.state, match.from, match.to);
 	// 一致先コールアウトの開始位置。外なら null
-	const targetCalloutFrom               = targetCallout?.calloutFrom ?? null;
+	const TARGET_CALLOUT_FROM               = TARGET_CALLOUT?.calloutFrom ?? null;
 
 	// 戻す設定があり、開いたコールアウトと一致先が同じときだけその位置を維持する。どちらか一方では null
-	let nextAutoExpandedCalloutFrom: number | null = shouldRestoreCalloutFoldState && autoExpandedCalloutFrom === targetCalloutFrom ? autoExpandedCalloutFrom : null;
+	let nextAutoExpandedCalloutFrom: number | null = SHOULD_RESTORE_CALLOUT_FOLD_STATE && AUTO_EXPANDED_CALLOUT_FROM === TARGET_CALLOUT_FROM ? AUTO_EXPANDED_CALLOUT_FROM : null;
 
 	// 戻す設定があり、別のコールアウトを開いたまま。三つ揃わないときは閉じ直さない
-	if (shouldRestoreCalloutFoldState && autoExpandedCalloutFrom !== null && autoExpandedCalloutFrom !== targetCalloutFrom) {
+	if (SHOULD_RESTORE_CALLOUT_FOLD_STATE && AUTO_EXPANDED_CALLOUT_FROM !== null && AUTO_EXPANDED_CALLOUT_FROM !== TARGET_CALLOUT_FROM) {
 		// 前に開いたコールアウトを閉じる
-		effects.push(
-			setCalloutFoldEffect.of({
+		EFFECTS.push(
+			SET_CALLOUT_FOLD_EFFECT.of({
 				// 閉じるコールアウトの開始位置
-				from: autoExpandedCalloutFrom,
+				from: AUTO_EXPANDED_CALLOUT_FROM,
 				// 折りたたむ
 				collapsed: true
 			})
@@ -374,26 +374,26 @@ function getSearchMatchEffects(view: EditorView, match: SearchMatchRange): State
 	}
 
 	// 一致先のコールアウトがあり、かつ折りたたまれている。どちらか一方では開かない
-	if (targetCallout && isTargetCalloutCollapsed(view, targetCallout)) {
+	if (TARGET_CALLOUT && IsTargetCalloutCollapsed(view, TARGET_CALLOUT)) {
 		// 一致が見えるよう、そのコールアウトを開く
-		effects.push(
-			setCalloutFoldEffect.of({
+		EFFECTS.push(
+			SET_CALLOUT_FOLD_EFFECT.of({
 				// 開くコールアウトの開始位置
-				from: targetCallout.calloutFrom,
+				from: TARGET_CALLOUT.calloutFrom,
 				// 展開する
 				collapsed: false
 			})
 		);
-		nextAutoExpandedCalloutFrom = shouldRestoreCalloutFoldState ? targetCallout.calloutFrom : null;
+		nextAutoExpandedCalloutFrom = SHOULD_RESTORE_CALLOUT_FOLD_STATE ? TARGET_CALLOUT.calloutFrom : null;
 	}
 
 	// 検索で開いた位置の記録が変わるときだけ更新する
-	if (nextAutoExpandedCalloutFrom !== autoExpandedCalloutFrom) {
-		effects.push(setAutoExpandedCalloutEffect.of(nextAutoExpandedCalloutFrom));
+	if (nextAutoExpandedCalloutFrom !== AUTO_EXPANDED_CALLOUT_FROM) {
+		EFFECTS.push(SET_AUTO_EXPANDED_CALLOUT_EFFECT.of(nextAutoExpandedCalloutFrom));
 	}
 
-	effects.push(setCurrentSearchMatchEffect.of(match));
-	return effects;
+	EFFECTS.push(SET_CURRENT_SEARCH_MATCH_EFFECT.of(match));
+	return EFFECTS;
 }
 
 /**
@@ -401,21 +401,21 @@ function getSearchMatchEffects(view: EditorView, match: SearchMatchRange): State
  * @param view - エディタビュー
  * @returns 検索一致解除 Effect
  */
-function getClearSearchEffects(view: EditorView): StateEffect<unknown>[] {
+function GetClearSearchEffects(view: EditorView): StateEffect<unknown>[] {
 	// 一致を消すときに足す印
-	const effects: StateEffect<unknown>[] = [];
+	const EFFECTS: StateEffect<unknown>[] = [];
 	// 折りを戻す設定
-	const settings                        = view.state.facet(searchBehaviorSettingsFacet);
+	const SETTINGS                        = view.state.facet(SEARCH_BEHAVIOR_SETTINGS_FACET);
 	// 検索で開いたコールアウトの開始位置。無ければ null
-	const autoExpandedCalloutFrom         = view.state.field(autoExpandedCalloutField, false) ?? null;
+	const AUTO_EXPANDED_CALLOUT_FROM      = view.state.field(AUTO_EXPANDED_CALLOUT_FIELD, false) ?? null;
 
 	// 戻す設定があり、開いたコールアウトがある。どちらか一方では閉じ直さない
-	if (settings.restoreCalloutFoldStateOnMove && autoExpandedCalloutFrom !== null) {
+	if (SETTINGS.restoreCalloutFoldStateOnMove && AUTO_EXPANDED_CALLOUT_FROM !== null) {
 		// 検索で開いたコールアウトを閉じる
-		effects.push(
-			setCalloutFoldEffect.of({
+		EFFECTS.push(
+			SET_CALLOUT_FOLD_EFFECT.of({
 				// 閉じるコールアウトの開始位置
-				from: autoExpandedCalloutFrom,
+				from: AUTO_EXPANDED_CALLOUT_FROM,
 				// 折りたたむ
 				collapsed: true
 			})
@@ -423,12 +423,12 @@ function getClearSearchEffects(view: EditorView): StateEffect<unknown>[] {
 	}
 
 	// 開いた記録が残っている。設定に関係なく記録自体は消す
-	if (autoExpandedCalloutFrom !== null) {
-		effects.push(setAutoExpandedCalloutEffect.of(null));
+	if (AUTO_EXPANDED_CALLOUT_FROM !== null) {
+		EFFECTS.push(SET_AUTO_EXPANDED_CALLOUT_EFFECT.of(null));
 	}
 
-	effects.push(setCurrentSearchMatchEffect.of(null));
-	return effects;
+	EFFECTS.push(SET_CURRENT_SEARCH_MATCH_EFFECT.of(null));
+	return EFFECTS;
 }
 
 /**
@@ -437,18 +437,18 @@ function getClearSearchEffects(view: EditorView): StateEffect<unknown>[] {
  * @param callout - コールアウト情報
  * @returns 折りたたみ中なら true
  */
-function isTargetCalloutCollapsed(view: EditorView, callout: { calloutFrom: number; foldDefault: 'none' | 'collapsed' | 'expanded' }): boolean {
+function IsTargetCalloutCollapsed(view: EditorView, callout: { calloutFrom: number; foldDefault: 'none' | 'collapsed' | 'expanded' }): boolean {
 	// 折りたたみの上書き。フィールドが無ければ空で、既定の折りだけを見る
-	const overrides = view.state.field(calloutFoldField, false) ?? new Map<number, boolean>();
-	return isCalloutCollapsed(overrides, callout.calloutFrom, callout.foldDefault);
+	const OVERRIDES = view.state.field(CALLOUT_FOLD_FIELD, false) ?? new Map<number, boolean>();
+	return IsCalloutCollapsed(OVERRIDES, callout.calloutFrom, callout.foldDefault);
 }
 
 /**
  * 現在の検索一致範囲をクリアする
  * @param view - エディタビュー
  */
-function clearCurrentSearchMatch(view: EditorView): void {
-	view.dispatch({ effects: getClearSearchEffects(view) });
+function ClearCurrentSearchMatch(view: EditorView): void {
+	view.dispatch({ effects: GetClearSearchEffects(view) });
 }
 
 /**
@@ -457,7 +457,7 @@ function clearCurrentSearchMatch(view: EditorView): void {
  * @param right - 比較対象
  * @returns 同じ場合 true
  */
-function isSameSearchScrollTarget(left: SearchScrollTarget, right: SearchScrollTarget): boolean {
+function IsSameSearchScrollTarget(left: SearchScrollTarget, right: SearchScrollTarget): boolean {
 	// どちらかが一致なし。両方 null のときだけ同じとみなす
 	if (!left || !right) {
 		return left === right;
@@ -472,8 +472,8 @@ function isSameSearchScrollTarget(left: SearchScrollTarget, right: SearchScrollT
  * @param target - スクロール対象
  * @returns 有効な対象の場合 true
  */
-function isActiveSearchScrollTarget(view: EditorView, target: SearchScrollTarget): boolean {
-	return isSameSearchScrollTarget(view.state.field(currentSearchMatchField), target);
+function IsActiveSearchScrollTarget(view: EditorView, target: SearchScrollTarget): boolean {
+	return IsSameSearchScrollTarget(view.state.field(CURRENT_SEARCH_MATCH_FIELD), target);
 }
 
 /**
@@ -481,27 +481,27 @@ function isActiveSearchScrollTarget(view: EditorView, target: SearchScrollTarget
  * @param view - エディタビュー
  * @returns 座標。未描画の場合 null
  */
-function getCurrentSearchMatchRect(view: EditorView): SearchScrollTargetRect | null {
+function GetCurrentSearchMatchRect(view: EditorView): SearchScrollTargetRect | null {
 	// 現在一致のハイライト要素。未描画なら null
-	const element = view.dom.querySelector('.tms-mde-search-current-match');
+	const ELEMENT = view.dom.querySelector('.tms-mde-search-current-match');
 	// 要素が無い、または HTML 要素ではない
-	if (!(element instanceof HTMLElement)) {
+	if (!(ELEMENT instanceof HTMLElement)) {
 		return null;
 	}
 
 	// 画面上の矩形。幅も高さも 0 なら未描画
-	const rect = element.getBoundingClientRect();
+	const RECT = ELEMENT.getBoundingClientRect();
 	// 幅も高さも 0。どちらか一方でも大きさがあれば座標として使う
-	if (rect.height <= 0 && rect.width <= 0) {
+	if (RECT.height <= 0 && RECT.width <= 0) {
 		return null;
 	}
 
 	// スクロール補正に使う縦範囲
 	return {
 		// 上端。単位は CSS ピクセル
-		top: rect.top,
+		top: RECT.top,
 		// 下端。単位は CSS ピクセル
-		bottom: rect.bottom
+		bottom: RECT.bottom
 	};
 }
 
@@ -510,18 +510,18 @@ function getCurrentSearchMatchRect(view: EditorView): SearchScrollTargetRect | n
  * @param view - エディタビュー
  * @returns 座標。取得不可の場合 null
  */
-function getSearchCursorRect(view: EditorView): SearchScrollTargetRect | null {
+function GetSearchCursorRect(view: EditorView): SearchScrollTargetRect | null {
 	// 主選択。ハイライトが無いときの座標の基準
-	const selection = view.state.selection.main;
+	const SELECTION = view.state.selection.main;
 	// 選択開始、終了、head の順で画面座標を試す。どれも無ければ null
-	const coords    = view.coordsAtPos(selection.from, 1) ?? view.coordsAtPos(selection.to, -1) ?? view.coordsAtPos(selection.head);
+	const COORDS    = view.coordsAtPos(SELECTION.from, 1) ?? view.coordsAtPos(SELECTION.to, -1) ?? view.coordsAtPos(SELECTION.head);
 
-	return coords
+	return COORDS
 		? {
 			// 上端。単位は CSS ピクセル
-			top: coords.top,
+			top: COORDS.top,
 			// 下端。単位は CSS ピクセル
-			bottom: coords.bottom
+			bottom: COORDS.bottom
 		}
 		: null;
 }
@@ -531,31 +531,31 @@ function getSearchCursorRect(view: EditorView): SearchScrollTargetRect | null {
  * @param view - エディタビュー
  * @returns 置換した場合 true
  */
-function replaceCurrentSearchMatch(view: EditorView): boolean {
+function ReplaceCurrentSearchMatch(view: EditorView): boolean {
 	// いまハイライトしている一致。無ければ null で置換コマンドに任せる
-	const current = view.state.field(currentSearchMatchField);
+	const CURRENT = view.state.field(CURRENT_SEARCH_MATCH_FIELD);
 	// 独自ハイライトがあるときだけ、置換前にその範囲を実選択へ戻す
-	if (current) {
+	if (CURRENT) {
 		view.dispatch({
-			effects: setCurrentSearchMatchEffect.of(null),
-			selection: EditorSelection.single(current.from, current.to)
+			effects: SET_CURRENT_SEARCH_MATCH_EFFECT.of(null),
+			selection: EditorSelection.single(CURRENT.from, CURRENT.to)
 		});
 	}
 
 	// 次の一致を置換できたか。できなければハイライトは付け直さない
-	const handled = replaceNext(view);
+	const HANDLED = replaceNext(view);
 	// 置換できなかった
-	if (!handled) {
+	if (!HANDLED) {
 		return false;
 	}
 
 	// 置換後の主選択。空なら次のハイライトは付けない
-	const selection = view.state.selection.main;
+	const SELECTION = view.state.selection.main;
 	// 置換結果が範囲選択のときだけ、それを現在一致にする
-	if (!selection.empty) {
-		setCurrentSearchMatch(view, {
-			from: selection.from,
-			to: selection.to
+	if (!SELECTION.empty) {
+		SetCurrentSearchMatch(view, {
+			from: SELECTION.from,
+			to: SELECTION.to
 		});
 	}
 
@@ -567,15 +567,15 @@ function replaceCurrentSearchMatch(view: EditorView): boolean {
  * @param view - エディタビュー
  * @returns 置換した場合 true
  */
-function replaceAllSearchMatches(view: EditorView): boolean {
+function ReplaceAllSearchMatches(view: EditorView): boolean {
 	// すべて置換できたか。できなければハイライトは残す
-	const handled = replaceAll(view);
+	const HANDLED = replaceAll(view);
 	// 置換できたときだけ現在一致を消す
-	if (handled) {
-		clearCurrentSearchMatch(view);
+	if (HANDLED) {
+		ClearCurrentSearchMatch(view);
 	}
 
-	return handled;
+	return HANDLED;
 }
 
 /**
@@ -584,39 +584,39 @@ function replaceAllSearchMatches(view: EditorView): boolean {
  * @param target - スクロール対象
  * @param isCanceled - キャンセル判定
  */
-function scrollSearchSelectionIntoView(view: EditorView, target: SearchScrollTarget, isCanceled: SearchScrollCancelCheck): void {
+function ScrollSearchSelectionIntoView(view: EditorView, target: SearchScrollTarget, isCanceled: SearchScrollCancelCheck): void {
 	// より新しい移動で無効、または対象がもう現在一致ではない。どちらかならスクロールしない
-	if (isCanceled() || !isActiveSearchScrollTarget(view, target)) {
+	if (isCanceled() || !IsActiveSearchScrollTarget(view, target)) {
 		return;
 	}
 
 	// エディタのスクロール領域
-	const scroller = view.scrollDOM;
+	const SCROLLER = view.scrollDOM;
 	// DOM から外れている、または高さが 0。どちらかなら測れない
-	if (!scroller.isConnected || scroller.clientHeight <= 0) {
+	if (!SCROLLER.isConnected || SCROLLER.clientHeight <= 0) {
 		return;
 	}
 
 	// 主選択。現在一致が無いときの位置
-	const selection     = view.state.selection.main;
+	const SELECTION      = view.state.selection.main;
 	// いまの一致。無ければ選択位置へスクロールする
-	const currentMatch  = view.state.field(currentSearchMatchField);
+	const CURRENT_MATCH  = view.state.field(CURRENT_SEARCH_MATCH_FIELD);
 	// 行塊を取る文書位置。一致が無ければ選択の開始
-	const scrollPos     = currentMatch?.from ?? selection.from;
+	const SCROLL_POS     = CURRENT_MATCH?.from ?? SELECTION.from;
 	// その位置の行塊。上端が scrollTop の基準
-	const lineBlock     = view.lineBlockAt(scrollPos);
+	const LINE_BLOCK     = view.lineBlockAt(SCROLL_POS);
 	// 上端から下げる量。可視高さの 35%。単位は CSS ピクセル
-	const viewportShift = scroller.clientHeight * SEARCH_SCROLL_VIEWPORT_RATIO;
+	const VIEWPORT_SHIFT = SCROLLER.clientHeight * SEARCH_SCROLL_VIEWPORT_RATIO;
 	// これ以上動かせない scrollTop。内容が高さ以下なら 0
-	const maxScrollTop  = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+	const MAX_SCROLL_TOP = Math.max(0, SCROLLER.scrollHeight - SCROLLER.clientHeight);
 	// 余白を引いて 0 から下端までに収めた scrollTop
-	const targetTop     = Math.min(Math.max(0, lineBlock.top - viewportShift), maxScrollTop);
+	const TARGET_TOP     = Math.min(Math.max(0, LINE_BLOCK.top - VIEWPORT_SHIFT), MAX_SCROLL_TOP);
 
-	scroller.scrollTop = targetTop;
+	SCROLLER.scrollTop = TARGET_TOP;
 	view.requestMeasure();
 	requestAnimationFrame(() => {
 		requestAnimationFrame(() => {
-			correctSearchScrollFromDom(view, target, isCanceled);
+			CorrectSearchScrollFromDom(view, target, isCanceled);
 		});
 	});
 }
@@ -628,14 +628,14 @@ function scrollSearchSelectionIntoView(view: EditorView, target: SearchScrollTar
  * @param isCanceled - キャンセル判定
  * @param attempts - 残り試行回数
  */
-function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget, isCanceled: SearchScrollCancelCheck, attempts = SEARCH_SCROLL_FINE_ATTEMPTS): void {
+function CorrectSearchScrollFromDom(view: EditorView, target: SearchScrollTarget, isCanceled: SearchScrollCancelCheck, attempts = SEARCH_SCROLL_FINE_ATTEMPTS): void {
 	// より新しい移動で無効、または対象がもう現在一致ではない。どちらかなら測らない
-	if (isCanceled() || !isActiveSearchScrollTarget(view, target)) {
+	if (isCanceled() || !IsActiveSearchScrollTarget(view, target)) {
 		return;
 	}
 
 	view.requestMeasure<SearchScrollCorrectionMeasure>({
-		key: searchScrollCorrectionKey,
+		key: SEARCH_SCROLL_CORRECTION_KEY,
 		/**
 		 * 選択位置の実 DOM 座標から追加スクロール量を計算する
 		 * @param measuredView - エディタビュー
@@ -643,7 +643,7 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 		 */
 		read(measuredView) {
 			// 計測の時点で無効、または対象が変わった。どちらかなら動かさない
-			if (isCanceled() || !isActiveSearchScrollTarget(measuredView, target)) {
+			if (isCanceled() || !IsActiveSearchScrollTarget(measuredView, target)) {
 				// 追加スクロールはせず、再計測もしない
 				return {
 					// 足す scrollTop。単位は CSS ピクセル。0 は動かさない
@@ -654,9 +654,9 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 			}
 
 			// エディタのスクロール領域
-			const scroller = measuredView.scrollDOM;
+			const SCROLLER = measuredView.scrollDOM;
 			// DOM から外れている、または高さが 0。どちらかなら座標が無い
-			if (!scroller.isConnected || scroller.clientHeight <= 0) {
+			if (!SCROLLER.isConnected || SCROLLER.clientHeight <= 0) {
 				return {
 					delta: 0,
 					needsRetry: false
@@ -664,9 +664,9 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 			}
 
 			// ハイライトの矩形。未描画ならカーソル座標。どちらも無ければ null
-			const rect = getCurrentSearchMatchRect(measuredView) ?? getSearchCursorRect(measuredView);
+			const RECT = GetCurrentSearchMatchRect(measuredView) ?? GetSearchCursorRect(measuredView);
 			// まだ描画されていない。残り試行があるときだけもう一度測る
-			if (!rect) {
+			if (!RECT) {
 				return {
 					delta: 0,
 					// 初回以外が残っているときだけ再計測する
@@ -675,17 +675,17 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 			}
 
 			// スクロール領域の画面上の矩形
-			const scrollerRect = scroller.getBoundingClientRect();
+			const SCROLLER_RECT = SCROLLER.getBoundingClientRect();
 			// これより上には置かない上端。余白は 24px
-			const topLimit     = scrollerRect.top + SEARCH_SCROLL_MARGIN_PX;
+			const TOP_LIMIT     = SCROLLER_RECT.top + SEARCH_SCROLL_MARGIN_PX;
 			// これより下にはみ出さない下端。余白は 24px
-			const bottomLimit  = scrollerRect.bottom - SEARCH_SCROLL_MARGIN_PX;
+			const BOTTOM_LIMIT  = SCROLLER_RECT.bottom - SEARCH_SCROLL_MARGIN_PX;
 			// 一致の上端を置きたい画面位置。可視高さの 35%
-			const desiredTop   = scrollerRect.top + scroller.clientHeight * SEARCH_SCROLL_VIEWPORT_RATIO;
+			const DESIRED_TOP   = SCROLLER_RECT.top + SCROLLER.clientHeight * SEARCH_SCROLL_VIEWPORT_RATIO;
 			// 目標との差。正なら下へ動かす。単位は CSS ピクセル
-			const delta        = rect.top - desiredTop;
+			const DELTA         = RECT.top - DESIRED_TOP;
 			// 差が 4px 以内で、かつ上下の余白にも収まっている。片方でも欠ければ動かす
-			if (Math.abs(delta) <= 4 && rect.top >= topLimit && rect.bottom <= bottomLimit) {
+			if (Math.abs(DELTA) <= 4 && RECT.top >= TOP_LIMIT && RECT.bottom <= BOTTOM_LIMIT) {
 				return {
 					delta: 0,
 					needsRetry: false
@@ -695,7 +695,7 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 			// まだ目標から外れているときの修正量
 			return {
 				// 足す scrollTop。単位は CSS ピクセル
-				delta,
+				delta: DELTA,
 				// 反映後にもう一度測るか。残り試行が 1 ならここで終える
 				needsRetry: attempts > 1
 			};
@@ -707,7 +707,7 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 		 */
 		write(measure, measuredView) {
 			// 反映前に無効、または対象が変わった。どちらかなら scrollTop を変えない
-			if (isCanceled() || !isActiveSearchScrollTarget(measuredView, target)) {
+			if (isCanceled() || !IsActiveSearchScrollTarget(measuredView, target)) {
 				return;
 			}
 
@@ -719,7 +719,7 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 			// 再計測が必要で、かつ残り試行がある。片方だけでは繰り返さない
 			if (measure.needsRetry && attempts > 1) {
 				requestAnimationFrame(() => {
-					correctSearchScrollFromDom(measuredView, target, isCanceled, attempts - 1);
+					CorrectSearchScrollFromDom(measuredView, target, isCanceled, attempts - 1);
 				});
 			}
 		}
@@ -729,7 +729,7 @@ function correctSearchScrollFromDom(view: EditorView, target: SearchScrollTarget
 /**
  * 検索移動後のスクロール補正プラグイン
  */
-const searchScrollPlugin = ViewPlugin.define((view) => {
+const SEARCH_SCROLL_PLUGIN = ViewPlugin.define((view) => {
 	// 何回目の移動か。遅れた補正が古い移動なら捨てる
 	let scrollGeneration = 0;
 
@@ -739,7 +739,7 @@ const searchScrollPlugin = ViewPlugin.define((view) => {
 	/**
 	 * 予約済みスクロールを取り消す
 	 */
-	const cancelPendingScroll = (): void => {
+	const CANCEL_PENDING_SCROLL = (): void => {
 		scrollGeneration += 1;
 		// まだ発火していないタイマーがある
 		if (scrollTimer !== null) {
@@ -759,15 +759,15 @@ const searchScrollPlugin = ViewPlugin.define((view) => {
 				return;
 			}
 
-			cancelPendingScroll();
+			CANCEL_PENDING_SCROLL();
 			// この予約の世代。次の移動でずれたら補正しない
-			const generation = scrollGeneration;
+			const GENERATION = scrollGeneration;
 			// 予約時点の一致。無ければ null で補正をやめる
-			const target     = view.state.field(currentSearchMatchField);
+			const TARGET     = view.state.field(CURRENT_SEARCH_MATCH_FIELD);
 			scrollTimer      = setTimeout(() => {
 				scrollTimer = null;
 				requestAnimationFrame(() => {
-					scrollSearchSelectionIntoView(view, target, () => generation !== scrollGeneration);
+					ScrollSearchSelectionIntoView(view, TARGET, () => GENERATION !== scrollGeneration);
 				});
 			}, SEARCH_SCROLL_DELAY_MS);
 		},
@@ -775,7 +775,7 @@ const searchScrollPlugin = ViewPlugin.define((view) => {
 		 * プラグイン破棄時に予約済みスクロールを取り消す
 		 */
 		destroy(): void {
-			cancelPendingScroll();
+			CANCEL_PENDING_SCROLL();
 		}
 	};
 });
@@ -785,13 +785,13 @@ const searchScrollPlugin = ViewPlugin.define((view) => {
  * @param settings - 検索設定
  * @returns 検索拡張
  */
-export function createSearchExtensions(settings?: SearchSettings): Extension[] {
+export function CreateSearchExtensions(settings?: SearchSettings): Extension[] {
 	return [
-		searchBehaviorSettingsFacet.of(settings),
-		searchPanelModeField,
-		autoExpandedCalloutField,
-		currentSearchMatchField,
-		searchScrollPlugin,
+		SEARCH_BEHAVIOR_SETTINGS_FACET.of(settings),
+		SEARCH_PANEL_MODE_FIELD,
+		AUTO_EXPANDED_CALLOUT_FIELD,
+		CURRENT_SEARCH_MATCH_FIELD,
+		SEARCH_SCROLL_PLUGIN,
 		search({
 			top: true,
 			/**
@@ -799,7 +799,7 @@ export function createSearchExtensions(settings?: SearchSettings): Extension[] {
 			 * @param range - 一致範囲
 			 * @returns スクロール効果
 			 */
-			scrollToMatch: () => noSearchScrollEffect.of(),
+			scrollToMatch: () => NO_SEARCH_SCROLL_EFFECT.of(),
 			/**
 			 * 日本語検索パネルを生成する
 			 * @param view - エディタビュー
@@ -830,86 +830,86 @@ class TmsSearchPanel implements Panel {
 	private mode: SearchPanelMode;
 
 	/** 検索文字列の入力 */
-	private readonly searchInput: HTMLInputElement;
+	private readonly SEARCH_INPUT: HTMLInputElement;
 
 	/** 置換後文字列の入力 */
-	private readonly replaceInput: HTMLInputElement;
+	private readonly REPLACE_INPUT: HTMLInputElement;
 
 	/** 大文字小文字を区別するチェック */
-	private readonly caseInput: HTMLInputElement;
+	private readonly CASE_INPUT: HTMLInputElement;
 
 	/** 正規表現として扱うチェック */
-	private readonly regexpInput: HTMLInputElement;
+	private readonly REGEXP_INPUT: HTMLInputElement;
 
 	/** 単語単位で探すチェック */
-	private readonly wordInput: HTMLInputElement;
+	private readonly WORD_INPUT: HTMLInputElement;
 
 	/** 置換モードのときだけ出す行 */
-	private readonly replaceRow: HTMLElement;
+	private readonly REPLACE_ROW: HTMLElement;
 
 	/** 一致件数の表示 */
-	private readonly matchStatus: HTMLElement;
+	private readonly MATCH_STATUS: HTMLElement;
 
 	/** 正規表現のエラー表示 */
-	private readonly errorStatus: HTMLElement;
+	private readonly ERROR_STATUS: HTMLElement;
 
 	/** 検索中に無効にするボタン */
-	private readonly actionButtons: HTMLButtonElement[] = [];
+	private readonly ACTION_BUTTONS: HTMLButtonElement[] = [];
 
 	/** パネルを開いたときのキャレット位置。次の一致の起点 */
-	private readonly searchAnchor: number;
+	private readonly SEARCH_ANCHOR: number;
 
 	/**
 	 * 検索パネルを初期化する
-	 * @param view - エディタビュー
+	 * @param VIEW - エディタビュー
 	 */
-	public constructor(private readonly view: EditorView) {
-		this.query        = getSearchQuery(view.state);
-		this.mode         = view.state.field(searchPanelModeField);
-		this.searchAnchor = view.state.selection.main.from;
+	public constructor(private readonly VIEW: EditorView) {
+		this.query         = getSearchQuery(VIEW.state);
+		this.mode          = VIEW.state.field(SEARCH_PANEL_MODE_FIELD);
+		this.SEARCH_ANCHOR = VIEW.state.selection.main.from;
 
-		this.searchInput = this.createTextInput('検索', 'search');
-		this.searchInput.setAttribute('main-field', 'true');
-		this.searchInput.value = this.query.search;
+		this.SEARCH_INPUT = this.CreateTextInput('検索', 'search');
+		this.SEARCH_INPUT.setAttribute('main-field', 'true');
+		this.SEARCH_INPUT.value = this.query.search;
 
-		this.replaceInput       = this.createTextInput('置換後の文字列', 'replace');
-		this.replaceInput.value = this.query.replace;
+		this.REPLACE_INPUT       = this.CreateTextInput('置換後の文字列', 'replace');
+		this.REPLACE_INPUT.value = this.query.replace;
 
-		this.caseInput   = this.createCheckbox('case', this.query.caseSensitive);
-		this.regexpInput = this.createCheckbox('regexp', this.query.regexp);
-		this.wordInput   = this.createCheckbox('word', this.query.wholeWord);
+		this.CASE_INPUT   = this.CreateCheckbox('case', this.query.caseSensitive);
+		this.REGEXP_INPUT = this.CreateCheckbox('regexp', this.query.regexp);
+		this.WORD_INPUT   = this.CreateCheckbox('word', this.query.wholeWord);
 
-		this.matchStatus           = document.createElement('span');
-		this.matchStatus.className = 'tms-mde-search-count';
-		this.matchStatus.setAttribute('aria-live', 'polite');
+		this.MATCH_STATUS           = document.createElement('span');
+		this.MATCH_STATUS.className = 'tms-mde-search-count';
+		this.MATCH_STATUS.setAttribute('aria-live', 'polite');
 
-		this.errorStatus           = document.createElement('div');
-		this.errorStatus.className = 'tms-mde-search-error';
-		this.errorStatus.setAttribute('role', 'alert');
+		this.ERROR_STATUS           = document.createElement('div');
+		this.ERROR_STATUS.className = 'tms-mde-search-error';
+		this.ERROR_STATUS.setAttribute('role', 'alert');
 
 		// 検索語と移動ボタンの行
-		const findRow      = this.createFindRow();
+		const FIND_ROW     = this.CreateFindRow();
 		// 大文字、正規表現、単語単位の行
-		const optionsRow   = this.createOptionsRow();
-		this.replaceRow    = this.createReplaceRow();
+		const OPTIONS_ROW  = this.CreateOptionsRow();
+		this.REPLACE_ROW   = this.CreateReplaceRow();
 		// パネル全体。CodeMirror の検索パネルクラスに載せる
 		this.dom           = document.createElement('div');
 		this.dom.className = 'cm-search tms-mde-search-panel';
 		// Escape と Enter をパネル操作へ渡す。ボタン上の Enter はボタン側に残す
 		this.dom.addEventListener('keydown', (event) => {
-			this.handleKeydown(event);
+			this.HandleKeydown(event);
 		});
-		this.dom.append(findRow, optionsRow, this.replaceRow, this.errorStatus);
+		this.dom.append(FIND_ROW, OPTIONS_ROW, this.REPLACE_ROW, this.ERROR_STATUS);
 
-		this.bindInputs();
-		this.render();
+		this.BindInputs();
+		this.Render();
 	}
 
 	/**
 	 * パネルをマウントした直後に検索欄を選択する
 	 */
 	public mount(): void {
-		this.searchInput.select();
+		this.SEARCH_INPUT.select();
 	}
 
 	/**
@@ -918,68 +918,68 @@ class TmsSearchPanel implements Panel {
 	 */
 	public update(update: ViewUpdate): void {
 		// 状態側の検索か置換。パネル表示と違えば合わせる
-		const nextMode = update.state.field(searchPanelModeField);
+		const NEXT_MODE = update.state.field(SEARCH_PANEL_MODE_FIELD);
 		// モードが変わったときだけパネル側を更新する
-		if (nextMode !== this.mode) {
-			this.mode = nextMode;
+		if (NEXT_MODE !== this.mode) {
+			this.mode = NEXT_MODE;
 		}
 
-		for (const transaction of update.transactions) {
-			for (const effect of transaction.effects) {
+		for (const TRANSACTION of update.transactions) {
+			for (const EFFECT of TRANSACTION.effects) {
 				// 外部の条件変更で、パネルの入力と違うときだけ取り込む。同じ条件では入らない
-				if (effect.is(setSearchQuery) && !effect.value.eq(this.query)) {
-					this.setQuery(effect.value);
+				if (EFFECT.is(setSearchQuery) && !EFFECT.value.eq(this.query)) {
+					this.SetQuery(EFFECT.value);
 				}
 			}
 		}
 
-		this.render();
+		this.Render();
 	}
 
 	/**
 	 * 検索行を生成する
 	 * @returns 検索行
 	 */
-	private createFindRow(): HTMLElement {
+	private CreateFindRow(): HTMLElement {
 		// 検索入力と移動ボタンを横に並べる行
-		const row     = document.createElement('div');
-		row.className = 'tms-mde-search-row tms-mde-search-find-row';
-		row.append(
-			this.searchInput,
-			this.createButton('前へ', '前の一致へ移動 (Shift+Enter)', () => moveToSearchMatch(this.view, 'previous')),
-			this.createButton('次へ', '次の一致へ移動 (Enter)', () => moveToSearchMatch(this.view, 'next')),
-			this.matchStatus,
-			this.createButton('×', '検索パネルを閉じる', () => closeOpenSearchPanel(this.view), 'tms-mde-search-close')
+		const ROW     = document.createElement('div');
+		ROW.className = 'tms-mde-search-row tms-mde-search-find-row';
+		ROW.append(
+			this.SEARCH_INPUT,
+			this.CreateButton('前へ', '前の一致へ移動 (Shift+Enter)', () => MoveToSearchMatch(this.VIEW, 'previous')),
+			this.CreateButton('次へ', '次の一致へ移動 (Enter)', () => MoveToSearchMatch(this.VIEW, 'next')),
+			this.MATCH_STATUS,
+			this.CreateButton('×', '検索パネルを閉じる', () => CloseOpenSearchPanel(this.VIEW), 'tms-mde-search-close')
 		);
-		return row;
+		return ROW;
 	}
 
 	/**
 	 * 検索オプション行を生成する
 	 * @returns オプション行
 	 */
-	private createOptionsRow(): HTMLElement {
+	private CreateOptionsRow(): HTMLElement {
 		// 検索オプションを横に並べる行
-		const row     = document.createElement('div');
-		row.className = 'tms-mde-search-row tms-mde-search-options';
-		row.append(this.createCheckboxLabel(this.caseInput, '大文字小文字を区別'), this.createCheckboxLabel(this.regexpInput, '正規表現'), this.createCheckboxLabel(this.wordInput, '単語単位'));
-		return row;
+		const ROW     = document.createElement('div');
+		ROW.className = 'tms-mde-search-row tms-mde-search-options';
+		ROW.append(this.CreateCheckboxLabel(this.CASE_INPUT, '大文字小文字を区別'), this.CreateCheckboxLabel(this.REGEXP_INPUT, '正規表現'), this.CreateCheckboxLabel(this.WORD_INPUT, '単語単位'));
+		return ROW;
 	}
 
 	/**
 	 * 置換行を生成する
 	 * @returns 置換行
 	 */
-	private createReplaceRow(): HTMLElement {
+	private CreateReplaceRow(): HTMLElement {
 		// 置換語と置換ボタンを横に並べる行。検索モードでは隠す
-		const row     = document.createElement('div');
-		row.className = 'tms-mde-search-row tms-mde-search-replace-row';
-		row.append(
-			this.replaceInput,
-			this.createButton('置換して次へ', '現在の一致を置換して次へ移動', () => replaceCurrentSearchMatch(this.view)),
-			this.createButton('すべて置換', 'すべての一致を置換', () => replaceAllSearchMatches(this.view))
+		const ROW     = document.createElement('div');
+		ROW.className = 'tms-mde-search-row tms-mde-search-replace-row';
+		ROW.append(
+			this.REPLACE_INPUT,
+			this.CreateButton('置換して次へ', '現在の一致を置換して次へ移動', () => ReplaceCurrentSearchMatch(this.VIEW)),
+			this.CreateButton('すべて置換', 'すべての一致を置換', () => ReplaceAllSearchMatches(this.VIEW))
 		);
-		return row;
+		return ROW;
 	}
 
 	/**
@@ -988,15 +988,15 @@ class TmsSearchPanel implements Panel {
 	 * @param name - フィールド名
 	 * @returns 入力要素
 	 */
-	private createTextInput(placeholder: string, name: string): HTMLInputElement {
+	private CreateTextInput(placeholder: string, name: string): HTMLInputElement {
 		// 検索語か置換語の入力。名前でどちら側かを分ける
-		const input       = document.createElement('input');
-		input.type        = 'text';
-		input.name        = name;
-		input.placeholder = placeholder;
-		input.setAttribute('aria-label', placeholder);
-		input.className = 'cm-textfield tms-mde-search-input';
-		return input;
+		const INPUT       = document.createElement('input');
+		INPUT.type        = 'text';
+		INPUT.name        = name;
+		INPUT.placeholder = placeholder;
+		INPUT.setAttribute('aria-label', placeholder);
+		INPUT.className = 'cm-textfield tms-mde-search-input';
+		return INPUT;
 	}
 
 	/**
@@ -1005,13 +1005,13 @@ class TmsSearchPanel implements Panel {
 	 * @param checked - 初期状態
 	 * @returns チェックボックス
 	 */
-	private createCheckbox(name: string, checked: boolean): HTMLInputElement {
+	private CreateCheckbox(name: string, checked: boolean): HTMLInputElement {
 		// 検索オプションのチェック。初期状態はいまのクエリ
-		const input   = document.createElement('input');
-		input.type    = 'checkbox';
-		input.name    = name;
-		input.checked = checked;
-		return input;
+		const INPUT   = document.createElement('input');
+		INPUT.type    = 'checkbox';
+		INPUT.name    = name;
+		INPUT.checked = checked;
+		return INPUT;
 	}
 
 	/**
@@ -1020,11 +1020,11 @@ class TmsSearchPanel implements Panel {
 	 * @param text - ラベル
 	 * @returns ラベル要素
 	 */
-	private createCheckboxLabel(input: HTMLInputElement, text: string): HTMLLabelElement {
+	private CreateCheckboxLabel(input: HTMLInputElement, text: string): HTMLLabelElement {
 		// チェックとその説明を一つのラベルにする
-		const label = document.createElement('label');
-		label.append(input, document.createTextNode(text));
-		return label;
+		const LABEL = document.createElement('label');
+		LABEL.append(input, document.createTextNode(text));
+		return LABEL;
 	}
 
 	/**
@@ -1035,104 +1035,104 @@ class TmsSearchPanel implements Panel {
 	 * @param className - 追加クラス
 	 * @returns ボタン
 	 */
-	private createButton(text: string, ariaLabel: string, action: () => boolean, className?: string): HTMLButtonElement {
+	private CreateButton(text: string, ariaLabel: string, action: () => boolean, className?: string): HTMLButtonElement {
 		// クリックで action を実行するボタン。追加クラスが無ければ検索ボタンの見た目だけ
-		const button       = document.createElement('button');
-		button.type        = 'button';
-		button.textContent = text;
-		button.className   = `cm-button${className ? ` ${className}` : ''}`;
-		button.setAttribute('aria-label', ariaLabel);
+		const BUTTON       = document.createElement('button');
+		BUTTON.type        = 'button';
+		BUTTON.textContent = text;
+		BUTTON.className   = `cm-button${className ? ` ${className}` : ''}`;
+		BUTTON.setAttribute('aria-label', ariaLabel);
 		// クリックで渡された処理を実行する。戻り値はボタン側では見ない
-		button.addEventListener('click', () => {
+		BUTTON.addEventListener('click', () => {
 			action();
 		});
-		this.actionButtons.push(button);
-		return button;
+		this.ACTION_BUTTONS.push(BUTTON);
+		return BUTTON;
 	}
 
 	/**
 	 * 入力変更を検索状態へ反映する
 	 */
-	private bindInputs(): void {
+	private BindInputs(): void {
 		/**
 		 * 現在の入力値を検索状態へ反映する
 		 */
-		const commit        = (): void => {
-			this.commitQuery();
+		const COMMIT          = (): void => {
+			this.CommitQuery();
 		};
 		/**
 		 * 検索条件を反映して現在の一致へ移動する
 		 */
-		const commitAndMove = (): void => {
-			this.commitQuery(true);
+		const COMMIT_AND_MOVE = (): void => {
+			this.CommitQuery(true);
 		};
 		// 検索語の変更は条件を反映して現在の一致へ移す
-		this.searchInput.addEventListener('input', commitAndMove);
+		this.SEARCH_INPUT.addEventListener('input', COMMIT_AND_MOVE);
 		// 置換語の変更は条件だけ反映し、キャレットは動かさない
-		this.replaceInput.addEventListener('input', commit);
+		this.REPLACE_INPUT.addEventListener('input', COMMIT);
 		// 大文字小文字の切替は条件を反映して一致へ移す
-		this.caseInput.addEventListener('change', commitAndMove);
+		this.CASE_INPUT.addEventListener('change', COMMIT_AND_MOVE);
 		// 正規表現の切替は条件を反映して一致へ移す
-		this.regexpInput.addEventListener('change', commitAndMove);
+		this.REGEXP_INPUT.addEventListener('change', COMMIT_AND_MOVE);
 		// 単語単位の切替は条件を反映して一致へ移す
-		this.wordInput.addEventListener('change', commitAndMove);
+		this.WORD_INPUT.addEventListener('change', COMMIT_AND_MOVE);
 	}
 
 	/**
 	 * 現在のフォーム値を検索クエリへ反映する
 	 * @param moveToMatch - 検索一致へ移動する場合 true
 	 */
-	private commitQuery(moveToMatch = false): void {
+	private CommitQuery(moveToMatch = false): void {
 		// フォームから作った検索条件。空の検索語もありうる
-		const query = new SearchQuery({
+		const QUERY = new SearchQuery({
 			// 検索語。空なら件数は出さない
-			search: this.searchInput.value,
+			search: this.SEARCH_INPUT.value,
 			// 置換語。検索モードでも値は持つ
-			replace: this.replaceInput.value,
+			replace: this.REPLACE_INPUT.value,
 			// 大文字小文字を区別するか
-			caseSensitive: this.caseInput.checked,
+			caseSensitive: this.CASE_INPUT.checked,
 			// 正規表現として解釈するか
-			regexp: this.regexpInput.checked,
+			regexp: this.REGEXP_INPUT.checked,
 			// 単語単位で一致させるか
-			wholeWord: this.wordInput.checked
+			wholeWord: this.WORD_INPUT.checked
 		});
 		// 直前と同じ条件。状態も移動もしない
-		if (query.eq(this.query)) {
+		if (QUERY.eq(this.query)) {
 			return;
 		}
 
-		this.query = query;
+		this.query = QUERY;
 		// 一致へ移動する指定のときだけ、条件更新と移動を同じトランザクションにする
 		if (moveToMatch) {
-			setSearchQueryAndMoveFromPosition(this.view, query, this.searchAnchor, 'next');
+			SetSearchQueryAndMoveFromPosition(this.VIEW, QUERY, this.SEARCH_ANCHOR, 'next');
 			return;
 		}
 
-		this.view.dispatch({ effects: setSearchQuery.of(query) });
+		this.VIEW.dispatch({ effects: setSearchQuery.of(QUERY) });
 	}
 
 	/**
 	 * 外部から更新された検索クエリをフォームへ反映する
 	 * @param query - 検索クエリ
 	 */
-	private setQuery(query: SearchQuery): void {
-		this.query               = query;
-		this.searchInput.value   = query.search;
-		this.replaceInput.value  = query.replace;
-		this.caseInput.checked   = query.caseSensitive;
-		this.regexpInput.checked = query.regexp;
-		this.wordInput.checked   = query.wholeWord;
+	private SetQuery(query: SearchQuery): void {
+		this.query                = query;
+		this.SEARCH_INPUT.value   = query.search;
+		this.REPLACE_INPUT.value  = query.replace;
+		this.CASE_INPUT.checked   = query.caseSensitive;
+		this.REGEXP_INPUT.checked = query.regexp;
+		this.WORD_INPUT.checked   = query.wholeWord;
 	}
 
 	/**
 	 * パネル内キーボード操作を処理する
 	 * @param event - キーボードイベント
 	 */
-	private handleKeydown(event: KeyboardEvent): void {
+	private HandleKeydown(event: KeyboardEvent): void {
 		// Escape はパネルを閉じる。入力の確定には使わない
 		if (event.key === 'Escape') {
 			event.preventDefault();
-			closeOpenSearchPanel(this.view);
+			CloseOpenSearchPanel(this.VIEW);
 			return;
 		}
 
@@ -1142,30 +1142,30 @@ class TmsSearchPanel implements Panel {
 		}
 
 		event.preventDefault();
-		moveToSearchMatch(this.view, event.shiftKey ? 'previous' : 'next');
+		MoveToSearchMatch(this.VIEW, event.shiftKey ? 'previous' : 'next');
 	}
 
 	/**
 	 * モード、件数、エラー表示を更新する
 	 */
-	private render(): void {
-		this.replaceRow.hidden = this.mode !== 'replace' || this.view.state.readOnly;
+	private Render(): void {
+		this.REPLACE_ROW.hidden = this.mode !== 'replace' || this.VIEW.state.readOnly;
 
 		// 正規表現のときだけ構文エラー。正規表現でなければ null
-		const regexpError            = this.query.regexp ? getRegularExpressionError(this.query.search) : null;
-		this.errorStatus.textContent = regexpError ?? '';
-		this.errorStatus.hidden      = regexpError === null;
+		const REGEXP_ERROR            = this.query.regexp ? GetRegularExpressionError(this.query.search) : null;
+		this.ERROR_STATUS.textContent = REGEXP_ERROR ?? '';
+		this.ERROR_STATUS.hidden      = REGEXP_ERROR === null;
 
 		// 現在位置と総数。ヒットが無いときは両方 0
-		const status                 = countSearchMatches(this.view.state, this.query);
-		this.matchStatus.textContent = this.query.search ? `${status.current} / ${status.total}` : '0 / 0';
+		const STATUS                  = CountSearchMatches(this.VIEW.state, this.query);
+		this.MATCH_STATUS.textContent = this.query.search ? `${STATUS.current} / ${STATUS.total}` : '0 / 0';
 
 		// クエリが無効なら閉じる以外のボタンを止める
-		const disabled = !this.query.valid;
-		for (const button of this.actionButtons) {
+		const DISABLED = !this.query.valid;
+		for (const BUTTON of this.ACTION_BUTTONS) {
 			// 閉じるボタン以外を無効化する。閉じるは無効クエリでも押せる
-			if (!button.classList.contains('tms-mde-search-close')) {
-				button.disabled = disabled;
+			if (!BUTTON.classList.contains('tms-mde-search-close')) {
+				BUTTON.disabled = DISABLED;
 			}
 		}
 	}

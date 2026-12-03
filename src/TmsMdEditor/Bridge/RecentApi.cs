@@ -18,12 +18,12 @@ internal sealed class RecentApi
 	/// <summary>
 	/// 設定の読み書き先。API より長く生き、保存成功時だけ Config を差し替える
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// 保存後に最近使ったファイルのメニューを描き直す宛先
 	/// </summary>
-	private readonly MainForm _mainForm;
+	private readonly MainForm MAIN_FORM;
 
 	/// <summary>
 	/// 最近使ったファイル API を作る。フォームとコンテキストは借用する
@@ -32,8 +32,8 @@ internal sealed class RecentApi
 	/// <param name="appContext">設定と最近使ったファイルのサービス。null は渡さない</param>
 	public RecentApi(MainForm mainForm, AppContext appContext)
 	{
-		_mainForm    = mainForm;
-		_appContext  = appContext;
+		MAIN_FORM    = mainForm;
+		APP_CONTEXT  = appContext;
 	}
 
 	/// <summary>
@@ -44,7 +44,7 @@ internal sealed class RecentApi
 	{
 		return new RecentFilesResponse
 		{
-			Files = _appContext.RecentFilesService.List(_appContext.Config),
+			Files = APP_CONTEXT.RecentFilesService.List(APP_CONTEXT.Config),
 		};
 	}
 
@@ -56,12 +56,12 @@ internal sealed class RecentApi
 	public SaveConfigResult Add(JsonElement paramsElement)
 	{
 		// 一覧の先頭へ加えるパス。プロパティが無い、null、空白のときは空文字で、保存せず失敗になる
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
 		// 保存結果。失敗時は Config が null で、メニューは変えない
-		SaveConfigResult result = _appContext.RecentFilesService.Add(_appContext.ConfigStore, _appContext.Config, filePath);
+		SaveConfigResult result = APP_CONTEXT.RecentFilesService.Add(APP_CONTEXT.ConfigStore, APP_CONTEXT.Config, filePath);
 		ApplySavedConfig(result);
 		return result;
 	}
@@ -74,12 +74,12 @@ internal sealed class RecentApi
 	public SaveConfigResult Remove(JsonElement paramsElement)
 	{
 		// 一覧から外すパス。プロパティが無い、または null のときは空文字で、保存せず失敗になる
-		string filePath = paramsElement.TryGetProperty(BridgeProperty.FilePath, out JsonElement filePathElement)
+		string filePath = paramsElement.TryGetProperty(BridgeProperty.FILE_PATH, out JsonElement filePathElement)
 			? filePathElement.GetString() ?? string.Empty
 			: string.Empty;
 
 		// 保存結果。失敗時は Config が null で、メニューは変えない
-		SaveConfigResult result = _appContext.RecentFilesService.Remove(_appContext.ConfigStore, _appContext.Config, filePath);
+		SaveConfigResult result = APP_CONTEXT.RecentFilesService.Remove(APP_CONTEXT.ConfigStore, APP_CONTEXT.Config, filePath);
 		ApplySavedConfig(result);
 		return result;
 	}
@@ -94,8 +94,8 @@ internal sealed class RecentApi
 		// 保存に成功し、かつ文書があるときだけメモリとメニューを更新する。片方でも欠けるとメニューは変えない
 		if (result.Success && result.Config is not null)
 		{
-			_appContext.Config = result.Config;
-			_mainForm.RefreshRecentFilesMenu();
+			APP_CONTEXT.Config = result.Config;
+			MAIN_FORM.RefreshRecentFilesMenu();
 		}
 	}
 }

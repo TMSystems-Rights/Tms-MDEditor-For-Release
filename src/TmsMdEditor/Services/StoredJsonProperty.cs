@@ -15,10 +15,10 @@ internal static class StoredJsonProperty
 	/// <summary>
 	/// 文書の版を表すプロパティ名。値は数値で、各ストアが現行版と比較する
 	/// </summary>
-	public const string SchemaVersion = "schemaVersion";
+	public const string SCHEMA_VERSION = "schemaVersion";
 
 	/// <summary>
 	/// 配列で持つ項目一覧のプロパティ名。中身の形は文書ごとに違う
 	/// </summary>
-	public const string Entries       = "entries";
+	public const string ENTRIES       = "entries";
 }

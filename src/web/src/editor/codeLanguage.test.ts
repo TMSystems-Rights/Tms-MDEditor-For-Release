@@ -4,10 +4,10 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { collectInlineCodeContentRanges, extractCodeLanguageName, parseInlineCodeLanguagePrefix, resolveCodeLanguage, resolveFencedCodeLanguage } from './codeLanguage';
+import { CollectInlineCodeContentRanges, ExtractCodeLanguageName, ParseInlineCodeLanguagePrefix, ResolveCodeLanguage, ResolveFencedCodeLanguage } from './codeLanguage';
 import { EditorState } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
-import { createTmsMarkdownSupport } from './createTmsMarkdown';
+import { CreateTmsMarkdownSupport } from './createTmsMarkdown';
 
 /**
  * 文書中の最初の InlineCode ノードと、それを含む状態を返す
@@ -15,17 +15,17 @@ import { createTmsMarkdownSupport } from './createTmsMarkdown';
  * @param doc - 構文木を作る Markdown 本文
  * @returns state は生成した EditorState。node は最初の InlineCode。無いときは null
  */
-function findInlineCode(doc: string) {
+function FindInlineCode(doc: string) {
 	// 構文木を作る状態。選択は先頭
-	const state                                          = EditorState.create({
+	const STATE                                          = EditorState.create({
 		// 呼び出し側の本文
 		doc,
 		// インラインコードのノードを得る Markdown サポート
-		extensions: [createTmsMarkdownSupport()]
+		extensions: [CreateTmsMarkdownSupport()]
 	});
 	// 最初の InlineCode。無ければ null のまま
 	let found: import('@lezer/common').SyntaxNode | null = null;
-	syntaxTree(state).iterate({
+	syntaxTree(STATE).iterate({
 		/**
 		 * 最初の InlineCode を見つけたら探索を止める
 		 * @param ref - 走査中のノード
@@ -45,7 +45,7 @@ function findInlineCode(doc: string) {
 	// 状態と、見つかったノード。ノードが無いときは null
 	return {
 		// 構文木を読む状態
-		state,
+		state: STATE,
 		// 最初の InlineCode。無ければ null
 		node: found
 	};
@@ -53,55 +53,56 @@ function findInlineCode(doc: string) {
 
 describe('codeLanguage', () => {
 	it('フェンス情報から先頭の言語名を取り出す', () => {
-		expect(extractCodeLanguageName('javascript')).toBe('javascript');
-		expect(extractCodeLanguageName('js title="app.js"')).toBe('js');
-		expect(extractCodeLanguageName('  C#  ')).toBe('C#');
-		expect(extractCodeLanguageName('')).toBe('');
+		expect(ExtractCodeLanguageName('javascript')).toBe('javascript');
+		expect(ExtractCodeLanguageName('js title="app.js"')).toBe('js');
+		expect(ExtractCodeLanguageName('  C#  ')).toBe('C#');
+		expect(ExtractCodeLanguageName('')).toBe('');
 	});
 
 	it('インライン `{java}` は直後スペースなしでも解釈し、空白は prefixLength に含める', () => {
-		expect(parseInlineCodeLanguagePrefix('{java}String a = b;')).toEqual({
+		expect(ParseInlineCodeLanguagePrefix('{java}String a = b;')).toEqual({
 			language: 'java',
 			prefixLength: 6
 		});
-		expect(parseInlineCodeLanguagePrefix('{java} String a = b;')).toEqual({
+		expect(ParseInlineCodeLanguagePrefix('{java} String a = b;')).toEqual({
 			language: 'java',
 			prefixLength: 7
 		});
-		expect(parseInlineCodeLanguagePrefix('{javascript}   const a = b;')).toEqual({
+		expect(ParseInlineCodeLanguagePrefix('{javascript}   const a = b;')).toEqual({
 			language: 'javascript',
 			prefixLength: '{javascript}   '.length
 		});
-		expect(parseInlineCodeLanguagePrefix('{java}\tcode')?.prefixLength).toBe(7);
-		expect(parseInlineCodeLanguagePrefix('   const a = b;')).toBeNull();
-		expect(parseInlineCodeLanguagePrefix('{c++}int x;')?.language).toBe('c++');
-		expect(parseInlineCodeLanguagePrefix('{c#}var x;')?.language).toBe('c#');
-		expect(parseInlineCodeLanguagePrefix('{ not}code')).toBeNull();
-		expect(parseInlineCodeLanguagePrefix('java code')).toBeNull();
+		expect(ParseInlineCodeLanguagePrefix('{java}\tcode')?.prefixLength).toBe(7);
+		expect(ParseInlineCodeLanguagePrefix('   const a = b;')).toBeNull();
+		expect(ParseInlineCodeLanguagePrefix('{c++}int x;')?.language).toBe('c++');
+		expect(ParseInlineCodeLanguagePrefix('{c#}var x;')?.language).toBe('c#');
+		expect(ParseInlineCodeLanguagePrefix('{ not}code')).toBeNull();
+		expect(ParseInlineCodeLanguagePrefix('java code')).toBeNull();
 	});
 
 	it('Java / JavaScript / C# / PowerShell をカタログから解決する', () => {
-		expect(resolveCodeLanguage('java')?.name).toBe('Java');
-		expect(resolveCodeLanguage('js')?.name).toBe('JavaScript');
-		expect(resolveCodeLanguage('csharp')?.name).toBe('C#');
-		expect(resolveCodeLanguage('cs')?.name).toBe('C#');
-		expect(resolveCodeLanguage('c#')?.name).toBe('C#');
-		expect(resolveCodeLanguage('powershell')?.name).toBe('PowerShell');
-		expect(resolveCodeLanguage('mermaid')).toBeNull();
-		expect(resolveCodeLanguage('not-a-lang-xyz')).toBeNull();
+		expect(ResolveCodeLanguage('java')?.name).toBe('Java');
+		expect(ResolveCodeLanguage('js')?.name).toBe('JavaScript');
+		expect(ResolveCodeLanguage('csharp')?.name).toBe('C#');
+		expect(ResolveCodeLanguage('cs')?.name).toBe('C#');
+		expect(ResolveCodeLanguage('c#')?.name).toBe('C#');
+		expect(ResolveCodeLanguage('powershell')?.name).toBe('PowerShell');
+		expect(ResolveCodeLanguage('mermaid')).toBeNull();
+		expect(ResolveCodeLanguage('not-a-lang-xyz')).toBeNull();
 	});
 
 	it('mermaid フェンスは入れ子言語にしない', () => {
-		expect(resolveFencedCodeLanguage('mermaid')).toBeNull();
-		expect(resolveFencedCodeLanguage('javascript')?.name).toBe('JavaScript');
+		expect(ResolveFencedCodeLanguage('mermaid')).toBeNull();
+		expect(ResolveFencedCodeLanguage('javascript')?.name).toBe('JavaScript');
 	});
 
 	it('InlineCode の本文範囲を返す', () => {
-		const { state, node } = findInlineCode('x `{java}String a;` y');
-		expect(node).not.toBeNull();
+		// インラインコードを探した状態とノード
+		const { state: STATE, node: NODE } = FindInlineCode('x `{java}String a;` y');
+		expect(NODE).not.toBeNull();
 		// 言語接頭辞を除いた本文範囲。ノードが無いときは見ない
-		const ranges = collectInlineCodeContentRanges(node!);
-		expect(ranges).toHaveLength(1);
-		expect(state.doc.sliceString(ranges[0]!.from, ranges[0]!.to)).toBe('{java}String a;');
+		const RANGES = CollectInlineCodeContentRanges(NODE!);
+		expect(RANGES).toHaveLength(1);
+		expect(STATE.doc.sliceString(RANGES[0]!.from, RANGES[0]!.to)).toBe('{java}String a;');
 	});
 });

@@ -93,7 +93,7 @@ export type SanitizedHtmlAttributes = {
  * @param name - 判定するタグ名。大文字を含んでよい
  * @returns 許可タグなら true
  */
-export function isAllowedHtmlTagName(name: string): boolean {
+export function IsAllowedHtmlTagName(name: string): boolean {
 	return ALLOWED_HTML_TAGS.has(name.toLowerCase());
 }
 
@@ -103,10 +103,10 @@ export function isAllowedHtmlTagName(name: string): boolean {
  * @param raw - 判定するタグ文字列。前後の空白は parseHtmlTag が除く
  * @returns 許可された br の開始または自己閉じなら true
  */
-export function isBreakHtmlTag(raw: string): boolean {
+export function IsBreakHtmlTag(raw: string): boolean {
 	// タグの解釈。形でなければ null。閉じタグは改行にしない
-	const parsed = parseHtmlTag(raw);
-	return parsed !== null && parsed.allowed && parsed.name === 'br' && parsed.kind !== 'close';
+	const PARSED = ParseHtmlTag(raw);
+	return PARSED !== null && PARSED.allowed && PARSED.name === 'br' && PARSED.kind !== 'close';
 }
 
 // ----------------------------------------------
@@ -119,26 +119,26 @@ export function isBreakHtmlTag(raw: string): boolean {
  * @param style - 生の style 属性値。セミコロン区切り
  * @returns 残した宣言。無ければ空文字
  */
-export function sanitizeStyleValue(style: string): string {
+export function SanitizeStyleValue(style: string): string {
 	// 残す style 宣言。すべて危険なら空のまま、結合結果は空文字
-	const safeParts: string[] = [];
-	for (const part of style.split(';')) {
+	const SAFE_PARTS: string[] = [];
+	for (const PART of style.split(';')) {
 		// 前後の空白を除いた1宣言。空なら捨てる
-		const declaration = part.trim();
+		const DECLARATION = PART.trim();
 		// 空の宣言は結果に残さない
-		if (!declaration) {
+		if (!DECLARATION) {
 			continue;
 		}
 
 		// expression やスクリプト URL などを含む宣言は落とす
-		if (DANGEROUS_STYLE_PATTERN.test(declaration)) {
+		if (DANGEROUS_STYLE_PATTERN.test(DECLARATION)) {
 			continue;
 		}
 
-		safeParts.push(declaration);
+		SAFE_PARTS.push(DECLARATION);
 	}
 
-	return safeParts.join('; ');
+	return SAFE_PARTS.join('; ');
 }
 
 /**
@@ -147,13 +147,13 @@ export function sanitizeStyleValue(style: string): string {
  * @param classValue - 生の class 属性値
  * @returns 残したクラス名。無ければ空文字
  */
-export function sanitizeClassValue(classValue: string): string {
+export function SanitizeClassValue(classValue: string): string {
 	// 残すクラス名。記号を含むトークンは除く。無ければ空配列で、結合結果は空文字
-	const tokens = classValue
+	const TOKENS = classValue
 		.split(/\s+/)
 		.map((token) => token.trim())
 		.filter((token) => token.length > 0 && SAFE_CLASS_PATTERN.test(token));
-	return tokens.join(' ');
+	return TOKENS.join(' ');
 }
 
 /**
@@ -162,41 +162,41 @@ export function sanitizeClassValue(classValue: string): string {
  * @param attributes - パース直後の属性。キーの大文字は小文字化して比較する
  * @returns 残った class と style。両方空なら空オブジェクト
  */
-export function sanitizeHtmlAttributes(attributes: Record<string, string>): SanitizedHtmlAttributes {
+export function SanitizeHtmlAttributes(attributes: Record<string, string>): SanitizedHtmlAttributes {
 	// 残った class と style。両方空ならプロパティの無いオブジェクト
-	const result: SanitizedHtmlAttributes = {};
+	const RESULT: SanitizedHtmlAttributes = {};
 
-	for (const [rawName, rawValue] of Object.entries(attributes)) {
+	for (const [RAW_NAME, RAW_VALUE] of Object.entries(attributes)) {
 		// 比較用の属性名。小文字。許可外は捨てる
-		const name = rawName.toLowerCase();
+		const NAME = RAW_NAME.toLowerCase();
 		// style と class 以外はマークへ載せない
-		if (!ALLOWED_HTML_ATTRIBUTES.has(name)) {
+		if (!ALLOWED_HTML_ATTRIBUTES.has(NAME)) {
 			continue;
 		}
 
 		// style だけ危険な宣言を除いて残す。空ならプロパティ自体を置かない
-		if (name === 'style') {
+		if (NAME === 'style') {
 			// 危険な宣言を除いた style。すべて落ちれば空文字
-			const style = sanitizeStyleValue(rawValue);
+			const STYLE = SanitizeStyleValue(RAW_VALUE);
 			// 残った宣言があるときだけ style を載せる。空文字は未設定と同じ
-			if (style) {
-				result.style = style;
+			if (STYLE) {
+				RESULT.style = STYLE;
 			}
 			continue;
 		}
 
 		// class だけ安全なトークンに絞る
-		if (name === 'class') {
+		if (NAME === 'class') {
 			// 安全なクラスの空白区切り。残らなければ空文字
-			const className = sanitizeClassValue(rawValue);
+			const CLASS_NAME = SanitizeClassValue(RAW_VALUE);
 			// 残ったクラスがあるときだけ className を載せる
-			if (className) {
-				result.className = className;
+			if (CLASS_NAME) {
+				RESULT.className = CLASS_NAME;
 			}
 		}
 	}
 
-	return result;
+	return RESULT;
 }
 
 // ----------------------------------------------
@@ -209,33 +209,33 @@ export function sanitizeHtmlAttributes(attributes: Record<string, string>): Sani
  * @param attributeText - タグ名より後ろの属性部分。末尾のスラッシュは無視する
  * @returns 属性名から値への対応。属性が無ければ空。値の無い属性は空文字
  */
-function parseAttributeText(attributeText: string): Record<string, string> {
+function ParseAttributeText(attributeText: string): Record<string, string> {
 	// 属性名から値。無ければ空。値の無い属性は空文字
-	const attributes: Record<string, string> = {};
+	const ATTRIBUTES: Record<string, string> = {};
 	// 末尾の自己閉じスラッシュを除いた属性部分。空白だけなら空文字
-	const text                               = attributeText.trim().replace(/\/\s*$/, '');
+	const TEXT                               = attributeText.trim().replace(/\/\s*$/, '');
 	// 属性文字列が空なら空の対応を返す。正規表現は回さない
-	if (!text) {
-		return attributes;
+	if (!TEXT) {
+		return ATTRIBUTES;
 	}
 
 	ATTR_PATTERN.lastIndex            = 0;
 	// 次の属性の一致。無ければ null で走査を終える
-	let match: RegExpExecArray | null = ATTR_PATTERN.exec(text);
+	let match: RegExpExecArray | null = ATTR_PATTERN.exec(TEXT);
 	while (match) {
 		// 一致した属性名。空や単独の `/` は属性にしない
-		const name = match[1];
+		const NAME = match[1];
 		// 名前があり、かつ自己閉じのスラッシュでないときだけ値を入れる。どちらか一方が欠けても入れない
-		if (name && name !== '/') {
+		if (NAME && NAME !== '/') {
 			// 二重引用符、単一引用符、裸の値の順で最初に取れたもの。どれも無ければ空文字
-			const value      = match[2] ?? match[3] ?? match[4] ?? '';
-			attributes[name] = value;
+			const VALUE      = match[2] ?? match[3] ?? match[4] ?? '';
+			ATTRIBUTES[NAME] = VALUE;
 		}
 
-		match = ATTR_PATTERN.exec(text);
+		match = ATTR_PATTERN.exec(TEXT);
 	}
 
-	return attributes;
+	return ATTRIBUTES;
 }
 
 /**
@@ -244,49 +244,49 @@ function parseAttributeText(attributeText: string): Record<string, string> {
  * @param raw - 生タグ。例は `<span class="x">`。前後の空白は除いて判定する
  * @returns 解釈結果。タグの形でなければ null
  */
-export function parseHtmlTag(raw: string): ParsedHtmlTag | null {
+export function ParseHtmlTag(raw: string): ParsedHtmlTag | null {
 	// 前後の空白を除いたタグ文字列。空ならパターンに一致しない
-	const trimmed = raw.trim();
+	const TRIMMED = raw.trim();
 	// 閉じスラッシュ、名前、属性部分。タグの形でなければ null
-	const match   = TAG_PATTERN.exec(trimmed);
+	const MATCH   = TAG_PATTERN.exec(TRIMMED);
 	// タグの形でなければ解釈しない
-	if (!match) {
+	if (!MATCH) {
 		return null;
 	}
 
 	// 開始スラッシュがある閉じタグなら true。開始タグは false
-	const isClose            = match[1] === '/';
+	const IS_CLOSE              = MATCH[1] === '/';
 	// 小文字のタグ名。グループが空なら空文字で、許可にはならない
-	const name               = (match[2] ?? '').toLowerCase();
+	const NAME                  = (MATCH[2] ?? '').toLowerCase();
 	// タグ名より後ろの属性部分。グループが無ければ空文字
-	const attributeText      = match[3] ?? '';
+	const ATTRIBUTE_TEXT        = MATCH[3] ?? '';
 	// 属性末尾かタグ末尾に自己閉じのスラッシュがある。どちらか一方でも true
-	const selfClosingBySlash = /\/\s*$/.test(attributeText.trim()) || /\/\s*>$/.test(trimmed);
+	const SELF_CLOSING_BY_SLASH = /\/\s*$/.test(ATTRIBUTE_TEXT.trim()) || /\/\s*>$/.test(TRIMMED);
 	// パース直後の属性。閉じタグは空オブジェクトで、開始側の属性は読まない
-	const attributes         = isClose ? {} : parseAttributeText(attributeText);
+	const ATTRIBUTES            = IS_CLOSE ? {} : ParseAttributeText(ATTRIBUTE_TEXT);
 
 	// 開閉種別。閉じでも自己閉じでもなければ open のまま
 	let kind: HtmlTagKind = 'open';
 	// 閉じタグは属性を持たず close にする
-	if (isClose) {
+	if (IS_CLOSE) {
 		kind = 'close';
 		// 末尾スラッシュか void タグなら自己閉じにする。どちらか一方でも selfClosing。閉じタグは上で除外済み
-	} else if (selfClosingBySlash || VOID_HTML_TAGS.has(name)) {
+	} else if (SELF_CLOSING_BY_SLASH || VOID_HTML_TAGS.has(NAME)) {
 		kind = 'selfClosing';
 	}
 
 	// 呼び出し側へ返す解釈。属性の危険性はこの時点では落とさない
 	return {
 		// 前後の空白を除いたタグ文字列
-		raw: trimmed,
+		raw: TRIMMED,
 		// 小文字のタグ名
-		name,
+		name: NAME,
 		// 開始、終了、自己閉じのいずれか
 		kind,
 		// パース直後の属性。閉じタグは空
-		attributes,
+		attributes: ATTRIBUTES,
 		// タグ名が許可リストにあるか。属性の安全性とは別
-		allowed: isAllowedHtmlTagName(name)
+		allowed: IsAllowedHtmlTagName(NAME)
 	};
 }
 
@@ -300,7 +300,7 @@ export function parseHtmlTag(raw: string): ParsedHtmlTag | null {
  * @param element - 属性を書く要素。この関数が className と style を更新する
  * @param attributes - 適用する class と style。空のプロパティは書かない
  */
-export function applySanitizedAttributes(element: HTMLElement, attributes: SanitizedHtmlAttributes): void {
+export function ApplySanitizedAttributes(element: HTMLElement, attributes: SanitizedHtmlAttributes): void {
 	// 残ったクラスがあるときだけ className を書く。未設定なら既存のクラスは触らない
 	if (attributes.className) {
 		element.className = attributes.className;
@@ -319,19 +319,19 @@ export function applySanitizedAttributes(element: HTMLElement, attributes: Sanit
  * @param attributes - 載せる class と style。style が空なら attributes 自体を付けない
  * @returns tagName、結合した class、残った DOM 属性。style が無ければ attributes は undefined
  */
-export function buildHtmlMarkSpec(tagName: string, attributes: SanitizedHtmlAttributes): { tagName: string; class?: string; attributes?: Record<string, string> } {
+export function BuildHtmlMarkSpec(tagName: string, attributes: SanitizedHtmlAttributes): { tagName: string; class?: string; attributes?: Record<string, string> } {
 	// mark に載せる DOM 属性。style が無ければ空のまま、戻り値では undefined
-	const domAttributes: Record<string, string> = {};
+	const DOM_ATTRIBUTES: Record<string, string> = {};
 	// 残った style があるときだけ属性に入れる
 	if (attributes.style) {
-		domAttributes.style = attributes.style;
+		DOM_ATTRIBUTES.style = attributes.style;
 	}
 
 	// html 用の印とタグ名。利用者の class は後ろへ足す
-	const classParts = ['cm-md-html', `cm-md-html-${tagName}`];
+	const CLASS_PARTS = ['cm-md-html', `cm-md-html-${tagName}`];
 	// 利用者のクラスが残っているときだけ、印の後ろへ足す
 	if (attributes.className) {
-		classParts.push(attributes.className);
+		CLASS_PARTS.push(attributes.className);
 	}
 
 	// CodeMirror の mark 仕様。style が無ければ attributes は付けない
@@ -339,8 +339,8 @@ export function buildHtmlMarkSpec(tagName: string, attributes: SanitizedHtmlAttr
 		// mark の要素名。許可タグの小文字名
 		tagName,
 		// html 用の印、タグ名、残った利用者クラスを空白でつないだもの
-		class: classParts.join(' '),
+		class: CLASS_PARTS.join(' '),
 		// style が残ったときだけ載せる DOM 属性。無ければ undefined
-		attributes: Object.keys(domAttributes).length > 0 ? domAttributes : undefined
+		attributes: Object.keys(DOM_ATTRIBUTES).length > 0 ? DOM_ATTRIBUTES : undefined
 	};
 }

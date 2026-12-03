@@ -10,7 +10,7 @@
  * @param value - エスケープ前の文字列
  * @returns テキストとして安全な文字列
  */
-export function escapeHtml(value: string): string {
+export function EscapeHtml(value: string): string {
 	return value
 		.replaceAll('&', '&amp;') // & は実体参照にする
 		.replaceAll('<', '&lt;') // < は実体参照にする
@@ -24,8 +24,8 @@ export function escapeHtml(value: string): string {
  * @param value - エスケープ前の属性値
  * @returns 引用符で囲んでも属性を閉じない文字列
  */
-export function escapeAttribute(value: string): string {
-	return escapeHtml(value).replaceAll("'", '&#39;');
+export function EscapeAttribute(value: string): string {
+	return EscapeHtml(value).replaceAll("'", '&#39;');
 }
 
 /**
@@ -34,6 +34,6 @@ export function escapeAttribute(value: string): string {
  * @param value - 改行を含みうる生文字列
  * @returns 改行が `br` になった HTML 断片
  */
-export function escapeInlineHtml(value: string): string {
-	return escapeHtml(value).replace(/\r\n|\n|\r/g, '<br>');
+export function EscapeInlineHtml(value: string): string {
+	return EscapeHtml(value).replace(/\r\n|\n|\r/g, '<br>');
 }

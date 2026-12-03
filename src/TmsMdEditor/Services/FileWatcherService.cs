@@ -20,42 +20,42 @@ internal sealed class FileWatcherService : IDisposable
 	/// <summary>
 	/// 監視エラーを記録するログ。通知の採否には使わない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// ディレクトリの絶対パスをキーにした watcher
 	/// 同じディレクトリのファイルを追加しても watcher は増やさず、追跡がゼロになっても破棄まで残す
 	/// </summary>
-	private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, FileSystemWatcher> WATCHERS = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// 通知を採用するファイルの絶対パス
 	/// watcher のキーとは別に、ディレクトリ配下の無関係な変化を捨てる。追跡を外す操作は無い
 	/// </summary>
-	private readonly HashSet<string> _trackedFiles = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<string> TRACKED_FILES = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// ファイルの絶対パスをキーにした、保存通知を無視する期限（UTC）
 	/// 期限切れは次の判定で削除する。watcher や追跡集合より短い寿命で入れ替わる
 	/// </summary>
-	private readonly Dictionary<string, DateTimeOffset> _suppressedUntil = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, DateTimeOffset> SUPPRESSED_UNTIL = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// ファイルの絶対パスをキーにしたデバウンスタイマー
 	/// 同じパスの新しい通知で破棄し、公開後にも捨てる。抑止期限とは別の寿命
 	/// </summary>
-	private readonly Dictionary<string, System.Threading.Timer> _debounceTimers = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, System.Threading.Timer> DEBOUNCE_TIMERS = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// watcher、追跡、抑止、タイマーの更新を直列化するロック
 	/// </summary>
-	private readonly object _syncRoot = new();
+	private readonly object SYNC_ROOT = new();
 
 	/// <summary>
 	/// ログを受け取る。watcher は Track まで作らない
 	/// </summary>
 	/// <param name="logger">watcher のエラーを記録するログ</param>
-	public FileWatcherService(Logger logger) => _logger = logger;
+	public FileWatcherService(Logger logger) => LOGGER = logger;
 
 	/// <summary>
 	/// デバウンス後の外部変化。購読側は UI スレッド以外から呼ばれ得る
@@ -79,11 +79,11 @@ internal sealed class FileWatcherService : IDisposable
 		// ディレクトリが空のパスは追跡しない
 		if (string.IsNullOrWhiteSpace(directory)) return;
 
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
-			_trackedFiles.Add(fullPath);
+			TRACKED_FILES.Add(fullPath);
 			// 同じフォルダのファイルは1つのwatcherで監視し、ハンドル数の増加を抑える
-			if (_watchers.ContainsKey(directory)) return;
+			if (WATCHERS.ContainsKey(directory)) return;
 
 			// このディレクトリ専用の監視。同名キーがあるときは作らない
 			var watcher = new FileSystemWatcher(directory)
@@ -104,8 +104,8 @@ internal sealed class FileWatcherService : IDisposable
 			// 名前変更は変更前のパスを追う。新しいパスは別イベントに任せる
 			watcher.Renamed += (_, e) => QueueChange(e.OldFullPath, ExternalFileChangeKind.Renamed);
 			// 監視バッファ溢れなどはログだけ残し、追跡集合は消さない
-			watcher.Error += (_, e) => _logger.Warn(LogCategory.Watcher, "外部変更監視でエラーが発生しました", new Dictionary<string, object?> { [LogProperty.Error] = e.GetException()?.Message });
-			_watchers.Add(directory, watcher);
+			watcher.Error += (_, e) => LOGGER.Warn(LogCategory.WATCHER, "外部変更監視でエラーが発生しました", new Dictionary<string, object?> { [LogProperty.ERROR] = e.GetException()?.Message });
+			WATCHERS.Add(directory, watcher);
 		}
 	}
 
@@ -117,12 +117,12 @@ internal sealed class FileWatcherService : IDisposable
 	{
 		// 抑止テーブルのキー。相対パスは絶対パスにする
 		string fullPath = Path.GetFullPath(filePath);
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
 			// 自アプリの保存通知を外部変更として再読込しないよう、短時間だけ抑止する
-			_suppressedUntil[fullPath] = DateTimeOffset.UtcNow.AddSeconds(2);
+			SUPPRESSED_UNTIL[fullPath] = DateTimeOffset.UtcNow.AddSeconds(2);
 			// 保存前に溜まっていた待ちがあれば破棄する。無ければ何もしない
-			if (_debounceTimers.Remove(fullPath, out System.Threading.Timer? timer)) timer.Dispose();
+			if (DEBOUNCE_TIMERS.Remove(fullPath, out System.Threading.Timer? timer)) timer.Dispose();
 		}
 	}
 
@@ -131,12 +131,12 @@ internal sealed class FileWatcherService : IDisposable
 	/// </summary>
 	public void Dispose()
 	{
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
-			foreach (FileSystemWatcher watcher in _watchers.Values) watcher.Dispose();
-			foreach (System.Threading.Timer timer in _debounceTimers.Values) timer.Dispose();
-			_watchers.Clear();
-			_debounceTimers.Clear();
+			foreach (FileSystemWatcher watcher in WATCHERS.Values) watcher.Dispose();
+			foreach (System.Threading.Timer timer in DEBOUNCE_TIMERS.Values) timer.Dispose();
+			WATCHERS.Clear();
+			DEBOUNCE_TIMERS.Clear();
 		}
 	}
 
@@ -153,18 +153,18 @@ internal sealed class FileWatcherService : IDisposable
 	{
 		// 追跡集合と同じ絶対パス。相対はカレントから解決する
 		string fullPath = Path.GetFullPath(filePath);
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
 			// 追跡していないパスの変化は捨てる
-			if (!_trackedFiles.Contains(fullPath)) return;
+			if (!TRACKED_FILES.Contains(fullPath)) return;
 			// 自アプリの保存直後は外部変化として再読込しない
 			if (IsSuppressedUnlocked(fullPath)) return;
 			// 保存時に連続発火するChanged/Size通知を、最後の1件へまとめる
-			if (_debounceTimers.Remove(fullPath, out System.Threading.Timer? previous)) previous.Dispose();
+			if (DEBOUNCE_TIMERS.Remove(fullPath, out System.Threading.Timer? previous)) previous.Dispose();
 			// atomic replaceは一時的にDeleted/Renamedを出すため、存在確認の猶予を長めに取る
 			// 削除だけ 400 ミリ秒。それ以外は 250 ミリ秒。0 にはしない
 			int delayMs = kind == ExternalFileChangeKind.Deleted ? 400 : 250;
-			_debounceTimers[fullPath] = new System.Threading.Timer(_ => Publish(fullPath, kind), null, delayMs, Timeout.Infinite);
+			DEBOUNCE_TIMERS[fullPath] = new System.Threading.Timer(_ => Publish(fullPath, kind), null, delayMs, Timeout.Infinite);
 		}
 	}
 
@@ -175,10 +175,10 @@ internal sealed class FileWatcherService : IDisposable
 	/// <param name="kind">キューに入れたときの種別。存在が戻っていれば Changed へ読み替える</param>
 	private void Publish(string filePath, ExternalFileChangeKind kind)
 	{
-		lock (_syncRoot)
+		lock (SYNC_ROOT)
 		{
 			// 発火したタイマーは二度と動かさない。既に無ければ何もしない
-			if (_debounceTimers.Remove(filePath, out System.Threading.Timer? timer)) timer.Dispose();
+			if (DEBOUNCE_TIMERS.Remove(filePath, out System.Threading.Timer? timer)) timer.Dispose();
 			// 待ちのあいだに保存抑止が入っていたら公開しない
 			if (IsSuppressedUnlocked(filePath)) return;
 		}
@@ -204,11 +204,11 @@ internal sealed class FileWatcherService : IDisposable
 	private bool IsSuppressedUnlocked(string fullPath)
 	{
 		// 抑止項目が無いパスは外部変化として扱う
-		if (!_suppressedUntil.TryGetValue(fullPath, out DateTimeOffset until)) return false;
+		if (!SUPPRESSED_UNTIL.TryGetValue(fullPath, out DateTimeOffset until)) return false;
 		// 期限が現在より先なら、まだ自アプリの保存として無視する
 		if (until > DateTimeOffset.UtcNow) return true;
 		// 期限切れエントリは判定時に掃除し、保存回数に比例して辞書が増えないようにする
-		_suppressedUntil.Remove(fullPath);
+		SUPPRESSED_UNTIL.Remove(fullPath);
 		return false;
 	}
 }

@@ -33,7 +33,7 @@ export type InlineCodeLanguagePrefix = {
 type CodeLanguageReadyListener = () => void;
 
 /** 読み込み完了を待つ購読者。解除するまで残る */
-const readyListeners = new Set<CodeLanguageReadyListener>();
+const READY_LISTENERS = new Set<CodeLanguageReadyListener>();
 
 /** 読み込み完了のたびに増やす世代番号。0 はまだ通知していない */
 let languageGeneration = 0;
@@ -49,15 +49,15 @@ let notifyScheduled    = false;
  * @param info - CodeInfo。` ```js title` のように、言語名の後ろに情報があってもよい。空白だけや空文字のときは言語名が無い
  * @returns 先頭の言語名。言語名として読めないときは空文字
  */
-export function extractCodeLanguageName(info: string): string {
+export function ExtractCodeLanguageName(info: string): string {
 	// 前後の空白を除いた CodeInfo。空白だけなら空文字で、言語名が無い
-	const trimmed = info.trim();
+	const TRIMMED = info.trim();
 	// 空なら言語名を読まない。パターンへ空文字を渡さない
-	if (!trimmed) {
+	if (!TRIMMED) {
 		return '';
 	}
 
-	return FENCED_LANGUAGE_NAME_PATTERN.exec(trimmed)?.[0] ?? '';
+	return FENCED_LANGUAGE_NAME_PATTERN.exec(TRIMMED)?.[0] ?? '';
 }
 
 /**
@@ -66,25 +66,25 @@ export function extractCodeLanguageName(info: string): string {
  * @param content - インラインコード本文。言語指定は先頭だけを見る
  * @returns 言語名と隠す接頭辞の長さ。パターンに一致しないときは null
  */
-export function parseInlineCodeLanguagePrefix(content: string): InlineCodeLanguagePrefix | null {
+export function ParseInlineCodeLanguagePrefix(content: string): InlineCodeLanguagePrefix | null {
 	// `{言語名}` に一致した先頭。形が違えば null
-	const match = INLINE_CODE_LANGUAGE_PATTERN.exec(content);
+	const MATCH = INLINE_CODE_LANGUAGE_PATTERN.exec(content);
 	// 言語指定の形でなければ、隠す接頭辞は無い
-	if (!match) {
+	if (!MATCH) {
 		return null;
 	}
 
 	// 言語指定の直後。ここから空白だけを隠す対象にする。無ければ空文字
-	const afterLang = content.slice(match[0].length);
+	const AFTER_LANG = content.slice(MATCH[0].length);
 	// 直後の半角スペースとタブの文字数。空白が無ければ 0 で、隠す長さは言語指定だけ
-	const spaces    = INLINE_CODE_PREFIX_SPACE_PATTERN.exec(afterLang)?.[0].length ?? 0;
+	const SPACES     = INLINE_CODE_PREFIX_SPACE_PATTERN.exec(AFTER_LANG)?.[0].length ?? 0;
 
 	// 言語名と、プレビューが隠す文字数
 	return {
 		// 波括弧を除いた言語名。大文字小文字は本文のまま
-		language: match[1],
+		language: MATCH[1],
 		// 本文先頭から隠す文字数。言語指定と、その直後の空白を含む
-		prefixLength: match[0].length + spaces
+		prefixLength: MATCH[0].length + SPACES
 	};
 }
 
@@ -98,13 +98,13 @@ export function parseInlineCodeLanguagePrefix(content: string): InlineCodeLangua
  * @param node - InlineCode ノード。子の CodeText または CodeMark から本文を決める
  * @returns 本文の半開区間。CodeText が無いときは最初の CodeMark の直後から最後の CodeMark の直前まで。取れないときは空配列
  */
-export function collectInlineCodeContentRanges(node: SyntaxNode): Array<{ from: number; to: number }> {
+export function CollectInlineCodeContentRanges(node: SyntaxNode): Array<{ from: number; to: number }> {
 	// 開始側バッククォートの終端。まだ見ていなければ null で、本文の開始が決まらない
-	let firstMarkEnd: number | null                           = null;
+	let firstMarkEnd: number | null                             = null;
 	// 最後に見たバッククォートの開始。終了マークが無ければ null
-	let lastMarkStart: number | null                          = null;
+	let lastMarkStart: number | null                            = null;
 	// CodeText 子の本文範囲。1 つでもあれば、マークからの推定は使わない
-	const codeTextRanges: Array<{ from: number; to: number }> = [];
+	const CODE_TEXT_RANGES: Array<{ from: number; to: number }> = [];
 
 	node.cursor().iterate((child) => {
 		// バッククォート。最初の一つだけ終端を覚え、最後に見たものの開始を終了側にする
@@ -123,7 +123,7 @@ export function collectInlineCodeContentRanges(node: SyntaxNode): Array<{ from: 
 		// 本文ノード。単純なインラインコードでは現れないことがある
 		if (child.name === 'CodeText') {
 			// CodeText の半開区間。文書オフセット
-			codeTextRanges.push({
+			CODE_TEXT_RANGES.push({
 				// 本文先頭（文書オフセット、含む）
 				from: child.from,
 				// 本文末尾（文書オフセット、含まない）
@@ -133,8 +133,8 @@ export function collectInlineCodeContentRanges(node: SyntaxNode): Array<{ from: 
 	});
 
 	// CodeText が 1 つでもあれば、その範囲だけを本文にする。マークからの推定は使わない
-	if (codeTextRanges.length > 0) {
-		return codeTextRanges;
+	if (CODE_TEXT_RANGES.length > 0) {
+		return CODE_TEXT_RANGES;
 	}
 
 	// 開始か終了のマークが無い、または開始直後が終了マーク以上なら本文が空。いずれか一つでも空配列
@@ -163,15 +163,15 @@ export function collectInlineCodeContentRanges(node: SyntaxNode): Array<{ from: 
  * @param name - 言語名。前後の空白は無視する。空文字のときは解決しない
  * @returns カタログ上の説明。mermaid と未知の名前は null
  */
-export function resolveCodeLanguage(name: string): LanguageDescription | null {
+export function ResolveCodeLanguage(name: string): LanguageDescription | null {
 	// 前後の空白を除いた言語名。空なら解決しない
-	const trimmed = name.trim();
+	const TRIMMED = name.trim();
 	// 空、または mermaid なら入れ子言語にしない。mermaid は図描画の対象。どちらか一方でも null
-	if (!trimmed || trimmed.toLowerCase() === 'mermaid') {
+	if (!TRIMMED || TRIMMED.toLowerCase() === 'mermaid') {
 		return null;
 	}
 
-	return LanguageDescription.matchLanguageName(languages, trimmed, true);
+	return LanguageDescription.matchLanguageName(languages, TRIMMED, true);
 }
 
 /**
@@ -180,28 +180,28 @@ export function resolveCodeLanguage(name: string): LanguageDescription | null {
  * @param info - フェンスの CodeInfo。言語名の抽出に使う
  * @returns 読み込み済みの Language、または未ロードの LanguageDescription。言語が無いときは null
  */
-export function resolveFencedCodeLanguage(info: string): Language | LanguageDescription | null {
+export function ResolveFencedCodeLanguage(info: string): Language | LanguageDescription | null {
 	// カタログ上の説明。未知の名前や mermaid は null
-	const description = resolveCodeLanguage(extractCodeLanguageName(info));
+	const DESCRIPTION = ResolveCodeLanguage(ExtractCodeLanguageName(info));
 	// 言語が無ければ読み込みも始めない
-	if (!description) {
+	if (!DESCRIPTION) {
 		return null;
 	}
 
 	// 未ロードのときだけ動的 import を始める。済みなら読み込みを重ねない
-	if (!description.support) {
+	if (!DESCRIPTION.support) {
 		// 読み込みが終わったら再描画を予約する。失敗時は通知せず単色のまま
-		void description
+		void DESCRIPTION
 			.load()
 			.then(() => {
-				scheduleCodeLanguageReady();
+				ScheduleCodeLanguageReady();
 			})
 			.catch(() => {
 				// 未対応チャンクや動的 import 失敗では単色のままにする
 			});
 	}
 
-	return description.support?.language ?? description;
+	return DESCRIPTION.support?.language ?? DESCRIPTION;
 }
 
 /**
@@ -209,8 +209,8 @@ export function resolveFencedCodeLanguage(info: string): Language | LanguageDesc
  * @param name - 言語名。前後の空白は無視する
  * @returns 既にロードされた Language。未ロードや未知の名前は null
  */
-export function getLoadedCodeLanguage(name: string): Language | null {
-	return resolveCodeLanguage(name)?.support?.language ?? null;
+export function GetLoadedCodeLanguage(name: string): Language | null {
+	return ResolveCodeLanguage(name)?.support?.language ?? null;
 }
 
 /**
@@ -218,24 +218,24 @@ export function getLoadedCodeLanguage(name: string): Language | null {
  * @param name - 言語名。前後の空白は無視する
  * @returns 既にロードされていれば Language。読み込みを開始しただけのとき、または未知の名前は null
  */
-export function requestCodeLanguage(name: string): Language | null {
+export function RequestCodeLanguage(name: string): Language | null {
 	// カタログ上の説明。未知の名前や mermaid は null
-	const description = resolveCodeLanguage(name);
+	const DESCRIPTION = ResolveCodeLanguage(name);
 	// 言語が無ければ読み込みを始めず、null を返す
-	if (!description) {
+	if (!DESCRIPTION) {
 		return null;
 	}
 
 	// 既にロード済みなら、その Language を返す。読み込みは始めない
-	if (description.support) {
-		return description.support.language;
+	if (DESCRIPTION.support) {
+		return DESCRIPTION.support.language;
 	}
 
 	// 未ロードなら読み込みを始め、この場では null。成功したときだけ再描画を予約する
-	void description
+	void DESCRIPTION
 		.load()
 		.then(() => {
-			scheduleCodeLanguageReady();
+			ScheduleCodeLanguageReady();
 		})
 		.catch(() => {
 			// 未対応チャンクや動的 import 失敗では単色のままにする
@@ -253,7 +253,7 @@ export function requestCodeLanguage(name: string): Language | null {
  * 読み込み完了の通知のたびに増え、購読側が前回の描画と比較する
  * @returns 完了通知の回数。まだ通知していないときは 0
  */
-export function getCodeLanguageGeneration(): number {
+export function GetCodeLanguageGeneration(): number {
 	return languageGeneration;
 }
 
@@ -262,11 +262,11 @@ export function getCodeLanguageGeneration(): number {
  * @param listener - 完了のたびに呼ぶ関数。引数は無く、世代の取得は購読側が行う
  * @returns 購読を解除する関数。同じ listener だけを外す
  */
-export function subscribeCodeLanguageReady(listener: CodeLanguageReadyListener): () => void {
+export function SubscribeCodeLanguageReady(listener: CodeLanguageReadyListener): () => void {
 	// 完了のたびにこの listener を呼ぶ。解除まで集合に残す
-	readyListeners.add(listener);
+	READY_LISTENERS.add(listener);
 	return () => {
-		readyListeners.delete(listener);
+		READY_LISTENERS.delete(listener);
 	};
 }
 
@@ -274,7 +274,7 @@ export function subscribeCodeLanguageReady(listener: CodeLanguageReadyListener):
  * 言語読み込み完了の通知を予約する
  * 同じマイクロタスク内の複数完了は 1 回にまとめ、世代番号を 1 だけ増やす
  */
-function scheduleCodeLanguageReady(): void {
+function ScheduleCodeLanguageReady(): void {
 	// 同じマイクロタスクで既に予約済みなら、世代を二重に増やさない
 	if (notifyScheduled) {
 		return;
@@ -288,8 +288,8 @@ function scheduleCodeLanguageReady(): void {
 		notifyScheduled     = false;
 		// 購読側が前回描画と比較する世代。この通知で 1 だけ増やす
 		languageGeneration += 1;
-		for (const listener of [...readyListeners]) {
-			listener();
+		for (const LISTENER of [...READY_LISTENERS]) {
+			LISTENER();
 		}
 	});
 }

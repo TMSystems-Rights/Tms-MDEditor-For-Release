@@ -5,7 +5,7 @@
  */
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { Command, EditorView } from '@codemirror/view';
-import { createCaretRedrawSpec } from './caretRedraw';
+import { CreateCaretRedrawSpec } from './caretRedraw';
 
 /**
  * 文書末尾へスクロールを追従させるための計測結果
@@ -24,9 +24,9 @@ const DOCUMENT_END_SCROLL_ATTEMPTS     = 8;
 const DOCUMENT_END_SCROLL_TOLERANCE_PX = 1;
 
 /** requestMeasure の同一キー。連続する末尾補正を 1 本の計測にまとめる */
-const documentEndScrollMeasureKey  = {};
+const DOCUMENT_END_SCROLL_MEASURE_KEY = {};
 /** ビューごとの補正世代。新しい末尾移動が、古いフレームの補正を無効にする */
-const documentEndScrollGenerations = new WeakMap<EditorView, number>();
+const DOCUMENT_END_SCROLL_GENERATIONS = new WeakMap<EditorView, number>();
 
 // ==============================================
 // 文書末尾の選択
@@ -38,10 +38,10 @@ const documentEndScrollGenerations = new WeakMap<EditorView, number>();
  * @param extend - true のとき現在のアンカーから末尾まで拡張する。false のときは末尾へ折り畳む
  * @returns 文書末尾を head とする選択
  */
-export function createDocumentEndSelection(state: EditorState, extend: boolean): EditorSelection {
+export function CreateDocumentEndSelection(state: EditorState, extend: boolean): EditorSelection {
 	// 文書末尾のオフセット（文字）。空文書は 0。選択の head はここへ置く
-	const documentEnd = state.doc.length;
-	return extend ? EditorSelection.single(state.selection.main.anchor, documentEnd) : EditorSelection.single(documentEnd);
+	const DOCUMENT_END = state.doc.length;
+	return extend ? EditorSelection.single(state.selection.main.anchor, DOCUMENT_END) : EditorSelection.single(DOCUMENT_END);
 }
 
 // ==============================================
@@ -53,19 +53,19 @@ export function createDocumentEndSelection(state: EditorState, extend: boolean):
  * @param view - 座標を測るエディタ。coordsAtPos が取れないときは表示されていないとみなす
  * @returns キャレット矩形がスクロール領域の上下に収まっているとき true
  */
-function isDocumentEndVisible(view: EditorView): boolean {
+function IsDocumentEndVisible(view: EditorView): boolean {
 	// 文書末尾のオフセット（文字）。空文書は 0
-	const position = view.state.doc.length;
+	const POSITION = view.state.doc.length;
 	// 末尾キャレットの表示矩形（px）。assoc 1、取れなければ -1、それでも無ければ既定。どれも取れなければ null
-	const rect     = view.coordsAtPos(position, 1) ?? view.coordsAtPos(position, -1) ?? view.coordsAtPos(position);
+	const RECT     = view.coordsAtPos(POSITION, 1) ?? view.coordsAtPos(POSITION, -1) ?? view.coordsAtPos(POSITION);
 	// 座標が取れない末尾は、表示領域に入っていないとみなす
-	if (!rect) {
+	if (!RECT) {
 		return false;
 	}
 
 	// スクロールポートの表示矩形（px）。キャレットがこの上下に収まるかを見る
-	const scrollerRect = view.scrollDOM.getBoundingClientRect();
-	return rect.top >= scrollerRect.top - DOCUMENT_END_SCROLL_TOLERANCE_PX && rect.bottom <= scrollerRect.bottom + DOCUMENT_END_SCROLL_TOLERANCE_PX;
+	const SCROLLER_RECT = view.scrollDOM.getBoundingClientRect();
+	return RECT.top >= SCROLLER_RECT.top - DOCUMENT_END_SCROLL_TOLERANCE_PX && RECT.bottom <= SCROLLER_RECT.bottom + DOCUMENT_END_SCROLL_TOLERANCE_PX;
 }
 
 /**
@@ -75,8 +75,8 @@ function isDocumentEndVisible(view: EditorView): boolean {
  * @param target - 補正開始時の文書末尾位置。キャレットがここから動いていたら無効
  * @returns 同じ世代で、キャレットがまだその末尾にあるとき true
  */
-function isActiveDocumentEndScroll(view: EditorView, generation: number, target: number): boolean {
-	return documentEndScrollGenerations.get(view) === generation && view.state.selection.main.head === target;
+function IsActiveDocumentEndScroll(view: EditorView, generation: number, target: number): boolean {
+	return DOCUMENT_END_SCROLL_GENERATIONS.get(view) === generation && view.state.selection.main.head === target;
 }
 
 /**
@@ -86,18 +86,18 @@ function isActiveDocumentEndScroll(view: EditorView, generation: number, target:
  * @param generation - この補正の世代番号。次の末尾移動が始まっていたら描き直さない
  * @param target - 補正開始時の文書末尾位置
  */
-function redrawDocumentEndCaret(view: EditorView, generation: number, target: number): void {
+function RedrawDocumentEndCaret(view: EditorView, generation: number, target: number): void {
 	// 次のフレームで、scrollTop の反映後にキャレットを描き直す。同じフレームで測ると末尾へ戻る
 	requestAnimationFrame(() => {
 		// 世代が変わった、またはキャレットが末尾から動いたあとのフレームでは描き直さない
-		if (!isActiveDocumentEndScroll(view, generation, target)) {
+		if (!IsActiveDocumentEndScroll(view, generation, target)) {
 			return;
 		}
 
-		view.dispatch(createCaretRedrawSpec(view.state.selection));
+		view.dispatch(CreateCaretRedrawSpec(view.state.selection));
 		// 描き直したあとも、この世代が最新なら世代を消す。途中で次の末尾移動が始まっていたら消さない
-		if (documentEndScrollGenerations.get(view) === generation) {
-			documentEndScrollGenerations.delete(view);
+		if (DOCUMENT_END_SCROLL_GENERATIONS.get(view) === generation) {
+			DOCUMENT_END_SCROLL_GENERATIONS.delete(view);
 		}
 	});
 }
@@ -109,14 +109,14 @@ function redrawDocumentEndCaret(view: EditorView, generation: number, target: nu
  * @param target - 補正開始時の文書末尾位置
  * @param attempts - 残りの試行回数。未指定時は DOCUMENT_END_SCROLL_ATTEMPTS。1 のときは次フレームへ回さない
  */
-function stabilizeDocumentEndScroll(view: EditorView, generation: number, target: number, attempts = DOCUMENT_END_SCROLL_ATTEMPTS): void {
+function StabilizeDocumentEndScroll(view: EditorView, generation: number, target: number, attempts = DOCUMENT_END_SCROLL_ATTEMPTS): void {
 	// 世代が違う、またはキャレットが末尾から動いているときは、この補正を始めない
-	if (!isActiveDocumentEndScroll(view, generation, target)) {
+	if (!IsActiveDocumentEndScroll(view, generation, target)) {
 		return;
 	}
 
 	view.requestMeasure<DocumentEndScrollMeasure>({
-		key: documentEndScrollMeasureKey,
+		key: DOCUMENT_END_SCROLL_MEASURE_KEY,
 		/**
 		 * 現在の実スクロール範囲と、末尾キャレットが見えているかを計測する
 		 * @param measuredView - 計測対象のエディタ。補正世代が無効なら計測しない
@@ -124,25 +124,25 @@ function stabilizeDocumentEndScroll(view: EditorView, generation: number, target
 		 */
 		read(measuredView) {
 			// 世代が無効、またはキャレットが末尾に無いときは計測しない
-			if (!isActiveDocumentEndScroll(measuredView, generation, target)) {
+			if (!IsActiveDocumentEndScroll(measuredView, generation, target)) {
 				return null;
 			}
 
 			// スクロール要素。未接続や高さが 0 のときは末尾位置を計算できない
-			const scroller = measuredView.scrollDOM;
+			const SCROLLER = measuredView.scrollDOM;
 			// 未接続、または表示高が 0 なら計測しない。どちらか一方でも null
-			if (!scroller.isConnected || scroller.clientHeight <= 0) {
+			if (!SCROLLER.isConnected || SCROLLER.clientHeight <= 0) {
 				return null;
 			}
 
 			// 文書末尾を表示する scrollTop（px）。0 未満にはしない
-			const targetTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+			const TARGET_TOP = Math.max(0, SCROLLER.scrollHeight - SCROLLER.clientHeight);
 			// 末尾の scrollTop と、表示が確定したか
 			return {
 				// 末尾へ合わせる縦位置（px）
-				targetTop,
+				targetTop: TARGET_TOP,
 				// 縦位置が許容以内で、かつ末尾キャレットが見えているとき true。どちらか一方だけでは未確定
-				settled: Math.abs(scroller.scrollTop - targetTop) <= DOCUMENT_END_SCROLL_TOLERANCE_PX && isDocumentEndVisible(measuredView)
+				settled: Math.abs(SCROLLER.scrollTop - TARGET_TOP) <= DOCUMENT_END_SCROLL_TOLERANCE_PX && IsDocumentEndVisible(measuredView)
 			};
 		},
 		/**
@@ -152,7 +152,7 @@ function stabilizeDocumentEndScroll(view: EditorView, generation: number, target
 		 */
 		write(measure, measuredView) {
 			// 計測が無い、または補正世代が無効なら書かない。どちらか一方でも打ち切る
-			if (!measure || !isActiveDocumentEndScroll(measuredView, generation, target)) {
+			if (!measure || !IsActiveDocumentEndScroll(measuredView, generation, target)) {
 				return;
 			}
 
@@ -165,12 +165,12 @@ function stabilizeDocumentEndScroll(view: EditorView, generation: number, target
 			// まだ末尾が見えておらず、かつ残り試行があるとき次フレームへ回す。どちらか一方だけでは描き直しへ進む
 			if (!measure.settled && attempts > 1) {
 				requestAnimationFrame(() => {
-					stabilizeDocumentEndScroll(measuredView, generation, target, attempts - 1);
+					StabilizeDocumentEndScroll(measuredView, generation, target, attempts - 1);
 				});
 				return;
 			}
 
-			redrawDocumentEndCaret(measuredView, generation, target);
+			RedrawDocumentEndCaret(measuredView, generation, target);
 		}
 	});
 }
@@ -182,23 +182,23 @@ function stabilizeDocumentEndScroll(view: EditorView, generation: number, target
  * @param extend - true のとき現在のアンカーから末尾まで拡張する。false のときは末尾へ折り畳む
  * @returns コマンドを処理したことを示す true
  */
-function moveToStableDocumentEnd(view: EditorView, extend: boolean): boolean {
+function MoveToStableDocumentEnd(view: EditorView, extend: boolean): boolean {
 	// 補正開始時の文書末尾（文字）。この位置からキャレットが動いたら、古いフレームの補正は無効
-	const target     = view.state.doc.length;
+	const TARGET     = view.state.doc.length;
 	// この末尾移動の世代。前の世代より 1 大きい。未設定のビューは 0 から始める
-	const generation = (documentEndScrollGenerations.get(view) ?? 0) + 1;
-	documentEndScrollGenerations.set(view, generation);
+	const GENERATION = (DOCUMENT_END_SCROLL_GENERATIONS.get(view) ?? 0) + 1;
+	DOCUMENT_END_SCROLL_GENERATIONS.set(view, GENERATION);
 
 	// 末尾への選択と、初回の scrollIntoView。可変行高の追従はこのあと別計測で行う
 	view.dispatch({
 		// 折り畳むか、アンカーから末尾まで拡張するか
-		selection: createDocumentEndSelection(view.state, extend),
+		selection: CreateDocumentEndSelection(view.state, extend),
 		// 初回は CodeMirror の表示域追従に任せる。行高の伸びは後続の計測が追う
 		scrollIntoView: true,
 		// 文書末尾への選択として記録する
 		userEvent: 'select.documentEnd'
 	});
-	stabilizeDocumentEndScroll(view, generation, target);
+	StabilizeDocumentEndScroll(view, GENERATION, TARGET);
 	return true;
 }
 
@@ -208,7 +208,7 @@ function moveToStableDocumentEnd(view: EditorView, extend: boolean): boolean {
  * @param view - 移動対象のエディタ
  * @returns コマンドを処理したとき true
  */
-export const cursorStableDocEnd: Command = (view) => moveToStableDocumentEnd(view, false);
+export const CURSOR_STABLE_DOC_END: Command = (view) => MoveToStableDocumentEnd(view, false);
 
 /**
  * アンカーを維持したまま、選択を文書末尾まで拡張するコマンド
@@ -216,4 +216,4 @@ export const cursorStableDocEnd: Command = (view) => moveToStableDocumentEnd(vie
  * @param view - 拡張対象のエディタ
  * @returns コマンドを処理したとき true
  */
-export const selectStableDocEnd: Command = (view) => moveToStableDocumentEnd(view, true);
+export const SELECT_STABLE_DOC_END: Command = (view) => MoveToStableDocumentEnd(view, true);

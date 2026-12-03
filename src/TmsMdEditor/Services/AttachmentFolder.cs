@@ -15,12 +15,12 @@ internal static class AttachmentFolder
 	/// <summary>
 	/// 既定パスに挟むアプリ名。設定で上書きできない
 	/// </summary>
-	public const string AppFolderName = "TMS-MDEditor";
+	public const string APP_FOLDER_NAME = "TMS-MDEditor";
 
 	/// <summary>
 	/// 既定パスの末尾フォルダ名。画像ファイル自体の名前ではない
 	/// </summary>
-	public const string ScreenshotsFolderName = "Screenshots";
+	public const string SCREENSHOTS_FOLDER_NAME = "Screenshots";
 
 	/// <summary>
 	/// 設定が空のときに使う絶対パスを返す。フォルダの有無は見ない
@@ -36,7 +36,7 @@ internal static class AttachmentFolder
 			pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures");
 		}
 
-		return Path.Combine(pictures, AppFolderName, ScreenshotsFolderName);
+		return Path.Combine(pictures, APP_FOLDER_NAME, SCREENSHOTS_FOLDER_NAME);
 	}
 
 	/// <summary>

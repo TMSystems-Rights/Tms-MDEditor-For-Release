@@ -11,7 +11,7 @@ import type { Extension } from '@codemirror/state';
  * Markdown 記法とコードトークンを CSS 変数で塗るハイライト
  * 非フォールバックとして登録する。フォールバック指定だと主ハイライトがある限り効かない
  */
-export const tmsHighlightStyle = HighlightStyle.define([
+export const TMS_HIGHLIGHT_STYLE = HighlightStyle.define([
 	// 処理指示。ハイライトの区切りなど、マーク記号の色に使う
 	{
 		// 対象タグ。記法のマーク側
@@ -141,6 +141,6 @@ export const tmsHighlightStyle = HighlightStyle.define([
  * 記法トークン色とコードトークン色を CSS 変数で塗るシンタックスハイライト拡張を返す
  * @returns tmsHighlightStyle を非フォールバックで登録する Extension の配列
  */
-export function createMarkdownSyntaxHighlighting(): Extension[] {
-	return [syntaxHighlighting(tmsHighlightStyle)];
+export function CreateMarkdownSyntaxHighlighting(): Extension[] {
+	return [syntaxHighlighting(TMS_HIGHLIGHT_STYLE)];
 }

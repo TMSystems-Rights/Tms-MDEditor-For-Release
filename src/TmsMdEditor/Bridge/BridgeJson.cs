@@ -18,9 +18,9 @@ internal static class BridgeJson
 	/// <summary>
 	/// camelCase で読み書きし、列挙は camelCase の文字列にする設定
 	/// プロセス内で共有し、実行中は変えない
+	/// Web 層とプロパティ名の大小、列挙の表記を揃える。片方だけ変えると JSON を読めなくなる
 	/// </summary>
-	// Web 層とプロパティ名の大小、列挙の表記を揃える。片方だけ変えると JSON を読めなくなる
-	public static readonly JsonSerializerOptions Options = new()
+	public static readonly JsonSerializerOptions OPTIONS = new()
 	{
 		// 書き出すプロパティ名を camelCase にする。PascalCase のままでは Web 層が読めない
 		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

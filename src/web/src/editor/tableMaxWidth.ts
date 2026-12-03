@@ -34,15 +34,15 @@ export type TableMaxWidthInput = {
  * @param input - ビューポート座標と余白。有限な数値でないときは 0
  * @returns 最大幅（px）。端数は切り下げる。レイアウト前や負の結果は 0
  */
-export function resolveTableMaxWidth(input: TableMaxWidthInput): number {
+export function ResolveTableMaxWidth(input: TableMaxWidthInput): number {
 	// 表示中の編集領域から余白を引いた幅（px）。非数になり得る
-	const width = input.visibleRight - (input.contentLeft + input.scrollLeft) - input.horizontalInset;
+	const WIDTH = input.visibleRight - (input.contentLeft + input.scrollLeft) - input.horizontalInset;
 	// 有限な数値でなければ、レイアウト前として 0 を返す
-	if (!Number.isFinite(width)) {
+	if (!Number.isFinite(WIDTH)) {
 		return 0;
 	}
 
-	return Math.max(0, Math.floor(width));
+	return Math.max(0, Math.floor(WIDTH));
 }
 
 /**
@@ -50,10 +50,10 @@ export function resolveTableMaxWidth(input: TableMaxWidthInput): number {
  * @param value - computed style の値。`px` 以外や空文字は解釈しない
  * @returns px。解釈できないときは 0
  */
-function readCssPixels(value: string): number {
+function ReadCssPixels(value: string): number {
 	// px として読めた数値。単位付き以外や空文字は NaN になり、0 として扱う
-	const parsed = Number.parseFloat(value);
-	return Number.isFinite(parsed) ? parsed : 0;
+	const PARSED = Number.parseFloat(value);
+	return Number.isFinite(PARSED) ? PARSED : 0;
 }
 
 /**
@@ -61,8 +61,8 @@ function readCssPixels(value: string): number {
  * @param style - 計算済みスタイル。左右 6 辺を px として足す
  * @returns 左右の合計（px）。読めない辺は 0
  */
-function readHorizontalBox(style: CSSStyleDeclaration): number {
-	return readCssPixels(style.paddingLeft) + readCssPixels(style.paddingRight) + readCssPixels(style.borderLeftWidth) + readCssPixels(style.borderRightWidth) + readCssPixels(style.marginLeft) + readCssPixels(style.marginRight);
+function ReadHorizontalBox(style: CSSStyleDeclaration): number {
+	return ReadCssPixels(style.paddingLeft) + ReadCssPixels(style.paddingRight) + ReadCssPixels(style.borderLeftWidth) + ReadCssPixels(style.borderRightWidth) + ReadCssPixels(style.marginLeft) + ReadCssPixels(style.marginRight);
 }
 
 /**
@@ -71,45 +71,45 @@ function readHorizontalBox(style: CSSStyleDeclaration): number {
  * @param view - 対象エディタ。行やラッパーが無いときは、その分の余白は 0
  * @returns 最大幅（px）。レイアウト前は 0
  */
-export function readTableMaxWidth(view: EditorView): number {
+export function ReadTableMaxWidth(view: EditorView): number {
 	// スクロールポート。右端と横スクロール量はここから取る
-	const scroller     = view.scrollDOM;
+	const SCROLLER      = view.scrollDOM;
 	// 本文の枠。左端と余白の基準
-	const content      = view.contentDOM;
+	const CONTENT       = view.contentDOM;
 	// スクロールポートの表示矩形（ビューポート座標、px）
-	const scrollerRect = scroller.getBoundingClientRect();
+	const SCROLLER_RECT = SCROLLER.getBoundingClientRect();
 	// コンテンツ枠の表示矩形（ビューポート座標、px）
-	const contentRect  = content.getBoundingClientRect();
+	const CONTENT_RECT  = CONTENT.getBoundingClientRect();
 	// コンテンツの計算済みスタイル。左右の padding と border を余白に使う
-	const contentStyle = getComputedStyle(content);
+	const CONTENT_STYLE = getComputedStyle(CONTENT);
 	// 最初の行要素。無いレイアウトでは null で、行の余白は足さない
-	const line         = content.querySelector('.cm-line');
+	const LINE          = CONTENT.querySelector('.cm-line');
 	// 行の計算済みスタイル。行要素が無いときは null
-	const lineStyle    = line instanceof Element ? getComputedStyle(line) : null;
+	const LINE_STYLE    = LINE instanceof Element ? getComputedStyle(LINE) : null;
 	// 最初の行ラッパー。無いときは null で、ラッパーの余白は足さない
-	const wrapper      = content.querySelector('.tms-mde-cm-line-wrapper');
+	const WRAPPER       = CONTENT.querySelector('.tms-mde-cm-line-wrapper');
 	// ラッパーの計算済みスタイル。ラッパーが無いときは null
-	const wrapperStyle = wrapper instanceof Element ? getComputedStyle(wrapper) : null;
+	const WRAPPER_STYLE = WRAPPER instanceof Element ? getComputedStyle(WRAPPER) : null;
 	// 表の外側で横に使う余白（px）。コンテンツの左右から始め、行とラッパーがあれば足す
-	let inset          = readCssPixels(contentStyle.paddingLeft) + readCssPixels(contentStyle.paddingRight) + readCssPixels(contentStyle.borderLeftWidth) + readCssPixels(contentStyle.borderRightWidth);
+	let inset           = ReadCssPixels(CONTENT_STYLE.paddingLeft) + ReadCssPixels(CONTENT_STYLE.paddingRight) + ReadCssPixels(CONTENT_STYLE.borderLeftWidth) + ReadCssPixels(CONTENT_STYLE.borderRightWidth);
 	// 行要素があるときだけ、その左右の箱を余白に足す。行が無いレイアウトでは足さない
-	if (lineStyle) {
-		inset += readHorizontalBox(lineStyle);
+	if (LINE_STYLE) {
+		inset += ReadHorizontalBox(LINE_STYLE);
 	}
 
 	// 行ラッパーがあるときだけ、その左右の箱を余白に足す。ラッパーが無いときは足さない
-	if (wrapperStyle) {
-		inset += readHorizontalBox(wrapperStyle);
+	if (WRAPPER_STYLE) {
+		inset += ReadHorizontalBox(WRAPPER_STYLE);
 	}
 
 	// 表示中の編集領域に収まる最大幅。横スクロール量は引いても、見える幅自体は変えない
-	return resolveTableMaxWidth({
+	return ResolveTableMaxWidth({
 		// スクロールポートの右端（ビューポート座標、px）
-		visibleRight: scrollerRect.left + scroller.clientWidth,
+		visibleRight: SCROLLER_RECT.left + SCROLLER.clientWidth,
 		// コンテンツ枠の左端（ビューポート座標、px）
-		contentLeft: contentRect.left,
+		contentLeft: CONTENT_RECT.left,
 		// 横スクロール量（px）。増えても表示幅の計算には足さない側で使う
-		scrollLeft: scroller.scrollLeft,
+		scrollLeft: SCROLLER.scrollLeft,
 		// コンテンツ、行、ラッパーの左右を足した余白（px）
 		horizontalInset: inset
 	});
@@ -121,20 +121,20 @@ export function readTableMaxWidth(view: EditorView): number {
  * @param view - 変数を書くエディタ
  * @param width - 最大幅（px）。0 以下は書かない
  */
-function applyTableMaxWidth(view: EditorView, width: number): void {
+function ApplyTableMaxWidth(view: EditorView, width: number): void {
 	// 0 以下は未レイアウトなので、変数を書かない。前回の値も消さない
 	if (width <= 0) {
 		return;
 	}
 
 	// 書く CSS 長さ。px 単位の文字列
-	const next = `${width}px`;
+	const NEXT = `${width}px`;
 	// 同じ値なら書き直さない。再レイアウトの連鎖を避ける
-	if (view.dom.style.getPropertyValue(TABLE_MAX_WIDTH_PROPERTY) === next) {
+	if (view.dom.style.getPropertyValue(TABLE_MAX_WIDTH_PROPERTY) === NEXT) {
 		return;
 	}
 
-	view.dom.style.setProperty(TABLE_MAX_WIDTH_PROPERTY, next);
+	view.dom.style.setProperty(TABLE_MAX_WIDTH_PROPERTY, NEXT);
 }
 
 // ==============================================
@@ -150,25 +150,25 @@ class TableMaxWidthController {
 	private destroyed = false;
 
 	/** スクロールポートとガターのサイズ変化。破棄で disconnect する */
-	private readonly observer: ResizeObserver;
+	private readonly OBSERVER: ResizeObserver;
 
 	/**
 	 * スクロールポートとガターを監視し、生成時にも最大幅を測る
-	 * @param view - 対象エディタ。DOM の CSS 変数はこのビューへ書く
+	 * @param VIEW - 対象エディタ。DOM の CSS 変数はこのビューへ書く
 	 */
-	public constructor(private readonly view: EditorView) {
-		this.observer = new ResizeObserver(() => {
-			this.schedule();
+	public constructor(private readonly VIEW: EditorView) {
+		this.OBSERVER = new ResizeObserver(() => {
+			this.Schedule();
 		});
-		this.observer.observe(this.view.scrollDOM);
+		this.OBSERVER.observe(this.VIEW.scrollDOM);
 		// ガター。幅が変わると編集領域の残り幅も変わる。無いテーマでは null
-		const gutters = this.view.dom.querySelector('.cm-gutters');
+		const GUTTERS = this.VIEW.dom.querySelector('.cm-gutters');
 		// ガター要素があるときだけ監視する。無いときはスクロールポートだけで幅を追う
-		if (gutters instanceof Element) {
-			this.observer.observe(gutters);
+		if (GUTTERS instanceof Element) {
+			this.OBSERVER.observe(GUTTERS);
 		}
 
-		this.schedule();
+		this.Schedule();
 	}
 
 	/**
@@ -178,7 +178,7 @@ class TableMaxWidthController {
 	public update(update: ViewUpdate): void {
 		// 行の寸法が変わったときだけ最大幅を測り直す。選択だけの更新では測らない
 		if (update.geometryChanged) {
-			this.schedule();
+			this.Schedule();
 		}
 	}
 
@@ -187,28 +187,28 @@ class TableMaxWidthController {
 	 */
 	public destroy(): void {
 		this.destroyed = true;
-		this.observer.disconnect();
+		this.OBSERVER.disconnect();
 	}
 
 	/**
 	 * レイアウト計測を予約する
 	 * 読取と書込を requestMeasure の別フェーズに分け、読取の途中で CSS 変数を書かない
 	 */
-	private schedule(): void {
+	private Schedule(): void {
 		// 破棄後の予約は計測しない。遅れて届く結果を書かない
 		if (this.destroyed) {
 			return;
 		}
 
 		// 読取と書込を分けて、読取の途中で CSS 変数を書かない
-		this.view.requestMeasure({
+		this.VIEW.requestMeasure({
 			key: TABLE_MAX_WIDTH_PROPERTY,
 			/**
 			 * DOM 読取フェーズで最大幅を集計し、レイアウトの読み書きを分離する
 			 * @param view - 計測対象のエディタ
 			 * @returns 表示中の編集領域に収まる最大幅（px）。レイアウト前は 0
 			 */
-			read: (view) => readTableMaxWidth(view),
+			read: (view) => ReadTableMaxWidth(view),
 			/**
 			 * 書込フェーズで CSS 変数だけを更新し、再レイアウトの連鎖を避ける
 			 * @param width - read が測った最大幅（px）。0 以下は未レイアウトなので書かない
@@ -220,7 +220,7 @@ class TableMaxWidthController {
 					return;
 				}
 
-				applyTableMaxWidth(view, width);
+				ApplyTableMaxWidth(view, width);
 			}
 		});
 	}
@@ -230,6 +230,6 @@ class TableMaxWidthController {
  * 表の最大幅を表示中の編集領域へ追従させる Extension を返す
  * @returns ビューごとに TableMaxWidthController を作る Extension
  */
-export function createTableMaxWidthExtension() {
+export function CreateTableMaxWidthExtension() {
 	return ViewPlugin.define((view) => new TableMaxWidthController(view));
 }

@@ -56,12 +56,12 @@ internal static class PrintDocumentStaging
 	/// <summary>
 	/// 一時フォルダ直下に書く HTML のファイル名。URL はこれを開く
 	/// </summary>
-	internal const string DocumentFileName = "document.html";
+	internal const string DOCUMENT_FILE_NAME = "document.html";
 
 	/// <summary>
 	/// 画像を置くサブフォルダ名。HTML の src はこの名前で始まる
 	/// </summary>
-	internal const string MediaDirectoryName = "media";
+	internal const string MEDIA_DIRECTORY_NAME = "media";
 
 	/// <summary>
 	/// HTML と画像を新しい一時フォルダへ書く
@@ -81,14 +81,14 @@ internal static class PrintDocumentStaging
 		try
 		{
 			// document.html の絶対パス。仮想ホストはこのファイルを開く
-			string documentPath = Path.Combine(directory, DocumentFileName);
+			string documentPath = Path.Combine(directory, DOCUMENT_FILE_NAME);
 			File.WriteAllText(documentPath, html, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
 			// 画像が 1 枚でもあるときだけ media を作る。0 件ではフォルダも作らない
 			if (media.Count > 0)
 			{
 				// 画像のコピー先。HTML の src はこの名前で始まる
-				string mediaDirectory = Path.Combine(directory, MediaDirectoryName);
+				string mediaDirectory = Path.Combine(directory, MEDIA_DIRECTORY_NAME);
 				Directory.CreateDirectory(mediaDirectory);
 				// このフォルダで使った名前。大文字小文字の違いは重複とみなす
 				var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -174,9 +174,9 @@ internal static class PrintDocumentStaging
 		// サイズ判定用。単位はバイト
 		var info = new FileInfo(fullSource);
 		// 上限 8MB を超えた画像はコピーしない
-		if (info.Length > FileService.MaxImageBytes)
+		if (info.Length > FileService.MAX_IMAGE_BYTES)
 		{
-			throw new InvalidOperationException($"画像サイズが上限（{FileService.MaxImageBytes / (1024 * 1024)}MB）を超えています。");
+			throw new InvalidOperationException($"画像サイズが上限（{FileService.MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。");
 		}
 
 		// media 直下へ置く結合パス。区切りを含む名前は次で拒否する

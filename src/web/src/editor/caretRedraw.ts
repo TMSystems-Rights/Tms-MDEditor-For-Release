@@ -13,7 +13,7 @@ export const CARET_REDRAW_USER_EVENT = 'select.caret';
  * @param selection - 維持する選択範囲。位置は変えない
  * @returns 同じ選択と再計測用 userEvent を持つスペック
  */
-export function createCaretRedrawSpec(selection: EditorSelection): TransactionSpec {
+export function CreateCaretRedrawSpec(selection: EditorSelection): TransactionSpec {
 	// 選択は動かさず、描画キャレットの座標だけを取り直す指示
 	return {
 		// 維持する選択。anchor と head はこのスペックでは変えない

@@ -23,7 +23,7 @@ export const LIST_NUMBERING_LEVEL_KEYS = ['level1', 'level2', 'level3', 'level4'
  * @param enclosure - 番号の囲み
  * @returns 凍結したルール
  */
-function createFrozenLevel(kind: ListNumberKind, enclosure: ListNumberEnclosure): ListNumberLevelSettings {
+function CreateFrozenLevel(kind: ListNumberKind, enclosure: ListNumberEnclosure): ListNumberLevelSettings {
 	return Object.freeze({
 		// 番号の文字種
 		kind,
@@ -35,21 +35,21 @@ function createFrozenLevel(kind: ListNumberKind, enclosure: ListNumberEnclosure)
 /** 既定の採番ルール。設定が無い階層と、未知の値を読んだ階層はこの値へ戻す。実行中は変えない */
 export const DEFAULT_LIST_NUMBERING: Readonly<ListNumberingSettings> = Object.freeze({
 	// 第 1 階層。`1.`
-	level1: createFrozenLevel('decimal', 'period'),
+	level1: CreateFrozenLevel('decimal', 'period'),
 	// 第 2 階層。`(1)`
-	level2: createFrozenLevel('decimal', 'paren'),
+	level2: CreateFrozenLevel('decimal', 'paren'),
 	// 第 3 階層。`①`。51 以上はソースの番号
-	level3: createFrozenLevel('circled', 'none'),
+	level3: CreateFrozenLevel('circled', 'none'),
 	// 第 4 階層。`(ア)`
-	level4: createFrozenLevel('katakana', 'paren'),
+	level4: CreateFrozenLevel('katakana', 'paren'),
 	// 第 5 階層。`(あ)`
-	level5: createFrozenLevel('hiragana', 'paren'),
+	level5: CreateFrozenLevel('hiragana', 'paren'),
 	// 第 6 階層。`(A)`
-	level6: createFrozenLevel('upper-alpha', 'paren'),
+	level6: CreateFrozenLevel('upper-alpha', 'paren'),
 	// 第 7 階層。`(a)`
-	level7: createFrozenLevel('lower-alpha', 'paren'),
+	level7: CreateFrozenLevel('lower-alpha', 'paren'),
 	// 第 8 階層。`(i)`
-	level8: createFrozenLevel('lower-roman', 'paren')
+	level8: CreateFrozenLevel('lower-roman', 'paren')
 });
 
 /** 設定画面で選べる文字種と表示名。並びが選択肢の順 */
@@ -129,19 +129,19 @@ const ORDERED_MARK_PATTERN = /^(\d+)[.)]$/;
  * @param digits - 1 桁に使う字。並びが 1 からの順
  * @returns 番号の表記
  */
-function formatBijective(value: number, digits: readonly string[]): string {
+function FormatBijective(value: number, digits: readonly string[]): string {
 	// 下の桁から積む表記の字
-	const letters: string[] = [];
+	const LETTERS: string[] = [];
 	// まだ表記していない残りの番号。0 になったら終わる
 	let rest                = value;
 	while (rest > 0) {
 		// 0 始まりにした残り。字の添字を取るために 1 を引く
-		const zeroBased = rest - 1;
-		letters.unshift(digits[zeroBased % digits.length]);
-		rest = Math.floor(zeroBased / digits.length);
+		const ZERO_BASED = rest - 1;
+		LETTERS.unshift(digits[ZERO_BASED % digits.length]);
+		rest = Math.floor(ZERO_BASED / digits.length);
 	}
 
-	return letters.join('');
+	return LETTERS.join('');
 }
 
 /**
@@ -149,15 +149,15 @@ function formatBijective(value: number, digits: readonly string[]): string {
  * @param value - 1〜3999 の番号
  * @returns 大文字のローマ数字
  */
-function formatRoman(value: number): string {
+function FormatRoman(value: number): string {
 	// 組み立て中のローマ数字
 	let text = '';
 	// まだ表記していない残りの番号
 	let rest = value;
-	for (const [unit, symbol] of ROMAN_PARTS) {
-		while (rest >= unit) {
-			text += symbol;
-			rest -= unit;
+	for (const [UNIT, SYMBOL] of ROMAN_PARTS) {
+		while (rest >= UNIT) {
+			text += SYMBOL;
+			rest -= UNIT;
 		}
 	}
 
@@ -170,7 +170,7 @@ function formatRoman(value: number): string {
  * @param value - 1〜50 の番号
  * @returns 丸数字 1 文字
  */
-function formatCircled(value: number): string {
+function FormatCircled(value: number): string {
 	// 1〜20。U+2460 から並ぶ
 	if (value <= 20) {
 		return String.fromCodePoint(0x2460 + value - 1);
@@ -189,7 +189,7 @@ function formatCircled(value: number): string {
  * @param value - 0 以上の番号
  * @returns 全角数字の並び
  */
-function formatFullwidthDecimal(value: number): string {
+function FormatFullwidthDecimal(value: number): string {
 	return Array.from(String(value), (digit) => String.fromCodePoint(0xff10 + Number(digit))).join('');
 }
 
@@ -199,7 +199,7 @@ function formatFullwidthDecimal(value: number): string {
  * @param value - ソースに書かれた番号。0 以上の整数
  * @returns 番号の表記。文字種で表せない番号（0 やローマ数字の 4000 以上など）は null
  */
-export function formatListNumberText(kind: ListNumberKind, value: number): string | null {
+export function FormatListNumberText(kind: ListNumberKind, value: number): string | null {
 	// 整数でない、または負の番号は、どの文字種でも表さない
 	if (!Number.isSafeInteger(value) || value < 0) {
 		return null;
@@ -211,28 +211,28 @@ export function formatListNumberText(kind: ListNumberKind, value: number): strin
 			return String(value);
 		// 全角数字。0 も表せる
 		case 'fullwidth-decimal':
-			return formatFullwidthDecimal(value);
+			return FormatFullwidthDecimal(value);
 		// 丸数字。1〜50 だけ
 		case 'circled':
-			return value >= 1 && value <= CIRCLED_MAX ? formatCircled(value) : null;
+			return value >= 1 && value <= CIRCLED_MAX ? FormatCircled(value) : null;
 		// カタカナ。0 は表せない
 		case 'katakana':
-			return value >= 1 ? formatBijective(value, KATAKANA_DIGITS) : null;
+			return value >= 1 ? FormatBijective(value, KATAKANA_DIGITS) : null;
 		// 平仮名。0 は表せない
 		case 'hiragana':
-			return value >= 1 ? formatBijective(value, HIRAGANA_DIGITS) : null;
+			return value >= 1 ? FormatBijective(value, HIRAGANA_DIGITS) : null;
 		// 英大文字。0 は表せない
 		case 'upper-alpha':
-			return value >= 1 ? formatBijective(value, UPPER_ALPHA_DIGITS) : null;
+			return value >= 1 ? FormatBijective(value, UPPER_ALPHA_DIGITS) : null;
 		// 英小文字。0 は表せない
 		case 'lower-alpha':
-			return value >= 1 ? formatBijective(value, LOWER_ALPHA_DIGITS) : null;
+			return value >= 1 ? FormatBijective(value, LOWER_ALPHA_DIGITS) : null;
 		// ローマ数字大文字。1〜3999 だけ
 		case 'upper-roman':
-			return value >= 1 && value <= ROMAN_MAX ? formatRoman(value) : null;
+			return value >= 1 && value <= ROMAN_MAX ? FormatRoman(value) : null;
 		// ローマ数字小文字。1〜3999 だけ
 		case 'lower-roman':
-			return value >= 1 && value <= ROMAN_MAX ? formatRoman(value).toLowerCase() : null;
+			return value >= 1 && value <= ROMAN_MAX ? FormatRoman(value).toLowerCase() : null;
 		default:
 			return null;
 	}
@@ -244,7 +244,7 @@ export function formatListNumberText(kind: ListNumberKind, value: number): strin
  * @param enclosure - 付ける囲み
  * @returns 囲みを付けたラベル
  */
-export function encloseListNumber(text: string, enclosure: ListNumberEnclosure): string {
+export function EncloseListNumber(text: string, enclosure: ListNumberEnclosure): string {
 	switch (enclosure) {
 		// 後ろにピリオド
 		case 'period':
@@ -269,10 +269,10 @@ export function encloseListNumber(text: string, enclosure: ListNumberEnclosure):
  * @param value - ソースに書かれた番号
  * @returns 表示ラベル。文字種で表せない番号は null
  */
-export function formatListNumberLabel(level: ListNumberLevelSettings, value: number): string | null {
+export function FormatListNumberLabel(level: ListNumberLevelSettings, value: number): string | null {
 	// 囲みを付ける前の表記。表せなければ null
-	const text = formatListNumberText(level.kind, value);
-	return text === null ? null : encloseListNumber(text, level.enclosure);
+	const TEXT = FormatListNumberText(level.kind, value);
+	return TEXT === null ? null : EncloseListNumber(TEXT, level.enclosure);
 }
 
 /**
@@ -283,17 +283,17 @@ export function formatListNumberLabel(level: ListNumberLevelSettings, value: num
  * @param numbering - 階層ごとの採番ルール
  * @returns 表示ラベル。ルールで表せないときは markText
  */
-export function formatOrderedListMarker(markText: string, depth: number, numbering: ListNumberingSettings): string {
+export function FormatOrderedListMarker(markText: string, depth: number, numbering: ListNumberingSettings): string {
 	// 数字と区切りに分けた記号。番号付きの記号でなければ null
-	const match = ORDERED_MARK_PATTERN.exec(markText);
+	const MATCH = ORDERED_MARK_PATTERN.exec(markText);
 	// 番号付きの記号でない、または採番ルールの無い深さなら、記号のまま出す。どちらか一方でも記号のまま
-	if (!match || depth < 1 || depth > LIST_NUMBERING_LEVEL_COUNT) {
+	if (!MATCH || depth < 1 || depth > LIST_NUMBERING_LEVEL_COUNT) {
 		return markText;
 	}
 
 	// その深さの採番ルール
-	const level = numbering[LIST_NUMBERING_LEVEL_KEYS[depth - 1]];
-	return formatListNumberLabel(level, Number(match[1])) ?? markText;
+	const LEVEL = numbering[LIST_NUMBERING_LEVEL_KEYS[depth - 1]];
+	return FormatListNumberLabel(LEVEL, Number(MATCH[1])) ?? markText;
 }
 
 // ==============================================
@@ -306,17 +306,17 @@ export function formatOrderedListMarker(markText: string, depth: number, numberi
  * @param fallback - その階層の既定
  * @returns 文字種と囲みが既知の値だけの新しいルール
  */
-function resolveListNumberLevel(source: Partial<ListNumberLevelSettings> | null | undefined, fallback: ListNumberLevelSettings): ListNumberLevelSettings {
+function ResolveListNumberLevel(source: Partial<ListNumberLevelSettings> | null | undefined, fallback: ListNumberLevelSettings): ListNumberLevelSettings {
 	// 保存された文字種。未知の値なら既定
-	const kind      = typeof source?.kind === 'string' && LIST_NUMBER_KINDS.has(source.kind) ? source.kind : fallback.kind;
+	const KIND      = typeof source?.kind === 'string' && LIST_NUMBER_KINDS.has(source.kind) ? source.kind : fallback.kind;
 	// 保存された囲み。未知の値なら既定
-	const enclosure = typeof source?.enclosure === 'string' && LIST_NUMBER_ENCLOSURES.has(source.enclosure) ? source.enclosure : fallback.enclosure;
+	const ENCLOSURE = typeof source?.enclosure === 'string' && LIST_NUMBER_ENCLOSURES.has(source.enclosure) ? source.enclosure : fallback.enclosure;
 	// 補完したルール
 	return {
 		// 番号の文字種
-		kind,
+		kind: KIND,
 		// 番号の囲み
-		enclosure
+		enclosure: ENCLOSURE
 	};
 }
 
@@ -325,10 +325,10 @@ function resolveListNumberLevel(source: Partial<ListNumberLevelSettings> | null 
  * @param source - 保存値。null や一部の階層だけでもよい
  * @returns 8 階層すべてを持つ新しいルール。引数は変えない
  */
-export function resolveListNumbering(source: Partial<Record<keyof ListNumberingSettings, Partial<ListNumberLevelSettings>>> | null | undefined): ListNumberingSettings {
+export function ResolveListNumbering(source: Partial<Record<keyof ListNumberingSettings, Partial<ListNumberLevelSettings>>> | null | undefined): ListNumberingSettings {
 	// 階層ごとに補完したルール。キーの並びは第 1 階層から
-	const entries = LIST_NUMBERING_LEVEL_KEYS.map((key) => [key, resolveListNumberLevel(source?.[key], DEFAULT_LIST_NUMBERING[key])] as const);
-	return Object.fromEntries(entries) as ListNumberingSettings;
+	const ENTRIES = LIST_NUMBERING_LEVEL_KEYS.map((key) => [key, ResolveListNumberLevel(source?.[key], DEFAULT_LIST_NUMBERING[key])] as const);
+	return Object.fromEntries(ENTRIES) as ListNumberingSettings;
 }
 
 /**
@@ -337,7 +337,7 @@ export function resolveListNumbering(source: Partial<Record<keyof ListNumberingS
  * @param right - 比べるもう一方
  * @returns 全階層の文字種と囲みが一致すれば true
  */
-export function sameListNumbering(left: ListNumberingSettings, right: ListNumberingSettings): boolean {
+export function SameListNumbering(left: ListNumberingSettings, right: ListNumberingSettings): boolean {
 	return LIST_NUMBERING_LEVEL_KEYS.every((key) => left[key].kind === right[key].kind && left[key].enclosure === right[key].enclosure);
 }
 
@@ -349,7 +349,7 @@ export function sameListNumbering(left: ListNumberingSettings, right: ListNumber
  * エディタへ載せる採番ルール
  * 最後に提供された値を使い、提供が無ければ既定。内容が同じなら再構成の前後で同じ値を返す
  */
-export const listNumberingFacet = Facet.define<ListNumberingSettings, ListNumberingSettings>({
+export const LIST_NUMBERING_FACET = Facet.define<ListNumberingSettings, ListNumberingSettings>({
 	/**
 	 * 提供されたルールのうち最後のものを現在値にする
 	 * @param values - この Facet へ提供されたルール。空なら提供が無い
@@ -364,7 +364,7 @@ export const listNumberingFacet = Facet.define<ListNumberingSettings, ListNumber
 	 * @param right - 新しい値
 	 * @returns 全階層が同じなら true
 	 */
-	compare: sameListNumbering
+	compare: SameListNumbering
 });
 
 /**
@@ -372,8 +372,8 @@ export const listNumberingFacet = Facet.define<ListNumberingSettings, ListNumber
  * @param state - Facet を持つエディタ状態
  * @returns 載っているルール。提供が無ければ既定
  */
-export function readListNumbering(state: EditorState): ListNumberingSettings {
-	return state.facet(listNumberingFacet);
+export function ReadListNumbering(state: EditorState): ListNumberingSettings {
+	return state.facet(LIST_NUMBERING_FACET);
 }
 
 /**
@@ -382,7 +382,7 @@ export function readListNumbering(state: EditorState): ListNumberingSettings {
  * @param item - ListItem ノード
  * @returns 1 始まりの深さ。最上位の項目は 1
  */
-export function countListItemDepth(item: SyntaxNode): number {
+export function CountListItemDepth(item: SyntaxNode): number {
 	// 自身を含めた深さ
 	let depth = 1;
 	for (let parent = item.parent; parent; parent = parent.parent) {
@@ -417,11 +417,11 @@ const WIDE_CHARACTER_RANGES: ReadonlyArray<readonly [number, number]> = [
  * @param label - 表示ラベル
  * @returns 見積もった幅。単位は半角 1 文字
  */
-export function estimateListLabelWidth(label: string): number {
+export function EstimateListLabelWidth(label: string): number {
 	return Array.from(label).reduce((width, character) => {
 		// 文字のコードポイント。Array.from で分けたので 1 文字ずつ
-		const code = character.codePointAt(0) ?? 0;
-		return width + (WIDE_CHARACTER_RANGES.some(([from, to]) => code >= from && code <= to) ? 2 : 1);
+		const CODE = character.codePointAt(0) ?? 0;
+		return width + (WIDE_CHARACTER_RANGES.some(([from, to]) => CODE >= from && CODE <= to) ? 2 : 1);
 	}, 0);
 }
 
@@ -432,15 +432,15 @@ export function estimateListLabelWidth(label: string): number {
  * @param numbering - 階層ごとの採番ルール
  * @returns 表示ラベル。ルールで表せないときはソースの記号。記号の無い項目は null
  */
-export function formatOrderedListItemLabel(doc: Text, item: SyntaxNode, numbering: ListNumberingSettings): string | null {
+export function FormatOrderedListItemLabel(doc: Text, item: SyntaxNode, numbering: ListNumberingSettings): string | null {
 	// 項目直下のリスト記号。無ければ null
-	const mark = item.getChild('ListMark');
+	const MARK = item.getChild('ListMark');
 	// 記号の無い項目は番号を決められない
-	if (!mark) {
+	if (!MARK) {
 		return null;
 	}
 
-	return formatOrderedListMarker(doc.sliceString(mark.from, mark.to), countListItemDepth(item), numbering);
+	return FormatOrderedListMarker(doc.sliceString(MARK.from, MARK.to), CountListItemDepth(item), numbering);
 }
 
 /**
@@ -451,7 +451,7 @@ export function formatOrderedListItemLabel(doc: Text, item: SyntaxNode, numberin
  * @param numbering - 階層ごとの採番ルール
  * @returns 最も広いラベル。見積もりが同じなら文字数の多い方、さらに同じなら先の項目。項目が無ければ空文字
  */
-export function findWidestOrderedListLabel(doc: Text, list: SyntaxNode, numbering: ListNumberingSettings): string {
+export function FindWidestOrderedListLabel(doc: Text, list: SyntaxNode, numbering: ListNumberingSettings): string {
 	// これまでで最も広いラベル。項目が無ければ空文字のまま
 	let widest      = '';
 	// widest の見積もり幅。半角 1 文字が 1
@@ -463,18 +463,18 @@ export function findWidestOrderedListLabel(doc: Text, list: SyntaxNode, numberin
 		}
 
 		// この項目のラベル。記号が無ければ null
-		const label = formatOrderedListItemLabel(doc, child, numbering);
+		const LABEL = FormatOrderedListItemLabel(doc, child, numbering);
 		// 記号の無い項目は幅の比較に入れない
-		if (label === null) {
+		if (LABEL === null) {
 			continue;
 		}
 
 		// この項目のラベルの見積もり幅
-		const width = estimateListLabelWidth(label);
+		const WIDTH = EstimateListLabelWidth(LABEL);
 		// 見積もりが広い、または同じ幅で文字数が多いときだけ入れ替える。どちらでもなければ先の項目を残す
-		if (width > widestWidth || (width === widestWidth && label.length > widest.length)) {
-			widest      = label;
-			widestWidth = width;
+		if (WIDTH > widestWidth || (WIDTH === widestWidth && LABEL.length > widest.length)) {
+			widest      = LABEL;
+			widestWidth = WIDTH;
 		}
 	}
 

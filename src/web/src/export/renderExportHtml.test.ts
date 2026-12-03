@@ -4,16 +4,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildExportCss, decorateText, renderExportHtml, resolveExportMermaidFont, type ExportMermaidResult } from './renderExportHtml';
+import { BuildExportCss, DecorateText, RenderExportHtml, ResolveExportMermaidFont, type ExportMermaidResult } from './renderExportHtml';
 import type { MermaidRenderFont } from '../livePreview/mermaidWidget';
-import { compileCustomDecorationRules } from '../livePreview/customDecorations';
-import { resolveListNumbering } from '../livePreview/orderedListLabels';
+import { CompileCustomDecorationRules } from '../livePreview/customDecorations';
+import { ResolveListNumbering } from '../livePreview/orderedListLabels';
 
 /**
  * 成功した Mermaid 結果を返す
  * @returns 描画できた SVG
  */
-async function mermaidOk(): Promise<ExportMermaidResult> {
+async function MermaidOk(): Promise<ExportMermaidResult> {
 	// 描画できた Mermaid。失敗理由は持たない
 	return {
 		// 成功
@@ -27,7 +27,7 @@ async function mermaidOk(): Promise<ExportMermaidResult> {
  * 失敗した Mermaid 結果を返す
  * @returns 構文エラーの失敗
  */
-async function mermaidError(): Promise<ExportMermaidResult> {
+async function MermaidError(): Promise<ExportMermaidResult> {
 	// 描画できなかった Mermaid。SVG は持たない
 	return {
 		// 失敗
@@ -41,7 +41,7 @@ async function mermaidError(): Promise<ExportMermaidResult> {
  * 画像解決失敗を返す
  * @returns 解決できない画像
  */
-async function unresolvedImage(): Promise<null> {
+async function UnresolvedImage(): Promise<null> {
 	return null;
 }
 
@@ -49,12 +49,12 @@ async function unresolvedImage(): Promise<null> {
  * 固定 Data URL を返す
  * @returns テスト用の PNG Data URL
  */
-async function resolvedPng(): Promise<string> {
+async function ResolvedPng(): Promise<string> {
 	return 'data:image/png;base64,abc';
 }
 
 /** 区切り文字を隠して下線クラスを付ける、テスト用の装飾ルール */
-const underlineRule = {
+const UNDERLINE_RULE = {
 	// ルール名。採番には使わない
 	name: '下線',
 	// 有効。無効だと書き出しに出ない
@@ -73,9 +73,9 @@ const underlineRule = {
  * @param extra - 上書きするオプション。省略時はライトテーマだけを足す
  * @returns 生成した HTML 文書
  */
-async function render(markdown: string, extra: Partial<import('./renderExportHtml').RenderExportHtmlOptions> = {}): Promise<string> {
+async function Render(markdown: string, extra: Partial<import('./renderExportHtml').RenderExportHtmlOptions> = {}): Promise<string> {
 	// 共通項目に extra を重ねた書き出し。extra が同じキーを上書きする
-	return renderExportHtml({
+	return RenderExportHtml({
 		// 変換する本文
 		markdown,
 		// 文書タイトル。固定
@@ -90,157 +90,157 @@ async function render(markdown: string, extra: Partial<import('./renderExportHtm
 describe('renderExportHtml', () => {
 	it('見出し・強調・リストをセマンティック HTML にする', async () => {
 		// 見出し、強調、リスト。アウトライン用のスクリプトも含む
-		const html = await render('# 見出し1\n\nこれは **太字** と *斜体* です。\n\n- 一つ\n- 二つ\n');
-		expect(html).toContain('<h1 class="cm-line cm-md-h1" id="tms-mde-h-0">見出し1</h1>');
-		expect(html).toContain('tms-mde-export-outline');
-		expect(html).toContain('tms-mde-export-heading-fold');
-		expect(html).toContain('function revealEntry(entry){entry.collapsed=false;entry.parents.forEach');
-		expect(html).toContain('source.closest("a.tms-mde-export-outline-item")');
-		expect(html).toContain('href="#tms-mde-h-0"');
-		expect(html).toContain('class="tms-mde-export-shell"');
-		expect(html).toContain('id="tms-mde-export-outline-side-left"');
-		expect(html).toMatch(/id="tms-mde-export-outline-side-right"[^>]*checked/);
-		expect(html).toContain('<strong class="cm-md-strong">太字</strong>');
-		expect(html).toContain('<em class="cm-md-em">斜体</em>');
-		expect(html).toContain('<ul>');
-		expect(html).toContain('<li>一つ</li>');
-		expect(html).toContain('data-outline-expand');
-		expect(html).toContain('すべて展開');
-		expect(html).toContain('すべて折りたたむ');
-		expect(html).not.toContain('alert');
+		const HTML = await Render('# 見出し1\n\nこれは **太字** と *斜体* です。\n\n- 一つ\n- 二つ\n');
+		expect(HTML).toContain('<h1 class="cm-line cm-md-h1" id="tms-mde-h-0">見出し1</h1>');
+		expect(HTML).toContain('tms-mde-export-outline');
+		expect(HTML).toContain('tms-mde-export-heading-fold');
+		expect(HTML).toContain('function revealEntry(entry){entry.collapsed=false;entry.parents.forEach');
+		expect(HTML).toContain('source.closest("a.tms-mde-export-outline-item")');
+		expect(HTML).toContain('href="#tms-mde-h-0"');
+		expect(HTML).toContain('class="tms-mde-export-shell"');
+		expect(HTML).toContain('id="tms-mde-export-outline-side-left"');
+		expect(HTML).toMatch(/id="tms-mde-export-outline-side-right"[^>]*checked/);
+		expect(HTML).toContain('<strong class="cm-md-strong">太字</strong>');
+		expect(HTML).toContain('<em class="cm-md-em">斜体</em>');
+		expect(HTML).toContain('<ul>');
+		expect(HTML).toContain('<li>一つ</li>');
+		expect(HTML).toContain('data-outline-expand');
+		expect(HTML).toContain('すべて展開');
+		expect(HTML).toContain('すべて折りたたむ');
+		expect(HTML).not.toContain('alert');
 	});
 
 	it('テーブルを table にする', async () => {
 		// 見出し行とデータ行がある表
-		const html = await render('| A | B |\n| --- | --- |\n| 1 | 2 |\n');
-		expect(html).toContain('<table class="cm-md-table">');
-		expect(html).toContain('<th>');
-		expect(html).toContain('A');
-		expect(html).toContain('<td>');
-		expect(html).toContain('1');
+		const HTML = await Render('| A | B |\n| --- | --- |\n| 1 | 2 |\n');
+		expect(HTML).toContain('<table class="cm-md-table">');
+		expect(HTML).toContain('<th>');
+		expect(HTML).toContain('A');
+		expect(HTML).toContain('<td>');
+		expect(HTML).toContain('1');
 	});
 
 	it('GFM 表の colspan を出す', async () => {
 		// 3 列をまたぐセル。記法は colspan 属性になる
-		const html = await render('|   |   |   |\n| --- | --- | --- |\n| 新キャラ{colspan=3} |  |  |\n| A | B | C |\n');
-		expect(html).toContain('colspan="3"');
-		expect(html).toContain('新キャラ');
-		expect(html).not.toContain('{colspan=3}');
+		const HTML = await Render('|   |   |   |\n| --- | --- | --- |\n| 新キャラ{colspan=3} |  |  |\n| A | B | C |\n');
+		expect(HTML).toContain('colspan="3"');
+		expect(HTML).toContain('新キャラ');
+		expect(HTML).not.toContain('{colspan=3}');
 	});
 
 	it('GFM 表の align / valign を class にする', async () => {
 		// 右寄せと上下中央。記法は class になる
-		const html = await render('|   |   |\n| --- | --- |\n| 100{align=right valign=middle} | 左 |\n');
-		expect(html).toContain('class="cm-md-table-align-right cm-md-table-valign-middle"');
-		expect(html).toContain('100');
-		expect(html).not.toContain('{align=right');
+		const HTML = await Render('|   |   |\n| --- | --- |\n| 100{align=right valign=middle} | 左 |\n');
+		expect(HTML).toContain('class="cm-md-table-align-right cm-md-table-valign-middle"');
+		expect(HTML).toContain('100');
+		expect(HTML).not.toContain('{align=right');
 	});
 
 	it('GFM 表の colwidths / rowheights を出す', async () => {
 		// 列幅と行高。col と tr の style になる
-		const html = await render('| {colwidths=120,80 rowheights=32,48} |   |\n| --- | --- |\n| A | B |\n');
-		expect(html).toContain('class="cm-md-table is-resized"');
-		expect(html).toContain('<col style="width:120px">');
-		expect(html).toContain('<col style="width:80px">');
-		expect(html).toContain('style="height:32px"');
-		expect(html).toContain('style="height:48px"');
-		expect(html).not.toContain('{colwidths=');
+		const HTML = await Render('| {colwidths=120,80 rowheights=32,48} |   |\n| --- | --- |\n| A | B |\n');
+		expect(HTML).toContain('class="cm-md-table is-resized"');
+		expect(HTML).toContain('<col style="width:120px">');
+		expect(HTML).toContain('<col style="width:80px">');
+		expect(HTML).toContain('style="height:32px"');
+		expect(HTML).toContain('style="height:48px"');
+		expect(HTML).not.toContain('{colwidths=');
 	});
 
 	it('フェンス無し HTML 表を出す', async () => {
 		// フェンスの外の HTML 表。colspan ごと残す
-		const html = await render('<table>\n<tr><th colspan="2">見出し</th></tr>\n<tr><td>A</td><td>B</td></tr>\n</table>\n');
-		expect(html).toContain('<table');
-		expect(html).toContain('colspan="2"');
-		expect(html).toContain('見出し');
-		expect(html).toContain('A');
+		const HTML = await Render('<table>\n<tr><th colspan="2">見出し</th></tr>\n<tr><td>A</td><td>B</td></tr>\n</table>\n');
+		expect(HTML).toContain('<table');
+		expect(HTML).toContain('colspan="2"');
+		expect(HTML).toContain('見出し');
+		expect(HTML).toContain('A');
 	});
 
 	it('コールアウトを展開して出す', async () => {
 		// タイトルと本体が分かれる warning
-		const html = await render('> [!warning] 注意\n> 本体です\n');
-		expect(html).toContain('cm-md-callout-warning');
-		expect(html).toContain('cm-md-callout-title');
-		expect(html).toMatch(/cm-md-callout-title">注意<\/p>/);
-		expect(html).toContain('cm-md-callout-body');
-		expect(html).toContain('本体です');
-		expect(html).not.toMatch(/cm-md-callout-title">[^<]*本体です/);
+		const HTML = await Render('> [!warning] 注意\n> 本体です\n');
+		expect(HTML).toContain('cm-md-callout-warning');
+		expect(HTML).toContain('cm-md-callout-title');
+		expect(HTML).toMatch(/cm-md-callout-title">注意<\/p>/);
+		expect(HTML).toContain('cm-md-callout-body');
+		expect(HTML).toContain('本体です');
+		expect(HTML).not.toMatch(/cm-md-callout-title">[^<]*本体です/);
 	});
 
 	it('ハイライトと Wiki リンクを出す', async () => {
 		// ハイライトと内部リンク
-		const html = await render('==重要== と [[内部]] です。\n');
-		expect(html).toContain('<mark class="cm-md-highlight">重要</mark>');
-		expect(html).toContain('<span class="cm-md-wikilink">内部</span>');
+		const HTML = await Render('==重要== と [[内部]] です。\n');
+		expect(HTML).toContain('<mark class="cm-md-highlight">重要</mark>');
+		expect(HTML).toContain('<span class="cm-md-wikilink">内部</span>');
 	});
 
 	it('本文の Wiki リンクは | 右側のラベルだけ出す', async () => {
 		// パスとラベル。出すのはラベルだけ
-		const html = await render('see [[docs/要望_009|要望_009]]\n');
-		expect(html).toContain('<span class="cm-md-wikilink">要望_009</span>');
-		expect(html).not.toContain('docs/要望_009');
+		const HTML = await Render('see [[docs/要望_009|要望_009]]\n');
+		expect(HTML).toContain('<span class="cm-md-wikilink">要望_009</span>');
+		expect(HTML).not.toContain('docs/要望_009');
 	});
 
 	it('表セルの Wiki リンクは \\| 右側のラベルだけ出す', async () => {
 		// 表セルのエスケープした区切り。ラベルだけ出す
-		const html = await render('| [[docs/要望_009\\|要望_009]] |\n| --- |\n');
-		expect(html).toContain('<span class="cm-md-wikilink">要望_009</span>');
-		expect(html).not.toContain('docs/要望_009');
+		const HTML = await Render('| [[docs/要望_009\\|要望_009]] |\n| --- |\n');
+		expect(HTML).toContain('<span class="cm-md-wikilink">要望_009</span>');
+		expect(HTML).not.toContain('docs/要望_009');
 	});
 
 	it('許可インライン HTML を残し script は出さない', async () => {
 		// 許可する mark と、出さない script
-		const html = await render('ここは <mark>印</mark> です。\n\n<script>alert(1)</script>\n');
-		expect(html).toContain('<mark');
-		expect(html).toContain('印');
-		expect(html).not.toContain('alert(1)');
-		expect(html).not.toMatch(/<script>[\s\S]*alert/);
+		const HTML = await Render('ここは <mark>印</mark> です。\n\n<script>alert(1)</script>\n');
+		expect(HTML).toContain('<mark');
+		expect(HTML).toContain('印');
+		expect(HTML).not.toContain('alert(1)');
+		expect(HTML).not.toMatch(/<script>[\s\S]*alert/);
 	});
 
 	it('カスタム装飾の区切りを隠しクラスを付ける', async () => {
 		// 下線ルール。区切りは隠し、中だけにクラスを付ける
-		const html = await render('これは _v下線_v です。\n', { customDecorations: [underlineRule] });
-		expect(html).toContain('<span class="tms-underline">下線</span>');
-		expect(html).not.toContain('_v下線_v');
+		const HTML = await Render('これは _v下線_v です。\n', { customDecorations: [UNDERLINE_RULE] });
+		expect(HTML).toContain('<span class="tms-underline">下線</span>');
+		expect(HTML).not.toContain('_v下線_v');
 	});
 
 	it('YAML フロントマターを出力しない', async () => {
 		// フロントマターと見出し。title は出さない
-		const html = await render('---\ntitle: secret\n---\n\n# 本文見出し\n');
-		expect(html).toContain('<h1 class="cm-line cm-md-h1" id="tms-mde-h-0">本文見出し</h1>');
-		expect(html).not.toContain('secret');
-		expect(html).not.toContain('title:');
+		const HTML = await Render('---\ntitle: secret\n---\n\n# 本文見出し\n');
+		expect(HTML).toContain('<h1 class="cm-line cm-md-h1" id="tms-mde-h-0">本文見出し</h1>');
+		expect(HTML).not.toContain('secret');
+		expect(HTML).not.toContain('title:');
 	});
 
 	it('チェックボックスは disabled で出す', async () => {
 		// 完了と未完了。checkbox は disabled
-		const html = await render('- [x] 完了\n- [ ] 未完了\n');
-		expect(html).toContain('type="checkbox"');
-		expect(html).toContain('disabled');
-		expect(html).toContain('checked');
-		expect(html).toContain('完了');
-		expect(html).toContain('未完了');
+		const HTML = await Render('- [x] 完了\n- [ ] 未完了\n');
+		expect(HTML).toContain('type="checkbox"');
+		expect(HTML).toContain('disabled');
+		expect(HTML).toContain('checked');
+		expect(HTML).toContain('完了');
+		expect(HTML).toContain('未完了');
 	});
 
 	it('番号付きリストは採番ルールのラベルを文字で書き、ブラウザの番号は使わない', async () => {
 		// 第 1 階層は 3 から始まり、第 2 階層は入れ子の 2 項目
-		const html = await render('3. 外\n    1. 内一\n    2. 内二\n');
-		expect(html).toContain('<ol class="cm-md-numbered-list">');
-		expect(html).toContain('<span class="cm-md-list-number cm-md-list-label">3.</span>');
-		expect(html).toContain('<span class="cm-md-list-number cm-md-list-label">(1)</span>');
-		expect(html).toContain('<span class="cm-md-list-number cm-md-list-label"><span class="cm-md-list-label-text">(2)</span><span class="cm-md-list-label-ghost" aria-hidden="true">(1)</span></span>');
-		expect(html).toContain('.cm-md-numbered-list { padding-left: 1em; list-style: none; }');
+		const HTML = await Render('3. 外\n    1. 内一\n    2. 内二\n');
+		expect(HTML).toContain('<ol class="cm-md-numbered-list">');
+		expect(HTML).toContain('<span class="cm-md-list-number cm-md-list-label">3.</span>');
+		expect(HTML).toContain('<span class="cm-md-list-number cm-md-list-label">(1)</span>');
+		expect(HTML).toContain('<span class="cm-md-list-number cm-md-list-label"><span class="cm-md-list-label-text">(2)</span><span class="cm-md-list-label-ghost" aria-hidden="true">(1)</span></span>');
+		expect(HTML).toContain('.cm-md-numbered-list { padding-left: 1em; list-style: none; }');
 	});
 
 	it('書き出しにも設定した採番ルールを使う', async () => {
 		// 第 1 階層をカタカナの全角括弧にした書き出し
-		const html = await renderExportHtml({
+		const HTML = await RenderExportHtml({
 			// 番号 2 の 1 項目
 			markdown: '2. 項目\n',
 			// 明暗は結果に関係しない
 			theme: 'light',
 			// 第 1 階層だけ変えた採番ルール。他の階層は既定
-			listNumbering: resolveListNumbering({
+			listNumbering: ResolveListNumbering({
 				// 第 1 階層。（イ）の形
 				level1: {
 					// カタカナ
@@ -250,32 +250,32 @@ describe('renderExportHtml', () => {
 				}
 			})
 		});
-		expect(html).toContain('<span class="cm-md-list-number cm-md-list-label">（イ）</span>');
+		expect(HTML).toContain('<span class="cm-md-list-number cm-md-list-label">（イ）</span>');
 	});
 
 	it('Mermaid 成功時は SVG をインライン化する', async () => {
 		// 成功する描画を渡した mermaid。SVG をインライン化する
-		const html = await render('```mermaid\ngraph TD; A-->B\n```\n', {
-			renderMermaid: mermaidOk
+		const HTML = await Render('```mermaid\ngraph TD; A-->B\n```\n', {
+			RenderMermaid: MermaidOk
 		});
-		expect(html).toContain('<figure class="cm-md-mermaid"><svg><g>ok</g></svg></figure>');
+		expect(HTML).toContain('<figure class="cm-md-mermaid"><svg><g>ok</g></svg></figure>');
 	});
 
 	it('Mermaid の描画を省略したときは同梱の Pele で SVG にし、ダークでも色は CSS 変数に任せる', async () => {
 		// 描画関数を渡さない書き出し。ダークでも SVG は同じで、色は CSS の --pele-* が決める
-		const html = await render('```mermaid\nflowchart LR\n  A[開始] --> B[終了]\n```\n', {
+		const HTML = await Render('```mermaid\nflowchart LR\n  A[開始] --> B[終了]\n```\n', {
 			// 暗いテーマの書き出し
 			theme: 'dark'
 		});
-		expect(html).toMatch(/<figure class="cm-md-mermaid"><svg [^>]*class="pele pele-flowchart"/);
-		expect(html).toContain('開始');
-		expect(html).toContain('--pele-fg: var(--tms-mde-color-text);');
+		expect(HTML).toMatch(/<figure class="cm-md-mermaid"><svg [^>]*class="pele pele-flowchart"/);
+		expect(HTML).toContain('開始');
+		expect(HTML).toContain('--pele-fg: var(--tms-mde-color-text);');
 	});
 
 	it('Mermaid の描画へ本文フォントと大きさを渡す', async () => {
 		// 描画関数が受け取ったフォント。呼ばれなければ null
 		let received: MermaidRenderFont | null = null;
-		await render('```mermaid\ngraph TD; A-->B\n```\n', {
+		await Render('```mermaid\ngraph TD; A-->B\n```\n', {
 			// 本文フォント
 			editorFontFamily: 'Consolas, monospace',
 			// 本文の大きさ（px）
@@ -286,9 +286,9 @@ describe('renderExportHtml', () => {
 			 * @param font - 書き出しが渡したフォント
 			 * @returns 固定の成功結果
 			 */
-			renderMermaid: async (_source, font) => {
+			RenderMermaid: async (_source, font) => {
 				received = font;
-				return mermaidOk();
+				return MermaidOk();
 			}
 		});
 		expect(received).toEqual({ fontFamily: 'Consolas, monospace', fontSize: 18 });
@@ -296,209 +296,209 @@ describe('renderExportHtml', () => {
 
 	it('Mermaid 失敗時はエラーとソースを出す', async () => {
 		// 失敗する描画。エラーとソースを出す
-		const html = await render('```mermaid\nbroken\n```\n', {
-			renderMermaid: mermaidError
+		const HTML = await Render('```mermaid\nbroken\n```\n', {
+			RenderMermaid: MermaidError
 		});
-		expect(html).toContain('cm-md-mermaid-error');
-		expect(html).toContain('構文エラー');
-		expect(html).toContain('broken');
+		expect(HTML).toContain('cm-md-mermaid-error');
+		expect(HTML).toContain('構文エラー');
+		expect(HTML).toContain('broken');
 	});
 
 	it('画像解決に失敗したらプレースホルダを出す', async () => {
 		// 画像が見つからないノート。プレースホルダを出す
-		const html = await render('![図](missing.png)\n', {
+		const HTML = await Render('![図](missing.png)\n', {
 			// 解決の基準になるノート
 			filePath: 'C:\\docs\\note.md',
 			// 見つからない画像
-			resolveImage: unresolvedImage
+			ResolveImage: UnresolvedImage
 		});
-		expect(html).toContain('cm-md-image-fallback');
-		expect(html).toContain('missing.png');
+		expect(HTML).toContain('cm-md-image-fallback');
+		expect(HTML).toContain('missing.png');
 	});
 
 	it('画像 Data URL を埋め込む', async () => {
 		// PNG の Data URL を埋め込むノート
-		const html = await render('![図](a.png)\n', {
+		const HTML = await Render('![図](a.png)\n', {
 			// 解決の基準になるノート
 			filePath: 'C:\\docs\\note.md',
 			// Data URL を返す画像
-			resolveImage: resolvedPng
+			ResolveImage: ResolvedPng
 		});
-		expect(html).toContain('src="data:image/png;base64,abc"');
-		expect(html).toContain('alt="図"');
+		expect(HTML).toContain('src="data:image/png;base64,abc"');
+		expect(HTML).toContain('alt="図"');
 	});
 
 	it('画像の解決結果を src にそのまま書く', async () => {
 		// 解決結果の相対パスを src にそのまま書く
-		const html = await render('![図](a.png)\n', {
+		const HTML = await Render('![図](a.png)\n', {
 			// 解決の基準になるノート
 			filePath: 'C:\\docs\\note.md',
 			/**
 			 *
 			 */
-			resolveImage: async () => 'media/1.png'
+			ResolveImage: async () => 'media/1.png'
 		});
-		expect(html).toContain('src="media/1.png"');
-		expect(html).toContain('alt="図"');
+		expect(HTML).toContain('src="media/1.png"');
+		expect(HTML).toContain('alt="図"');
 	});
 
 	it('幅付き埋め込み画像に width を付ける', async () => {
 		// 幅 240 付きの埋め込み。width を style に出す
-		const html = await render('![[C:\\\\docs\\\\a.png|240]]\n', {
+		const HTML = await Render('![[C:\\\\docs\\\\a.png|240]]\n', {
 			// 解決の基準になるノート
 			filePath: 'C:\\docs\\note.md',
 			// Data URL を返す画像
-			resolveImage: resolvedPng
+			ResolveImage: ResolvedPng
 		});
-		expect(html).toContain('width: 240px');
-		expect(html).toContain('is-sized');
-		expect(html).toContain('src="data:image/png;base64,abc"');
+		expect(HTML).toContain('width: 240px');
+		expect(HTML).toContain('is-sized');
+		expect(HTML).toContain('src="data:image/png;base64,abc"');
 	});
 
 	it('段落内のソース改行を br にする', async () => {
 		// 段落内の改行。強調の直後を br にする
-		const html = await render('太字：**太字**\n斜体：*斜体*\n打ち消し：~~打消し~~\n');
-		expect(html).toContain('<br>');
-		expect(html).toMatch(/太字<\/strong><br>/);
-		expect(html).toMatch(/斜体<\/em><br>/);
-		expect(html).toContain('打消し');
-		expect(html).not.toMatch(/<div class="cm-editor[\s\S]*cm-md-blank/);
+		const HTML = await Render('太字：**太字**\n斜体：*斜体*\n打ち消し：~~打消し~~\n');
+		expect(HTML).toContain('<br>');
+		expect(HTML).toMatch(/太字<\/strong><br>/);
+		expect(HTML).toMatch(/斜体<\/em><br>/);
+		expect(HTML).toContain('打消し');
+		expect(HTML).not.toMatch(/<div class="cm-editor[\s\S]*cm-md-blank/);
 	});
 
 	it('ソースの空行を HTML / PDF 用プレースホルダとして残す', async () => {
 		// 空行が 1 つ。プレースホルダは 1 件
-		const one   = await render('一段落\n\n二段落\n');
+		const ONE   = await Render('一段落\n\n二段落\n');
 		// 空行が 3 つ。プレースホルダは 3 件
-		const three = await render('一段落\n\n\n\n二段落\n');
+		const THREE = await Render('一段落\n\n\n\n二段落\n');
 		// 見出しの間の空行。アウトラインは出さない
-		const heads = await render('# 見出しA\n\n# 見出しB\n', { outline: { enabled: false } });
-		expect(one).toContain('<p>一段落</p>');
-		expect(one).toContain('<p>二段落</p>');
-		expect(one.match(/class="cm-line cm-md-blank"/g)).toHaveLength(1);
-		expect(three.match(/class="cm-line cm-md-blank"/g)).toHaveLength(3);
-		expect(heads.match(/class="cm-line cm-md-blank"/g)).toHaveLength(1);
-		expect(heads).toContain('<h1 class="cm-line cm-md-h1">見出しA</h1>');
-		expect(heads).toContain('<h1 class="cm-line cm-md-h1">見出しB</h1>');
-		expect(heads).toContain('aria-expanded","true"');
-		expect(heads).not.toContain('localStorage.setItem("tms-mde-export-heading');
+		const HEADS = await Render('# 見出しA\n\n# 見出しB\n', { outline: { enabled: false } });
+		expect(ONE).toContain('<p>一段落</p>');
+		expect(ONE).toContain('<p>二段落</p>');
+		expect(ONE.match(/class="cm-line cm-md-blank"/g)).toHaveLength(1);
+		expect(THREE.match(/class="cm-line cm-md-blank"/g)).toHaveLength(3);
+		expect(HEADS.match(/class="cm-line cm-md-blank"/g)).toHaveLength(1);
+		expect(HEADS).toContain('<h1 class="cm-line cm-md-h1">見出しA</h1>');
+		expect(HEADS).toContain('<h1 class="cm-line cm-md-h1">見出しB</h1>');
+		expect(HEADS).toContain('aria-expanded","true"');
+		expect(HEADS).not.toContain('localStorage.setItem("tms-mde-export-heading');
 	});
 
 	it('長い文書の末尾まで出力する', async () => {
 		// 80 件の見出し。末尾が欠けると失敗
-		const filler = Array.from({ length: 80 }, (_, index) => `## 見出し${index}\n\n本文${index} ${'あ'.repeat(40)}\n\n`).join('');
+		const FILLER = Array.from({ length: 80 }, (_, index) => `## 見出し${index}\n\n本文${index} ${'あ'.repeat(40)}\n\n`).join('');
 		// フィラーの後ろに、末尾だと分かる見出しと段落
-		const html   = await render(`${filler}\n\n## 終端見出しUNIQUE-EXPORT-TAIL\n\n最後の段落UNIQUE-EXPORT-END\n`);
-		expect(html).toContain('終端見出しUNIQUE-EXPORT-TAIL');
-		expect(html).toContain('最後の段落UNIQUE-EXPORT-END');
-		expect(html).toMatch(/tms-mde-export-outline-item[^>]*>終端見出しUNIQUE-EXPORT-TAIL/);
+		const HTML   = await Render(`${FILLER}\n\n## 終端見出しUNIQUE-EXPORT-TAIL\n\n最後の段落UNIQUE-EXPORT-END\n`);
+		expect(HTML).toContain('終端見出しUNIQUE-EXPORT-TAIL');
+		expect(HTML).toContain('最後の段落UNIQUE-EXPORT-END');
+		expect(HTML).toMatch(/tms-mde-export-outline-item[^>]*>終端見出しUNIQUE-EXPORT-TAIL/);
 	});
 
 	it('大きなフェンスコードの後の見出しもアウトラインに入れる', async () => {
 		// 80 行のフェンス。この後ろの見出しもアウトラインに入る
-		const fence = ['```text', ...Array.from({ length: 80 }, (_, index) => `line-${index} ${'x'.repeat(40)}`), '```'].join('\n');
+		const FENCE = ['```text', ...Array.from({ length: 80 }, (_, index) => `line-${index} ${'x'.repeat(40)}`), '```'].join('\n');
 		// 先頭見出し、長いフェンス、その後ろの見出し
-		const html  = await render(`# 先頭見出し\n\n${fence}\n\n## フェンス後UNIQUE-OUTLINE-AFTER\n`);
-		expect(html).toContain('id="tms-mde-h-0"');
-		expect(html).toContain('id="tms-mde-h-1"');
-		expect(html).toMatch(/tms-mde-export-outline-item[^>]*>フェンス後UNIQUE-OUTLINE-AFTER/);
-		expect(html).toContain('href="#tms-mde-h-1"');
+		const HTML  = await Render(`# 先頭見出し\n\n${FENCE}\n\n## フェンス後UNIQUE-OUTLINE-AFTER\n`);
+		expect(HTML).toContain('id="tms-mde-h-0"');
+		expect(HTML).toContain('id="tms-mde-h-1"');
+		expect(HTML).toMatch(/tms-mde-export-outline-item[^>]*>フェンス後UNIQUE-OUTLINE-AFTER/);
+		expect(HTML).toContain('href="#tms-mde-h-1"');
 	});
 
 	it('有効スニペットとテーマを埋め込む', async () => {
 		// 出力へ埋め込むスニペット。テーマはダーク
-		const snippet = '.tms-custom-1-underline-nomal { text-decoration: underline; }';
+		const SNIPPET = '.tms-custom-1-underline-nomal { text-decoration: underline; }';
 		// スニペットとダークテーマを載せた HTML
-		const html    = await render('# A\n', {
+		const HTML    = await Render('# A\n', {
 			// 埋め込む CSS。1 件
-			snippetsCss: [snippet],
+			snippetsCss: [SNIPPET],
 			// ダーク。ライトの固定値を上書きする
 			theme: 'dark'
 		});
-		expect(html).toContain(snippet);
-		expect(html).toContain('tms-mde-editor-host');
-		expect(html).toContain('tms-mde-theme-dark');
-		expect(html).toContain('tms-mde-export');
-		expect(html).toContain('tms-mde-body');
-		expect(html).toContain('data-os-theme="dark"');
-		expect(html).toContain('cm-editor tms-mde-cm-live-preview');
+		expect(HTML).toContain(SNIPPET);
+		expect(HTML).toContain('tms-mde-editor-host');
+		expect(HTML).toContain('tms-mde-theme-dark');
+		expect(HTML).toContain('tms-mde-export');
+		expect(HTML).toContain('tms-mde-body');
+		expect(HTML).toContain('data-os-theme="dark"');
+		expect(HTML).toContain('cm-editor tms-mde-cm-live-preview');
 	});
 
 	it('見出しにライブプレビューと同じ cm-line クラスを付ける', async () => {
 		// h3。ライブプレビューと同じ cm-line を付ける
-		const html = await render('### 小見出し\n');
-		expect(html).toContain('<h3 class="cm-line cm-md-h3" id="tms-mde-h-0">小見出し</h3>');
-		expect(html).toContain('tms-mde-body tms-mde-theme-light');
-		expect(html).not.toContain('data-os-theme');
+		const HTML = await Render('### 小見出し\n');
+		expect(HTML).toContain('<h3 class="cm-line cm-md-h3" id="tms-mde-h-0">小見出し</h3>');
+		expect(HTML).toContain('tms-mde-body tms-mde-theme-light');
+		expect(HTML).not.toContain('data-os-theme');
 	});
 
 	it('Markdown 強調の内側でもカスタム装飾を付ける', async () => {
 		// 強調の外側に下線ルール。内側の太字にもクラスが付く
-		const html = await render('_v**太字**_v\n', { customDecorations: [underlineRule] });
-		expect(html).toContain('tms-underline');
-		expect(html).toContain('太字');
-		expect(html).not.toContain('_v');
+		const HTML = await Render('_v**太字**_v\n', { customDecorations: [UNDERLINE_RULE] });
+		expect(HTML).toContain('tms-underline');
+		expect(HTML).toContain('太字');
+		expect(HTML).not.toContain('_v');
 	});
 
 	it('HTML出力アウトラインの左右を閲覧者が切り替えられる', async () => {
 		// 親子の見出し。アウトラインの左右切替を出す
-		const html = await render('# 見出し1\n\n## 見出し2\n', {
+		const HTML = await Render('# 見出し1\n\n## 見出し2\n', {
 			outline: { enabled: true }
 		});
-		expect(html).toContain('name="tms-mde-export-outline-side"');
-		expect(html).toContain('id="tms-mde-export-outline-side-left"');
-		expect(html).toMatch(/id="tms-mde-export-outline-side-right"[^>]*checked/);
-		expect(html).toContain(':has(#tms-mde-export-outline-side-left:checked)');
-		expect(html).toContain('href="#tms-mde-h-0"');
-		expect(html).toContain('href="#tms-mde-h-1"');
-		expect(html).toContain('id="tms-mde-h-1"');
-		expect(html).toContain('見出し2');
-		expect(html).toContain('.tms-mde-export-outline { display: none !important; }');
-		expect(html).toContain('data-outline-expand');
-		expect(html).toContain('data-outline-collapse');
-		expect(html).toContain('tms-mde-export-outline-fold');
-		expect(html).toMatch(/class="tms-mde-export-outline-fold"[^>]*checked/);
-		expect(html).toContain('tms-mde-export-outline-twist');
-		expect(html).toContain('tms-mde-export-outline-children');
-		expect(html).toContain('tms-mde-export-outline-guide');
-		expect(html).toContain('content: "▼"');
-		expect(html).toContain('content: "▶"');
-		expect(html).toMatch(/id="tms-mde-export-outline-dock"[^>]*checked/);
-		expect(html).toContain('tms-mde-export-outline-toggle');
-		expect(html).toContain('tms-mde-export-outline-panel');
-		expect(html).toContain('tms-mde-export-outline-resizer');
-		expect(html).toContain('var widthKey="tms-mde-export-outline-width"');
-		expect(html).toContain('resizer.addEventListener("pointerdown"');
-		expect(html).toContain('#tms-mde-export-outline-dock:not(:checked)');
-		expect(html).toContain('grid-template-columns: minmax(0, 1fr) 22px');
-		expect(html).toContain('grid-template-columns: 22px minmax(0, 1fr)');
-		expect(html).toContain('window.addEventListener("scroll",scheduleSync,{passive:true})');
-		expect(html).toContain('aria-current","location');
-		expect(html).toContain('expandAncestors(link)');
-		expect(html).toContain('panel.scrollTop+=');
-		expect(html).toContain('.tms-mde-export-outline-item.is-active');
-		expect(html).not.toContain('<ol class="tms-mde-export-outline-list"');
-		expect(html).toMatch(/<script>[\s\S]*data-outline-expand/);
-		expect(html).not.toContain('alert(1)');
+		expect(HTML).toContain('name="tms-mde-export-outline-side"');
+		expect(HTML).toContain('id="tms-mde-export-outline-side-left"');
+		expect(HTML).toMatch(/id="tms-mde-export-outline-side-right"[^>]*checked/);
+		expect(HTML).toContain(':has(#tms-mde-export-outline-side-left:checked)');
+		expect(HTML).toContain('href="#tms-mde-h-0"');
+		expect(HTML).toContain('href="#tms-mde-h-1"');
+		expect(HTML).toContain('id="tms-mde-h-1"');
+		expect(HTML).toContain('見出し2');
+		expect(HTML).toContain('.tms-mde-export-outline { display: none !important; }');
+		expect(HTML).toContain('data-outline-expand');
+		expect(HTML).toContain('data-outline-collapse');
+		expect(HTML).toContain('tms-mde-export-outline-fold');
+		expect(HTML).toMatch(/class="tms-mde-export-outline-fold"[^>]*checked/);
+		expect(HTML).toContain('tms-mde-export-outline-twist');
+		expect(HTML).toContain('tms-mde-export-outline-children');
+		expect(HTML).toContain('tms-mde-export-outline-guide');
+		expect(HTML).toContain('content: "▼"');
+		expect(HTML).toContain('content: "▶"');
+		expect(HTML).toMatch(/id="tms-mde-export-outline-dock"[^>]*checked/);
+		expect(HTML).toContain('tms-mde-export-outline-toggle');
+		expect(HTML).toContain('tms-mde-export-outline-panel');
+		expect(HTML).toContain('tms-mde-export-outline-resizer');
+		expect(HTML).toContain('var widthKey="tms-mde-export-outline-width"');
+		expect(HTML).toContain('resizer.addEventListener("pointerdown"');
+		expect(HTML).toContain('#tms-mde-export-outline-dock:not(:checked)');
+		expect(HTML).toContain('grid-template-columns: minmax(0, 1fr) 22px');
+		expect(HTML).toContain('grid-template-columns: 22px minmax(0, 1fr)');
+		expect(HTML).toContain('window.addEventListener("scroll",scheduleSync,{passive:true})');
+		expect(HTML).toContain('aria-current","location');
+		expect(HTML).toContain('expandAncestors(link)');
+		expect(HTML).toContain('panel.scrollTop+=');
+		expect(HTML).toContain('.tms-mde-export-outline-item.is-active');
+		expect(HTML).not.toContain('<ol class="tms-mde-export-outline-list"');
+		expect(HTML).toMatch(/<script>[\s\S]*data-outline-expand/);
+		expect(HTML).not.toContain('alert(1)');
 	});
 
 	it('HTML出力アウトラインをオフにできる', async () => {
 		// 見出しはあるがアウトラインは出さない
-		const html = await render('# 見出し1\n', {
+		const HTML = await Render('# 見出し1\n', {
 			outline: { enabled: false }
 		});
-		expect(html).toContain('<h1 class="cm-line cm-md-h1">見出し1</h1>');
-		expect(html).not.toContain('<nav class="tms-mde-export-outline"');
-		expect(html).not.toContain('class="tms-mde-export-shell');
-		expect(html).not.toContain('id="tms-mde-h-0"');
-		expect(html).not.toContain('data-outline-expand');
-		expect(html).not.toContain('id="tms-mde-export-outline-dock"');
-		expect(html).toContain('tms-mde-export-heading-fold');
-		expect(html).not.toContain('data-outline-expand');
+		expect(HTML).toContain('<h1 class="cm-line cm-md-h1">見出し1</h1>');
+		expect(HTML).not.toContain('<nav class="tms-mde-export-outline"');
+		expect(HTML).not.toContain('class="tms-mde-export-shell');
+		expect(HTML).not.toContain('id="tms-mde-h-0"');
+		expect(HTML).not.toContain('data-outline-expand');
+		expect(HTML).not.toContain('id="tms-mde-export-outline-dock"');
+		expect(HTML).toContain('tms-mde-export-heading-fold');
+		expect(HTML).not.toContain('data-outline-expand');
 	});
 
 	it('ユーザ定義の下線・波下線ルールをクラス付きで出す', async () => {
 		// 通常下線と赤い波下線。区切りは隠し、スニペットも埋める
-		const html = await render('_vあいうえお123abcノーマル下線_v\n_vvあいうえお123abc_v赤い波下線_vaa_vv\n', {
+		const HTML = await Render('_vあいうえお123abcノーマル下線_v\n_vvあいうえお123abc_v赤い波下線_vaa_vv\n', {
 			// 2 種類の下線。両方有効
 			customDecorations: [
 				{
@@ -529,54 +529,54 @@ describe('renderExportHtml', () => {
 			// 2 つのクラスの実体。出力 CSS に入る
 			snippetsCss: ['.tms-custom-1-underline-nomal { text-decoration: underline; }', '.tms-custom-2-underline-wave-red { text-decoration: underline 2px wavy red; }']
 		});
-		expect(html).toContain('tms-custom-1-underline-nomal');
-		expect(html).toContain('あいうえお123abcノーマル下線');
-		expect(html).toContain('tms-custom-2-underline-wave-red');
-		expect(html).toContain('赤い波下線');
-		expect(html).toContain('tms-custom-1-underline-nomal { text-decoration: underline; }');
-		expect(html).not.toMatch(/_vあいうえお/);
+		expect(HTML).toContain('tms-custom-1-underline-nomal');
+		expect(HTML).toContain('あいうえお123abcノーマル下線');
+		expect(HTML).toContain('tms-custom-2-underline-wave-red');
+		expect(HTML).toContain('赤い波下線');
+		expect(HTML).toContain('tms-custom-1-underline-nomal { text-decoration: underline; }');
+		expect(HTML).not.toMatch(/_vあいうえお/);
 	});
 });
 
 describe('buildExportCss', () => {
 	it('テーマ変数とスニペットを返す', () => {
 		// ダークテーマと、1 件のスニペット
-		const css = buildExportCss({
+		const EXPORT_CSS = BuildExportCss({
 			// ダーク。ライトの変数は使わない
 			theme: 'dark',
 			// 埋め込む CSS。中身が出力に残る
 			snippetsCss: ['.x{}']
 		});
-		expect(css).toContain('.x{}');
-		expect(css).toContain('--tms-mde-color-heading');
-		expect(css).toContain('tms-mde-theme-dark');
-		expect(css).toContain('print-color-adjust: exact');
-		expect(css).toContain('max-height: none !important');
-		expect(css).toContain('overflow: visible !important');
-		expect(css).not.toContain('background: #ffffff !important');
-		expect(css).toContain('.tms-mde-export-outline');
-		expect(css).toContain('.tms-mde-export-heading-fold-hidden');
-		expect(css).toContain('.tms-mde-export-heading-fold { display: none !important; }');
-		expect(css).toContain(':has(#tms-mde-export-outline-side-left:checked)');
-		expect(css).toContain('.tms-mde-export-outline { display: none !important; }');
-		expect(css).toContain('.tms-mde-export-outline-fold');
-		expect(css).toContain('.tms-mde-export-outline-twist');
-		expect(css).toContain('.tms-mde-export-outline-children');
-		expect(css).toContain('.tms-mde-export-outline-guide');
-		expect(css).not.toContain('.tms-mde-export-outline-row::before');
-		expect(css).toContain('content: "▼"');
-		expect(css).toContain('content: "▶"');
-		expect(css).toContain('.cm-md-blank');
-		expect(css).toContain('#tms-mde-export-outline-dock:not(:checked)');
-		expect(css).toContain('.tms-mde-export-outline-toggle');
-		expect(css).toContain('.tms-mde-export-outline-panel');
-		expect(css).toContain('.tms-mde-export-outline-resizer');
-		expect(css).toContain('--tms-mde-export-outline-width: 300px');
+		expect(EXPORT_CSS).toContain('.x{}');
+		expect(EXPORT_CSS).toContain('--tms-mde-color-heading');
+		expect(EXPORT_CSS).toContain('tms-mde-theme-dark');
+		expect(EXPORT_CSS).toContain('print-color-adjust: exact');
+		expect(EXPORT_CSS).toContain('max-height: none !important');
+		expect(EXPORT_CSS).toContain('overflow: visible !important');
+		expect(EXPORT_CSS).not.toContain('background: #ffffff !important');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-heading-fold-hidden');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-heading-fold { display: none !important; }');
+		expect(EXPORT_CSS).toContain(':has(#tms-mde-export-outline-side-left:checked)');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline { display: none !important; }');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-fold');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-twist');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-children');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-guide');
+		expect(EXPORT_CSS).not.toContain('.tms-mde-export-outline-row::before');
+		expect(EXPORT_CSS).toContain('content: "▼"');
+		expect(EXPORT_CSS).toContain('content: "▶"');
+		expect(EXPORT_CSS).toContain('.cm-md-blank');
+		expect(EXPORT_CSS).toContain('#tms-mde-export-outline-dock:not(:checked)');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-toggle');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-panel');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-outline-resizer');
+		expect(EXPORT_CSS).toContain('--tms-mde-export-outline-width: 300px');
 	});
 
 	it('コードブロックフォントをテーマ変数へ反映し、スニペットより前へ置く', () => {
 		// コードフォントをスニペットより前へ置く CSS
-		const css          = buildExportCss({
+		const EXPORT_CSS    = BuildExportCss({
 			// ライト
 			theme: 'light',
 			// コード用フォント。スニペットより前に出る
@@ -585,16 +585,16 @@ describe('buildExportCss', () => {
 			snippetsCss: [':root { --tms-mde-font-mono: snippet-mono; }']
 		});
 		// テーマ側のフォント宣言の位置。見つからなければ -1
-		const fontIndex    = css.indexOf('.tms-mde-export-root { --tms-mde-font-mono: "HackGen Console NF", monospace; }');
+		const FONT_INDEX    = EXPORT_CSS.indexOf('.tms-mde-export-root { --tms-mde-font-mono: "HackGen Console NF", monospace; }');
 		// スニペットの位置。フォントより後ろ
-		const snippetIndex = css.indexOf('snippet-mono');
-		expect(fontIndex).toBeGreaterThan(-1);
-		expect(snippetIndex).toBeGreaterThan(fontIndex);
+		const SNIPPET_INDEX = EXPORT_CSS.indexOf('snippet-mono');
+		expect(FONT_INDEX).toBeGreaterThan(-1);
+		expect(SNIPPET_INDEX).toBeGreaterThan(FONT_INDEX);
 	});
 
 	it('エディタフォントとサイズをHTML出力へ反映する', () => {
 		// 本文フォントと 15px。HTML 出力の変数になる
-		const css = buildExportCss({
+		const EXPORT_CSS = BuildExportCss({
 			// ライト
 			theme: 'light',
 			// 本文フォント
@@ -602,13 +602,13 @@ describe('buildExportCss', () => {
 			// 本文サイズ。px
 			editorFontSize: 15
 		});
-		expect(css).toContain('.tms-mde-export-root { --tms-mde-font-family: "BIZ UDゴシック", sans-serif; }');
-		expect(css).toContain('.tms-mde-export .cm-editor { font-size: 15px; }');
+		expect(EXPORT_CSS).toContain('.tms-mde-export-root { --tms-mde-font-family: "BIZ UDゴシック", sans-serif; }');
+		expect(EXPORT_CSS).toContain('.tms-mde-export .cm-editor { font-size: 15px; }');
 	});
 
 	it('画像枠線の CSS 変数を書き出す', () => {
 		// 画像枠線の幅と色。ホバー分も変数にする
-		const css = buildExportCss({
+		const EXPORT_CSS = BuildExportCss({
 			// ライト
 			theme: 'light',
 			// 通常とホバーの枠線
@@ -623,32 +623,32 @@ describe('buildExportCss', () => {
 				hoverColor: '#2563eb'
 			}
 		});
-		expect(css).toContain('--tms-mde-image-border-width: 2px;');
-		expect(css).toContain('--tms-mde-image-border-color: #444444;');
-		expect(css).toContain('border: var(--tms-mde-image-border-width, 1px) solid var(--tms-mde-image-border-color, #888888)');
+		expect(EXPORT_CSS).toContain('--tms-mde-image-border-width: 2px;');
+		expect(EXPORT_CSS).toContain('--tms-mde-image-border-color: #444444;');
+		expect(EXPORT_CSS).toContain('border: var(--tms-mde-image-border-width, 1px) solid var(--tms-mde-image-border-color, #888888)');
 	});
 });
 
 describe('decorateText', () => {
 	it('キャプチャグループだけを装飾する', () => {
 		// 下線ルール。キャプチャだけを span にする
-		const { rules } = compileCustomDecorationRules([underlineRule]);
-		expect(decorateText('前 _v中_v 後', rules)).toBe('前 <span class="tms-underline">中</span> 後');
+		const { rules: RULES } = CompileCustomDecorationRules([UNDERLINE_RULE]);
+		expect(DecorateText('前 _v中_v 後', RULES)).toBe('前 <span class="tms-underline">中</span> 後');
 	});
 
 	it('ソース改行を br にする', () => {
-		expect(decorateText('1行目\n2行目', [])).toBe('1行目<br>2行目');
+		expect(DecorateText('1行目\n2行目', [])).toBe('1行目<br>2行目');
 	});
 });
 
 describe('resolveExportMermaidFont', () => {
 	it('本文フォントと大きさをそのまま使い、大きさは本文の CSS と同じく 8〜72 に丸める', () => {
-		expect(resolveExportMermaidFont('Consolas, monospace', 18.4)).toEqual({ fontFamily: 'Consolas, monospace', fontSize: 18 });
-		expect(resolveExportMermaidFont('Consolas', 100)).toEqual({ fontFamily: 'Consolas', fontSize: 72 });
+		expect(ResolveExportMermaidFont('Consolas, monospace', 18.4)).toEqual({ fontFamily: 'Consolas, monospace', fontSize: 18 });
+		expect(ResolveExportMermaidFont('Consolas', 100)).toEqual({ fontFamily: 'Consolas', fontSize: 72 });
 	});
 
 	it('未指定のときは書き出し CSS の既定フォントと 16px', () => {
-		expect(resolveExportMermaidFont(undefined, undefined)).toEqual({ fontFamily: '"Segoe UI", "Meiryo", sans-serif', fontSize: 16 });
-		expect(resolveExportMermaidFont('  ', Number.NaN)).toEqual({ fontFamily: '"Segoe UI", "Meiryo", sans-serif', fontSize: 16 });
+		expect(ResolveExportMermaidFont(undefined, undefined)).toEqual({ fontFamily: '"Segoe UI", "Meiryo", sans-serif', fontSize: 16 });
+		expect(ResolveExportMermaidFont('  ', Number.NaN)).toEqual({ fontFamily: '"Segoe UI", "Meiryo", sans-serif', fontSize: 16 });
 	});
 });

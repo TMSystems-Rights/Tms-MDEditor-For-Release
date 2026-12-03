@@ -7,10 +7,10 @@ import { Decoration, type DecorationSet } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import { type EditorState, RangeSetBuilder } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { collectInlineCodeContentRanges, parseInlineCodeLanguagePrefix, resolveCodeLanguage } from '../editor/codeLanguage';
-import { selectionIntersectsRange } from './cursorLine';
-import { pushHiddenReplace } from './hiddenContent';
-import { splitWikiLinkAlias } from './wikiLink';
+import { CollectInlineCodeContentRanges, ParseInlineCodeLanguagePrefix, ResolveCodeLanguage } from '../editor/codeLanguage';
+import { SelectionIntersectsRange } from './cursorLine';
+import { PushHiddenReplace } from './hiddenContent';
+import { SplitWikiLinkAlias } from './wikiLink';
 
 // ----------------------------------------------
 // 対象にする構文
@@ -39,7 +39,7 @@ export type { DecorationEntry };
  * @param linkNode - Link ノード
  * @returns Link ノードから URL 文字列
  */
-export function extractLinkUrl(state: EditorState, linkNode: SyntaxNode): string {
+export function ExtractLinkUrl(state: EditorState, linkNode: SyntaxNode): string {
 	// URL ノードの文字列。ノードが無ければ空文字で、戻り値も空
 	let url = '';
 	linkNode.cursor().iterate((child) => {
@@ -56,14 +56,14 @@ export function extractLinkUrl(state: EditorState, linkNode: SyntaxNode): string
  * @param linkNode - Link ノード
  * @returns Link ノードの表示文字範囲
  */
-export function collectLinkLabelRanges(linkNode: SyntaxNode): Array<{ from: number; to: number }> {
+export function CollectLinkLabelRanges(linkNode: SyntaxNode): Array<{ from: number; to: number }> {
 	// 括弧の範囲。2つ未満、または開きが閉じ以上ならラベルは空
-	const linkMarks: Array<{ from: number; to: number }> = [];
+	const LINK_MARKS: Array<{ from: number; to: number }> = [];
 	linkNode.cursor().iterate((child) => {
 		// 括弧の位置を順に積む。2つ目までが表示範囲の境界
 		if (child.name === 'LinkMark') {
 			// この括弧の文書上の範囲
-			linkMarks.push({
+			LINK_MARKS.push({
 				// 括弧の開始。文書上の文字位置
 				from: child.from,
 				// 括弧の終端。文書上の文字位置
@@ -73,7 +73,7 @@ export function collectLinkLabelRanges(linkNode: SyntaxNode): Array<{ from: numb
 	});
 
 	// 括弧が2つ無い、または開きの終端が閉じの開始以上なら表示範囲は空。どちらか一方でも空を返す
-	if (linkMarks.length < 2 || linkMarks[0].to >= linkMarks[1].from) {
+	if (LINK_MARKS.length < 2 || LINK_MARKS[0].to >= LINK_MARKS[1].from) {
 		return [];
 	}
 
@@ -81,9 +81,9 @@ export function collectLinkLabelRanges(linkNode: SyntaxNode): Array<{ from: numb
 	return [
 		{
 			// 表示の開始。開き括弧の直後
-			from: linkMarks[0].to,
+			from: LINK_MARKS[0].to,
 			// 表示の終端。閉じ括弧の直前
-			to: linkMarks[1].from
+			to: LINK_MARKS[1].from
 		}
 	];
 }
@@ -94,8 +94,8 @@ export function collectLinkLabelRanges(linkNode: SyntaxNode): Array<{ from: numb
  * @param from - 開始位置
  * @param to - 終了位置
  */
-function pushHiddenMark(entries: DecorationEntry[], from: number, to: number): void {
-	pushHiddenReplace(entries, from, to);
+function PushHiddenMark(entries: DecorationEntry[], from: number, to: number): void {
+	PushHiddenReplace(entries, from, to);
 }
 
 /**
@@ -105,7 +105,7 @@ function pushHiddenMark(entries: DecorationEntry[], from: number, to: number): v
  * @param entries - エントリ配列
  * @param hideMarks - 非表示対象ノード名
  */
-function decorateEmphasisLike(node: SyntaxNode, className: string, entries: DecorationEntry[], hideMarks: Set<string>): void {
+function DecorateEmphasisLike(node: SyntaxNode, className: string, entries: DecorationEntry[], hideMarks: Set<string>): void {
 	// このノード直下の最初の記法の終端。記法が無ければ null
 	let firstMarkEnd: number | null  = null;
 	// このノード直下の最後の記法の開始。記法が無ければ null
@@ -116,7 +116,7 @@ function decorateEmphasisLike(node: SyntaxNode, className: string, entries: Deco
 	node.cursor().iterate((child) => {
 		// 隠す記法なら文字を消し、直下の記法の端を覚える
 		if (hideMarks.has(child.name)) {
-			pushHiddenMark(entries, child.from, child.to);
+			PushHiddenMark(entries, child.from, child.to);
 			// 直下の記法だけを、まとめて塗る範囲の端に使う。入れ子の記法は端にしない
 			if (child.node.parent === node) {
 				// 最初の直下記法の終端だけを記録する。2つ目以降では開始側を上書きしない
@@ -170,7 +170,7 @@ function decorateEmphasisLike(node: SyntaxNode, className: string, entries: Deco
  * @param entries - エントリ配列
  * @param hideMarks - 記法を隠すなら true
  */
-function decorateInlineCode(node: SyntaxNode, state: EditorState, entries: DecorationEntry[], hideMarks: boolean): void {
+function DecorateInlineCode(node: SyntaxNode, state: EditorState, entries: DecorationEntry[], hideMarks: boolean): void {
 	// キャレットが重ならないときだけバッククォートを隠す。重なるときはソースのまま残す
 	if (hideMarks) {
 		node.cursor().iterate(
@@ -181,7 +181,7 @@ function decorateInlineCode(node: SyntaxNode, state: EditorState, entries: Decor
 			(child) => {
 				// バッククォートだけをレイアウトから外す。本文は後段の mark
 				if (child.name === 'CodeMark') {
-					pushHiddenMark(entries, child.from, child.to);
+					PushHiddenMark(entries, child.from, child.to);
 				}
 			}
 		);
@@ -197,14 +197,14 @@ function decorateInlineCode(node: SyntaxNode, state: EditorState, entries: Decor
 		});
 	}
 
-	for (const range of collectInlineCodeContentRanges(node)) {
+	for (const RANGE of CollectInlineCodeContentRanges(node)) {
 		// コード本文。言語接頭辞を含み得る
-		const content = state.doc.sliceString(range.from, range.to);
+		const CONTENT = state.doc.sliceString(RANGE.from, RANGE.to);
 		// `{java}` のような接頭辞。無ければ null
-		const prefix  = parseInlineCodeLanguagePrefix(content);
+		const PREFIX  = ParseInlineCodeLanguagePrefix(CONTENT);
 		// 記法を隠し、接頭辞があり、既知言語のときだけ接頭辞を隠す。どれか一つが欠けても接頭辞は残す
-		if (hideMarks && prefix && resolveCodeLanguage(prefix.language)) {
-			pushHiddenMark(entries, range.from, range.from + prefix.prefixLength);
+		if (hideMarks && PREFIX && ResolveCodeLanguage(PREFIX.language)) {
+			PushHiddenMark(entries, RANGE.from, RANGE.from + PREFIX.prefixLength);
 		}
 
 		// キャレットが重なっているときは、本文範囲へコード背景を重ねない
@@ -215,9 +215,9 @@ function decorateInlineCode(node: SyntaxNode, state: EditorState, entries: Decor
 		// 記法を隠しているときの本文。接頭辞を隠したあともこの範囲は残る
 		entries.push({
 			// 本文の開始。接頭辞を含むことがある
-			from: range.from,
+			from: RANGE.from,
 			// 本文の終端
-			to: range.to,
+			to: RANGE.to,
 			// コード背景。バッククォートは別の隠し装飾
 			decoration: Decoration.mark({ class: 'cm-md-code' })
 		});
@@ -230,30 +230,30 @@ function decorateInlineCode(node: SyntaxNode, state: EditorState, entries: Decor
  * @param state - エディタ状態
  * @param entries - エントリ配列
  */
-function decorateLink(node: SyntaxNode, state: EditorState, entries: DecorationEntry[]): void {
+function DecorateLink(node: SyntaxNode, state: EditorState, entries: DecorationEntry[]): void {
 	// リンク先。URL ノードが無ければ空文字で、data-href は付けない
-	const url = extractLinkUrl(state, node);
+	const LINK_URL = ExtractLinkUrl(state, node);
 
 	node.cursor().iterate((child) => {
 		// 括弧、URL、タイトルは表示から隠す
 		if (child.name === 'LinkMark' || child.name === 'URL' || child.name === 'LinkTitle') {
-			pushHiddenMark(entries, child.from, child.to);
+			PushHiddenMark(entries, child.from, child.to);
 		}
 	});
 
-	for (const range of collectLinkLabelRanges(node)) {
+	for (const RANGE of CollectLinkLabelRanges(node)) {
 		// 表示ラベル。URL があるときだけ data-href を載せる
 		entries.push({
 			// ラベルの開始。開き括弧の直後
-			from: range.from,
+			from: RANGE.from,
 			// ラベルの終端。閉じ括弧の直前
-			to: range.to,
+			to: RANGE.to,
 			// リンクの見た目。文字は残し、遷移は data-href を読む側が行う
 			decoration: Decoration.mark({
 				// リンク用のクラス
 				class: 'cm-md-link',
 				// リンク先。URL が空なら属性自体を付けない
-				attributes: url ? { 'data-href': url } : undefined
+				attributes: LINK_URL ? { 'data-href': LINK_URL } : undefined
 			})
 		});
 	}
@@ -266,11 +266,11 @@ function decorateLink(node: SyntaxNode, state: EditorState, entries: DecorationE
  * @param state - エディタ状態
  * @param entries - エントリ配列
  */
-function decorateWikiLink(node: SyntaxNode, state: EditorState, entries: DecorationEntry[]): void {
+function DecorateWikiLink(node: SyntaxNode, state: EditorState, entries: DecorationEntry[]): void {
 	for (let child = node.firstChild; child; child = child.nextSibling) {
 		// 括弧は表示から隠す
 		if (child.name === 'WikiLinkMark') {
-			pushHiddenMark(entries, child.from, child.to);
+			PushHiddenMark(entries, child.from, child.to);
 			continue;
 		}
 
@@ -280,22 +280,22 @@ function decorateWikiLink(node: SyntaxNode, state: EditorState, entries: Decorat
 		}
 
 		// ページノードの内側。エイリアス区切りを含み得る
-		const raw         = state.doc.sliceString(child.from, child.to);
+		const RAW          = state.doc.sliceString(child.from, child.to);
 		// 隠す長さと表示ラベル。区切りが使えなければ hideLength は 0、alias は null
-		const split       = splitWikiLinkAlias(raw);
+		const SPLIT        = SplitWikiLinkAlias(RAW);
 		// 表示を始める位置。エイリアスが無ければページの先頭
-		const visibleFrom = split.alias ? child.from + split.hideLength : child.from;
+		const VISIBLE_FROM = SPLIT.alias ? child.from + SPLIT.hideLength : child.from;
 		// エイリアスがあるときだけ、ページ名側を隠す
-		if (visibleFrom > child.from) {
-			pushHiddenMark(entries, child.from, visibleFrom);
+		if (VISIBLE_FROM > child.from) {
+			PushHiddenMark(entries, child.from, VISIBLE_FROM);
 		}
 
 		// 表示する文字が残っているときだけ wikilink の mark を付ける
-		if (visibleFrom < child.to) {
+		if (VISIBLE_FROM < child.to) {
 			// 表示ラベル。ページ名側は別の隠し装飾
 			entries.push({
 				// 表示の開始。エイリアスが無ければページ先頭
-				from: visibleFrom,
+				from: VISIBLE_FROM,
 				// ページノードの終端
 				to: child.to,
 				// 見た目だけの mark。遷移は付けない
@@ -311,13 +311,14 @@ function decorateWikiLink(node: SyntaxNode, state: EditorState, entries: Decorat
 /**
  * ライブプレビュー行のインライン装飾エントリを収集する
  * @param state - エディタ状態
+ * @param _sourceLineNumbers - 使わない。呼び出し側と形を合わせるために受ける
  * @returns 集めたライブプレビュー行のインライン装飾エントリ。該当が無ければ空
  */
-export function collectInlineDecorationEntries(state: EditorState, _sourceLineNumbers?: Set<number>): DecorationEntry[] {
+export function CollectInlineDecorationEntries(state: EditorState, _sourceLineNumbers?: Set<number>): DecorationEntry[] {
 	// 返すインライン装飾。該当が無ければ空
-	const entries: DecorationEntry[] = [];
+	const ENTRIES: DecorationEntry[] = [];
 	// 隠す記法トークン名。強調の装飾へ渡す
-	const hideMarks                  = new Set(MARK_NODE_NAMES);
+	const HIDE_MARKS                 = new Set(MARK_NODE_NAMES);
 
 	syntaxTree(state).iterate({
 		/**
@@ -327,55 +328,55 @@ export function collectInlineDecorationEntries(state: EditorState, _sourceLineNu
 		 */
 		enter(ref) {
 			// 選択がノードにかかっているか。かかっていれば記法をソースのまま残す
-			const revealSource = selectionIntersectsRange(state, ref.from, ref.node.to);
+			const REVEAL_SOURCE = SelectionIntersectsRange(state, ref.from, ref.node.to);
 
 			switch (ref.name) {
 				// 斜体。選択中は装飾せず子の走査を続ける
 				case 'Emphasis':
 					// 選択が記法にかかっているときは、この段では強調を付けない
-					if (revealSource) {
+					if (REVEAL_SOURCE) {
 						return;
 					}
 
-					decorateEmphasisLike(ref.node, 'cm-md-em', entries, hideMarks);
+					DecorateEmphasisLike(ref.node, 'cm-md-em', ENTRIES, HIDE_MARKS);
 					return false;
 				// 太字。選択中は装飾せず子の走査を続ける
 				case 'StrongEmphasis':
 					// 選択が記法にかかっているときは、この段では強調を付けない
-					if (revealSource) {
+					if (REVEAL_SOURCE) {
 						return;
 					}
 
-					decorateEmphasisLike(ref.node, 'cm-md-strong', entries, hideMarks);
+					DecorateEmphasisLike(ref.node, 'cm-md-strong', ENTRIES, HIDE_MARKS);
 					return false;
 				// 取り消し線。選択中は装飾せず子の走査を続ける
 				case 'Strikethrough':
 					// 選択が記法にかかっているときは、この段では強調を付けない
-					if (revealSource) {
+					if (REVEAL_SOURCE) {
 						return;
 					}
 
-					decorateEmphasisLike(ref.node, 'cm-md-strike', entries, hideMarks);
+					DecorateEmphasisLike(ref.node, 'cm-md-strike', ENTRIES, HIDE_MARKS);
 					return false;
 				// ハイライト。選択中は装飾せず子の走査を続ける
 				case 'Highlight':
 					// 選択が記法にかかっているときは、この段では強調を付けない
-					if (revealSource) {
+					if (REVEAL_SOURCE) {
 						return;
 					}
 
-					decorateEmphasisLike(ref.node, 'cm-md-highlight', entries, hideMarks);
+					DecorateEmphasisLike(ref.node, 'cm-md-highlight', ENTRIES, HIDE_MARKS);
 					return false;
 				// インラインコード。背景は選択の有無にかかわらず残す
 				case 'InlineCode':
 					// 記法の表示／非表示はキャレット交差に従うが、コード背景は常に維持する
-					decorateInlineCode(ref.node, state, entries, !revealSource);
+					DecorateInlineCode(ref.node, state, ENTRIES, !REVEAL_SOURCE);
 					return false;
 				// リンク。選択中は記法を残し、子のコードなどは走査を続ける
 				case 'Link':
 					// 選択がかかっていないときだけ、ラベルと隠し装飾を付ける
-					if (!revealSource) {
-						decorateLink(ref.node, state, entries);
+					if (!REVEAL_SOURCE) {
+						DecorateLink(ref.node, state, ENTRIES);
 					}
 
 					// Link 表示文字列内の InlineCode なども個別に装飾するため、
@@ -384,11 +385,11 @@ export function collectInlineDecorationEntries(state: EditorState, _sourceLineNu
 				// Wiki リンク。選択中は装飾せず子の走査を続ける
 				case 'WikiLink':
 					// 選択が記法にかかっているときは、見た目の mark を付けない
-					if (revealSource) {
+					if (REVEAL_SOURCE) {
 						return;
 					}
 
-					decorateWikiLink(ref.node, state, entries);
+					DecorateWikiLink(ref.node, state, ENTRIES);
 					return false;
 				default:
 					return;
@@ -396,7 +397,7 @@ export function collectInlineDecorationEntries(state: EditorState, _sourceLineNu
 		}
 	});
 
-	return entries;
+	return ENTRIES;
 }
 
 /**
@@ -404,14 +405,14 @@ export function collectInlineDecorationEntries(state: EditorState, _sourceLineNu
  * @param entries - エントリ配列
  * @returns Decoration エントリから DecorationSet
  */
-export function buildDecorationSet(entries: DecorationEntry[]): DecorationSet {
+export function BuildDecorationSet(entries: DecorationEntry[]): DecorationSet {
 	// エントリが無ければ空の装飾集合。並び替えはしない
 	if (entries.length === 0) {
 		return Decoration.none;
 	}
 
 	// from、同じなら to の順。元の配列は並べ替えない
-	const sorted = [...entries].sort((left, right) => {
+	const SORTED = [...entries].sort((left, right) => {
 		// 開始が違うときは、開始の早い方を前にする
 		if (left.from !== right.from) {
 			return left.from - right.from;
@@ -421,12 +422,12 @@ export function buildDecorationSet(entries: DecorationEntry[]): DecorationSet {
 	});
 
 	// from 順に積む RangeSet。空の入力では作らない
-	const builder = new RangeSetBuilder<Decoration>();
-	for (const entry of sorted) {
-		builder.add(entry.from, entry.to, entry.decoration);
+	const BUILDER = new RangeSetBuilder<Decoration>();
+	for (const ENTRY of SORTED) {
+		BUILDER.add(ENTRY.from, ENTRY.to, ENTRY.decoration);
 	}
 
-	return builder.finish();
+	return BUILDER.finish();
 }
 
 /**
@@ -434,6 +435,6 @@ export function buildDecorationSet(entries: DecorationEntry[]): DecorationSet {
  * @param state - エディタ状態
  * @returns インライン装飾のみの DecorationSet を構築する（テスト用）
  */
-export function buildInlineDecorationsForTest(state: EditorState): DecorationSet {
-	return buildDecorationSet(collectInlineDecorationEntries(state));
+export function BuildInlineDecorationsForTest(state: EditorState): DecorationSet {
+	return BuildDecorationSet(CollectInlineDecorationEntries(state));
 }

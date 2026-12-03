@@ -100,12 +100,12 @@ internal static class Program
 		try
 		{
 			// 発生元の区分と例外全文。書き込み失敗は呼び出し元へ投げ直さない
-			logger.Error(LogCategory.Unhandled, "未処理例外を検出しました", new Dictionary<string, object?>
+			logger.Error(LogCategory.UNHANDLED, "未処理例外を検出しました", new Dictionary<string, object?>
 			{
 				// winforms-thread、app-domain、task のいずれか
-				[LogProperty.Source]    = source,
+				[LogProperty.SOURCE]    = source,
 				// 例外の全文。null の例外は渡さない
-				[LogProperty.Exception] = exception.ToString(),
+				[LogProperty.EXCEPTION] = exception.ToString(),
 			});
 		}
 		catch

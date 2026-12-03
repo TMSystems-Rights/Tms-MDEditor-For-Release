@@ -135,7 +135,7 @@ export const CONTEXT_MENU_ITEM_LABELS: Record<string, string> = {
  * 呼び出しごとに新しい配列を作るので、戻り値を書き換えても既定は変わらない
  * @returns 非表示が空で、既定順をコピーした設定
  */
-export function createDefaultContextMenuSettings(): ContextMenuSettings {
+export function CreateDefaultContextMenuSettings(): ContextMenuSettings {
 	// 呼び出しごとに新しい配列を持つ既定。戻り値を書き換えても定数は変わらない
 	return {
 		// エディタメニューの既定順。区切り線 ID を含む
@@ -155,19 +155,19 @@ export function createDefaultContextMenuSettings(): ContextMenuSettings {
  * @param settings - 保存済み設定。欠けるときは既定を使う
  * @returns 既定の項目だけを含む並びと非表示
  */
-export function normalizeContextMenuSettings(settings?: ContextMenuSettings): ContextMenuSettings {
+export function NormalizeContextMenuSettings(settings?: ContextMenuSettings): ContextMenuSettings {
 	// 欠落を埋める既定。この呼び出し専用の配列
-	const defaults = createDefaultContextMenuSettings();
+	const DEFAULTS = CreateDefaultContextMenuSettings();
 	// 未知 ID を除いた並びと非表示
 	return {
 		// エディタの表示順。未設定は既定順
-		editorOrder: normalizeOrder(settings?.editorOrder, defaults.editorOrder),
+		editorOrder: NormalizeOrder(settings?.editorOrder, DEFAULTS.editorOrder),
 		// エディタの非表示。未知 ID は捨てる
-		editorHidden: normalizeHidden(settings?.editorHidden, defaults.editorOrder),
+		editorHidden: NormalizeHidden(settings?.editorHidden, DEFAULTS.editorOrder),
 		// タブの表示順。未設定は既定順
-		tabOrder: normalizeOrder(settings?.tabOrder, defaults.tabOrder),
+		tabOrder: NormalizeOrder(settings?.tabOrder, DEFAULTS.tabOrder),
 		// タブの非表示。未知 ID は捨てる
-		tabHidden: normalizeHidden(settings?.tabHidden, defaults.tabOrder)
+		tabHidden: NormalizeHidden(settings?.tabHidden, DEFAULTS.tabOrder)
 	};
 }
 
@@ -179,20 +179,20 @@ export function normalizeContextMenuSettings(settings?: ContextMenuSettings): Co
  * @param direction - `-1` は上、`1` は下
  * @returns 移動後の順序。対象が無い、または端なら元と同じ内容
  */
-export function moveContextMenuItem(order: string[], itemId: string, direction: -1 | 1): string[] {
+export function MoveContextMenuItem(order: string[], itemId: string, direction: -1 | 1): string[] {
 	// 移動する項目の位置。並びにあれば 0 以上、無ければ -1
-	const currentIndex = order.indexOf(itemId);
+	const CURRENT_INDEX = order.indexOf(itemId);
 	// 移動先。-1 は上、1 は下。端の外は負または長さ以上
-	const targetIndex  = currentIndex + direction;
+	const TARGET_INDEX  = CURRENT_INDEX + direction;
 	// 対象が無い、上端より上、または下端より下。どれか一つでも順は変えない
-	if (currentIndex < 0 || targetIndex < 0 || targetIndex >= order.length) {
+	if (CURRENT_INDEX < 0 || TARGET_INDEX < 0 || TARGET_INDEX >= order.length) {
 		return [...order];
 	}
 
 	// 入れ替え用の複製。入力配列は書き換えない
-	const next                              = [...order];
-	[next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]];
-	return next;
+	const NEXT                                = [...order];
+	[NEXT[CURRENT_INDEX], NEXT[TARGET_INDEX]] = [NEXT[TARGET_INDEX], NEXT[CURRENT_INDEX]];
+	return NEXT;
 }
 
 /**
@@ -201,7 +201,7 @@ export function moveContextMenuItem(order: string[], itemId: string, direction: 
  * @param itemId - メニュー項目 ID
  * @returns 区切り線なら true
  */
-export function isContextMenuSeparator(itemId: string): boolean {
+export function IsContextMenuSeparator(itemId: string): boolean {
 	return itemId.includes('Separator');
 }
 
@@ -212,31 +212,31 @@ export function isContextMenuSeparator(itemId: string): boolean {
  * @param defaults - そのメニューの既定順。許可する ID の全体
  * @returns 既定の ID を過不足なく並べた配列
  */
-function normalizeOrder(source: string[] | undefined, defaults: string[]): string[] {
+function NormalizeOrder(source: string[] | undefined, defaults: string[]): string[] {
 	// そのメニューで許可する ID
-	const allowed          = new Set(defaults);
+	const ALLOWED          = new Set(defaults);
 	// すでに採用した ID。重複は捨てる
-	const seen             = new Set<string>();
+	const SEEN             = new Set<string>();
 	// 未知と重複を除いた並び。足りない既定は後で補う
-	const result: string[] = [];
+	const RESULT: string[] = [];
 
 	(source ?? []).forEach((itemId) => {
 		// 既定にあり、まだ採用していない ID だけ残す。どちらか一方では捨てる
-		if (allowed.has(itemId) && !seen.has(itemId)) {
-			seen.add(itemId);
-			result.push(itemId);
+		if (ALLOWED.has(itemId) && !SEEN.has(itemId)) {
+			SEEN.add(itemId);
+			RESULT.push(itemId);
 		}
 	});
 
 	defaults.forEach((itemId) => {
 		// 保存順に無かった既定項目。既定位置の近くへ足す
-		if (!seen.has(itemId)) {
-			seen.add(itemId);
-			insertMissingContextMenuItem(result, itemId);
+		if (!SEEN.has(itemId)) {
+			SEEN.add(itemId);
+			InsertMissingContextMenuItem(RESULT, itemId);
 		}
 	});
 
-	return placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(placeContextMenuItemAfter(result, 'pastePlain', 'paste', defaults), 'mergeTableCells', 'toggleCheckbox', defaults), 'unmergeTableCells', 'mergeTableCells', defaults), 'alignTableCellLeft', 'unmergeTableCells', defaults), 'alignTableCellCenter', 'alignTableCellLeft', defaults), 'alignTableCellRight', 'alignTableCellCenter', defaults), 'valignTableCellTop', 'alignTableCellRight', defaults), 'valignTableCellMiddle', 'valignTableCellTop', defaults), 'valignTableCellBottom', 'valignTableCellMiddle', defaults);
+	return PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(PlaceContextMenuItemAfter(RESULT, 'pastePlain', 'paste', defaults), 'mergeTableCells', 'toggleCheckbox', defaults), 'unmergeTableCells', 'mergeTableCells', defaults), 'alignTableCellLeft', 'unmergeTableCells', defaults), 'alignTableCellCenter', 'alignTableCellLeft', defaults), 'alignTableCellRight', 'alignTableCellCenter', defaults), 'valignTableCellTop', 'alignTableCellRight', defaults), 'valignTableCellMiddle', 'valignTableCellTop', defaults), 'valignTableCellBottom', 'valignTableCellMiddle', defaults);
 }
 
 /**
@@ -245,20 +245,20 @@ function normalizeOrder(source: string[] | undefined, defaults: string[]): strin
  * @param result - 構築中の順序。この配列へ挿入する
  * @param itemId - 追加する既定項目
  */
-function insertMissingContextMenuItem(result: string[], itemId: string): void {
+function InsertMissingContextMenuItem(result: string[], itemId: string): void {
 	// プレーンテキスト貼り付けは、通常の貼り付けの直後
 	if (itemId === 'pastePlain') {
 		// 貼り付け項目の位置。無ければ -1 で末尾へ回す
-		const pasteIndex = result.indexOf('paste');
+		const PASTE_INDEX = result.indexOf('paste');
 		// 貼り付けが並びにあるときだけその直後へ入れる
-		if (pasteIndex >= 0) {
-			result.splice(pasteIndex + 1, 0, itemId);
+		if (PASTE_INDEX >= 0) {
+			result.splice(PASTE_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
 
 	// 表操作を、どの項目の直後へ足すか。値はその直前に置く ID
-	const tableAfter: Record<string, string> = {
+	const TABLE_AFTER: Record<string, string> = {
 		// 表の挿入は、セル揃えの最後の直後
 		insertTable: 'valignTableCellBottom',
 		// 行の追加は、表の挿入の直後
@@ -283,14 +283,14 @@ function insertMissingContextMenuItem(result: string[], itemId: string): void {
 		moveTableColumnsRight: 'moveTableColumnsLeft'
 	};
 	// この項目の直前に置く ID。表操作でなければ undefined
-	const tableAfterId                       = tableAfter[itemId];
+	const TABLE_AFTER_ID                      = TABLE_AFTER[itemId];
 	// 表操作の項目だけ、基準の直後を探す
-	if (tableAfterId) {
+	if (TABLE_AFTER_ID) {
 		// 基準項目の位置。無ければ -1 で別の挿入規則へ進む
-		const tableIndex = result.indexOf(tableAfterId);
+		const TABLE_INDEX = result.indexOf(TABLE_AFTER_ID);
 		// 基準が並びにあるときだけその直後へ入れる
-		if (tableIndex >= 0) {
-			result.splice(tableIndex + 1, 0, itemId);
+		if (TABLE_INDEX >= 0) {
+			result.splice(TABLE_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
@@ -298,10 +298,10 @@ function insertMissingContextMenuItem(result: string[], itemId: string): void {
 	// セル結合は、チェックボックス切替の直後
 	if (itemId === 'mergeTableCells') {
 		// チェックボックス項目の位置。無ければ -1
-		const checkboxIndex = result.indexOf('toggleCheckbox');
+		const CHECKBOX_INDEX = result.indexOf('toggleCheckbox');
 		// チェックボックスが並びにあるときだけその直後へ入れる
-		if (checkboxIndex >= 0) {
-			result.splice(checkboxIndex + 1, 0, itemId);
+		if (CHECKBOX_INDEX >= 0) {
+			result.splice(CHECKBOX_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
@@ -309,36 +309,36 @@ function insertMissingContextMenuItem(result: string[], itemId: string): void {
 	// 結合解除は、セル結合の直後
 	if (itemId === 'unmergeTableCells') {
 		// セル結合の位置。無ければ -1
-		const mergeIndex = result.indexOf('mergeTableCells');
+		const MERGE_INDEX = result.indexOf('mergeTableCells');
 		// セル結合が並びにあるときだけその直後へ入れる
-		if (mergeIndex >= 0) {
-			result.splice(mergeIndex + 1, 0, itemId);
+		if (MERGE_INDEX >= 0) {
+			result.splice(MERGE_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
 
 	// 見出しの折りたたみを、どの項目の直後へ足すか
-	const headingAfter: Record<string, string> = {
+	const HEADING_AFTER: Record<string, string> = {
 		// 全折りたたみは、表示区切りの直後
 		collapseAllHeadings: 'editorSeparatorView',
 		// 全展開は、全折りたたみの直後
 		expandAllHeadings: 'collapseAllHeadings'
 	};
 	// この項目の直前に置く ID。見出し操作でなければ undefined
-	const headingAfterId                       = headingAfter[itemId];
+	const HEADING_AFTER_ID                      = HEADING_AFTER[itemId];
 	// 見出し操作の項目だけ、基準の直後を探す
-	if (headingAfterId) {
+	if (HEADING_AFTER_ID) {
 		// 基準項目の位置。無ければ -1
-		const headingIndex = result.indexOf(headingAfterId);
+		const HEADING_INDEX = result.indexOf(HEADING_AFTER_ID);
 		// 基準が並びにあるときだけその直後へ入れる
-		if (headingIndex >= 0) {
-			result.splice(headingIndex + 1, 0, itemId);
+		if (HEADING_INDEX >= 0) {
+			result.splice(HEADING_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
 
 	// セル揃えを、どの項目の直後へ足すか
-	const alignAfter: Record<string, string> = {
+	const ALIGN_AFTER: Record<string, string> = {
 		// 左詰めは、結合解除の直後
 		alignTableCellLeft: 'unmergeTableCells',
 		// 中央揃えは、左詰めの直後
@@ -354,14 +354,14 @@ function insertMissingContextMenuItem(result: string[], itemId: string): void {
 	};
 
 	// この項目の直前に置く ID。揃え操作でなければ undefined
-	const afterId = alignAfter[itemId];
+	const AFTER_ID = ALIGN_AFTER[itemId];
 	// 揃え操作の項目だけ、基準の直後を探す
-	if (afterId) {
+	if (AFTER_ID) {
 		// 基準項目の位置。無ければ -1 で末尾へ足す
-		const afterIndex = result.indexOf(afterId);
+		const AFTER_INDEX = result.indexOf(AFTER_ID);
 		// 基準が並びにあるときだけその直後へ入れる
-		if (afterIndex >= 0) {
-			result.splice(afterIndex + 1, 0, itemId);
+		if (AFTER_INDEX >= 0) {
+			result.splice(AFTER_INDEX + 1, 0, itemId);
 			return;
 		}
 	}
@@ -378,29 +378,29 @@ function insertMissingContextMenuItem(result: string[], itemId: string): void {
  * @param defaults - 既定順。カスタム順かどうかの比較に使う
  * @returns 補正後の順序。動かさないときは同じ配列
  */
-function placeContextMenuItemAfter(order: string[], itemId: string, afterId: string, defaults: string[]): string[] {
+function PlaceContextMenuItemAfter(order: string[], itemId: string, afterId: string, defaults: string[]): string[] {
 	// 戻す候補の位置。無ければ -1
-	const itemIndex  = order.indexOf(itemId);
+	const ITEM_INDEX  = order.indexOf(itemId);
 	// 直前に置く項目の位置。無ければ -1
-	const afterIndex = order.indexOf(afterId);
+	const AFTER_INDEX = order.indexOf(afterId);
 	// どちらかが無い、またはすでに直後。どれか一つでも動かさない
-	if (itemIndex < 0 || afterIndex < 0 || itemIndex === afterIndex + 1) {
+	if (ITEM_INDEX < 0 || AFTER_INDEX < 0 || ITEM_INDEX === AFTER_INDEX + 1) {
 		return order;
 	}
 
 	// 戻す候補を除いた現在順
-	const withoutItem    = order.filter((id) => id !== itemId);
+	const WITHOUT_ITEM    = order.filter((id) => id !== itemId);
 	// 戻す候補を除いた既定順。これと違えばユーザーが並びを変えている
-	const defaultWithout = defaults.filter((id) => id !== itemId);
+	const DEFAULT_WITHOUT = defaults.filter((id) => id !== itemId);
 	// 長さが違う、または並びが既定と違う。どちらかならカスタム順として動かさない
-	if (withoutItem.length !== defaultWithout.length || withoutItem.some((id, index) => id !== defaultWithout[index])) {
+	if (WITHOUT_ITEM.length !== DEFAULT_WITHOUT.length || WITHOUT_ITEM.some((id, index) => id !== DEFAULT_WITHOUT[index])) {
 		return order;
 	}
 
 	// 候補を除いた複製。基準の次へ挿入する
-	const next = [...withoutItem];
-	next.splice(next.indexOf(afterId) + 1, 0, itemId);
-	return next;
+	const NEXT = [...WITHOUT_ITEM];
+	NEXT.splice(NEXT.indexOf(afterId) + 1, 0, itemId);
+	return NEXT;
 }
 
 /**
@@ -410,8 +410,8 @@ function placeContextMenuItemAfter(order: string[], itemId: string, afterId: str
  * @param defaults - 許可する項目 ID
  * @returns 有効な非表示 ID。重複は 1 つ
  */
-function normalizeHidden(source: string[] | undefined, defaults: string[]): string[] {
+function NormalizeHidden(source: string[] | undefined, defaults: string[]): string[] {
 	// そのメニューで許可する ID。未知の非表示は捨てる
-	const allowed = new Set(defaults);
-	return [...new Set((source ?? []).filter((itemId) => allowed.has(itemId)))];
+	const ALLOWED = new Set(defaults);
+	return [...new Set((source ?? []).filter((itemId) => ALLOWED.has(itemId)))];
 }

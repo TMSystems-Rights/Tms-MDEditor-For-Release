@@ -4,24 +4,24 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { isHtmlTableBlock, sanitizeHtmlTable } from './htmlTable';
+import { IsHtmlTableBlock, SanitizeHtmlTable } from './htmlTable';
 
 describe('htmlTable', () => {
 	it('table で始まるブロックだけを表と判定する', () => {
-		expect(isHtmlTableBlock('<table><tr><td>A</td></tr></table>')).toBe(true);
-		expect(isHtmlTableBlock('  <TABLE><tr><td>A</td></tr></TABLE>')).toBe(true);
-		expect(isHtmlTableBlock('<p>table</p>')).toBe(false);
+		expect(IsHtmlTableBlock('<table><tr><td>A</td></tr></table>')).toBe(true);
+		expect(IsHtmlTableBlock('  <TABLE><tr><td>A</td></tr></TABLE>')).toBe(true);
+		expect(IsHtmlTableBlock('<p>table</p>')).toBe(false);
 	});
 
 	it('許可タグと colspan を残し script を落とす', () => {
 		// 許可タグと colspan を残し、script と onclick を落とした表
-		const html = sanitizeHtmlTable('<table><tr><th colspan="2" onclick="alert(1)">見出し</th></tr><tr><td>A<script>x()</script></td><td>B</td></tr></table>');
-		expect(html).toContain('<table>');
-		expect(html).toContain('colspan="2"');
-		expect(html).not.toContain('onclick');
-		expect(html).not.toContain('script');
-		expect(html).toContain('見出し');
-		expect(html).toContain('A');
-		expect(html).toContain('B');
+		const HTML = SanitizeHtmlTable('<table><tr><th colspan="2" onclick="alert(1)">見出し</th></tr><tr><td>A<script>x()</script></td><td>B</td></tr></table>');
+		expect(HTML).toContain('<table>');
+		expect(HTML).toContain('colspan="2"');
+		expect(HTML).not.toContain('onclick');
+		expect(HTML).not.toContain('script');
+		expect(HTML).toContain('見出し');
+		expect(HTML).toContain('A');
+		expect(HTML).toContain('B');
 	});
 });

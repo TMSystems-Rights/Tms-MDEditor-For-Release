@@ -103,18 +103,18 @@ internal sealed class AppContext : IDisposable
 		// バックアップから復旧したとき。Success でもユーザーへ理由を残す
 		if (result.RecoveredFromBackup)
 		{
-			Logger.Warn(LogCategory.Shell, result.Message ?? "設定をバックアップから復旧しました");
+			Logger.Warn(LogCategory.SHELL, result.Message ?? "設定をバックアップから復旧しました");
 		}
 		// 復旧ではなく、かつ失敗メッセージがあるときだけ警告する。どちらかが欠けるとここには入らない
 		else if (!result.Success && !string.IsNullOrWhiteSpace(result.Message))
 		{
-			Logger.Warn(LogCategory.Shell, result.Message);
+			Logger.Warn(LogCategory.SHELL, result.Message);
 		}
 
 		// 起動に使ったデータ保存先。キャッシュが空のときは app-config の値
-		Logger.Info(LogCategory.Shell, "設定を読み込みました", new Dictionary<string, object?>
+		Logger.Info(LogCategory.SHELL, "設定を読み込みました", new Dictionary<string, object?>
 		{
-			[LogProperty.DataDir] = ConfigStore.CachedDataDir ?? BootstrapConfigStore.Load().DataDir,
+			[LogProperty.DATA_DIR] = ConfigStore.CachedDataDir ?? BootstrapConfigStore.Load().DataDir,
 		});
 
 		return result;

@@ -17,7 +17,7 @@ public sealed class PortableModeTests : IDisposable
 	/// <summary>
 	/// exe やマーカーを置く一時ルート。テストごとに作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// ポータブル状態を戻し、空の一時ディレクトリを作る
@@ -25,8 +25,8 @@ public sealed class PortableModeTests : IDisposable
 	public PortableModeTests()
 	{
 		PortableRuntime.ResetForTests();
-		_tempRoot = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-portable-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(_tempRoot);
+		TEMP_ROOT = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-portable-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(TEMP_ROOT);
 	}
 
 	/// <summary>
@@ -36,9 +36,9 @@ public sealed class PortableModeTests : IDisposable
 	{
 		PortableRuntime.ResetForTests();
 		// 一時ディレクトリが残っているときだけ削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot))
+		if (Directory.Exists(TEMP_ROOT))
 		{
-			Directory.Delete(_tempRoot, recursive: true);
+			Directory.Delete(TEMP_ROOT, recursive: true);
 		}
 	}
 
@@ -49,14 +49,14 @@ public sealed class PortableModeTests : IDisposable
 	public void DetectPortableMode_uses_exec_path_not_cwd()
 	{
 		// マーカーを置く exe のディレクトリ。カレントとは別に作る
-		string exeDir = Path.Combine(_tempRoot, "app");
+		string exeDir = Path.Combine(TEMP_ROOT, "app");
 		Directory.CreateDirectory(exeDir);
 		// 判定に渡す exe のパス。ファイル自体は作らず、隣のマーカーだけを置く
 		string execPath = Path.Combine(exeDir, "TmsMdEditor.exe");
 		// 中身が JSON でなくても、exe の隣にあることだけを判定に使う
-		File.WriteAllText(Path.Combine(exeDir, PortableMode.MarkerFileName), "{ not-json");
+		File.WriteAllText(Path.Combine(exeDir, PortableMode.MARKER_FILE_NAME), "{ not-json");
 		// カレントにする、マーカーの無いディレクトリ
-		string otherDir = Path.Combine(_tempRoot, "other");
+		string otherDir = Path.Combine(TEMP_ROOT, "other");
 		Directory.CreateDirectory(otherDir);
 		// テスト前のカレント。finally で必ず戻す
 		string previous = Environment.CurrentDirectory;
@@ -79,7 +79,7 @@ public sealed class PortableModeTests : IDisposable
 	public void DetectPortableMode_treats_broken_json_as_portable()
 	{
 		// 隣に壊れた中身のマーカーを置く exe。ファイル自体は作らない
-		string execPath = Path.Combine(_tempRoot, "TmsMdEditor.exe");
+		string execPath = Path.Combine(TEMP_ROOT, "TmsMdEditor.exe");
 		File.WriteAllText(PortableMode.ResolveMarkerPath(execPath), "broken");
 		Assert.True(PortableMode.DetectPortableMode(execPath));
 	}
@@ -91,7 +91,7 @@ public sealed class PortableModeTests : IDisposable
 	public void DetectPortableMode_is_false_without_marker()
 	{
 		// マーカーを置かない exe。親ディレクトリだけ作る
-		string execPath = Path.Combine(_tempRoot, "plain", "TmsMdEditor.exe");
+		string execPath = Path.Combine(TEMP_ROOT, "plain", "TmsMdEditor.exe");
 		Directory.CreateDirectory(Path.GetDirectoryName(execPath)!);
 		Assert.False(PortableMode.DetectPortableMode(execPath));
 	}
@@ -103,7 +103,7 @@ public sealed class PortableModeTests : IDisposable
 	public void ResolvePortableDataPaths_flattens_data_dir()
 	{
 		// ポータブル data の基準にする exe のディレクトリ
-		string exeDir = Path.Combine(_tempRoot, "TMS-MDEditor");
+		string exeDir = Path.Combine(TEMP_ROOT, "TMS-MDEditor");
 		// exe 隣の data と、その下の logs、webview2、temp
 		PortableDataPaths paths = PortableMode.ResolvePortableDataPaths(exeDir);
 
@@ -123,7 +123,7 @@ public sealed class PortableModeTests : IDisposable
 	public void ResolveDefaultDataDir_keeps_installer_nested_layout()
 	{
 		// インストーラ版では data を一段下に足し、ポータブルではそのまま data にする基準パス
-		string userData = Path.Combine(_tempRoot, "tms-mdeditor");
+		string userData = Path.Combine(TEMP_ROOT, "tms-mdeditor");
 		Assert.Equal(Path.Combine(userData, "data"), PortableMode.ResolveDefaultDataDir(userData, isPortable: false));
 		Assert.Equal(userData, PortableMode.ResolveDefaultDataDir(userData, isPortable: true));
 	}
@@ -144,14 +144,14 @@ public sealed class PortableModeTests : IDisposable
 	[Fact]
 	public void ResolveAppUserModelId_and_instance_scope_separate_editions()
 	{
-		Assert.Equal(PortableMode.PortableAppUserModelId, PortableMode.ResolveAppUserModelId(true, false));
-		Assert.Equal(PortableMode.InstallerAppUserModelId, PortableMode.ResolveAppUserModelId(false, false));
-		Assert.Equal(PortableMode.DevAppUserModelId, PortableMode.ResolveAppUserModelId(false, true));
+		Assert.Equal(PortableMode.PORTABLE_APP_USER_MODEL_ID, PortableMode.ResolveAppUserModelId(true, false));
+		Assert.Equal(PortableMode.INSTALLER_APP_USER_MODEL_ID, PortableMode.ResolveAppUserModelId(false, false));
+		Assert.Equal(PortableMode.DEV_APP_USER_MODEL_ID, PortableMode.ResolveAppUserModelId(false, true));
 
 		// copy-a を exe の位置にしたポータブルのインスタンス範囲
-		string first = PortableMode.ResolveInstanceScope(true, Path.Combine(_tempRoot, "copy-a"), "data");
+		string first = PortableMode.ResolveInstanceScope(true, Path.Combine(TEMP_ROOT, "copy-a"), "data");
 		// copy-b を exe の位置にした、別コピーのインスタンス範囲。first と一致しない
-		string second = PortableMode.ResolveInstanceScope(true, Path.Combine(_tempRoot, "copy-b"), "data");
+		string second = PortableMode.ResolveInstanceScope(true, Path.Combine(TEMP_ROOT, "copy-b"), "data");
 		Assert.StartsWith("portable-", first);
 		Assert.NotEqual(first, second);
 		Assert.Equal("prod-v1", PortableMode.ResolveInstanceScope(false, null, "tms-mdeditor"));
@@ -165,13 +165,13 @@ public sealed class PortableModeTests : IDisposable
 	public void ProbeWritableDirectory_reports_failure_without_fallback()
 	{
 		// 親が無いため作られない data。失敗してもこのパスは出現しない
-		string missingParent = Path.Combine(_tempRoot, "no-such-parent", "data");
-		File.WriteAllText(Path.Combine(_tempRoot, "blocker"), "x");
+		string missingParent = Path.Combine(TEMP_ROOT, "no-such-parent", "data");
+		File.WriteAllText(Path.Combine(TEMP_ROOT, "blocker"), "x");
 		// 親をファイルにしておけば、その下の data はディレクトリとして作れない
-		string blocked = Path.Combine(_tempRoot, "blocker", "data");
+		string blocked = Path.Combine(TEMP_ROOT, "blocker", "data");
 
 		// 書けるディレクトリの探査結果。Ok が true
-		WritableProbeResult ok = PortableMode.ProbeWritableDirectory(Path.Combine(_tempRoot, "writable"));
+		WritableProbeResult ok = PortableMode.ProbeWritableDirectory(Path.Combine(TEMP_ROOT, "writable"));
 		Assert.True(ok.Ok);
 
 		// 親がファイルのパスの探査結果。Ok は false で Error は空にならない
@@ -189,7 +189,7 @@ public sealed class PortableModeTests : IDisposable
 	public void EnablePortable_switches_app_paths_to_flattened_data()
 	{
 		// ポータブルの exe 位置にするディレクトリ。隣の data が各パスの基準になる
-		string exeDir = Path.Combine(_tempRoot, "pack");
+		string exeDir = Path.Combine(TEMP_ROOT, "pack");
 		PortableRuntime.EnableForTests(exeDir);
 
 		Assert.True(AppPaths.IsPortable);

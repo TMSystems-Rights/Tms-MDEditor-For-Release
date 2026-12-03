@@ -27,7 +27,7 @@ const TASK_MARKER_PATTERN = /^\[[ xX]\]$/;
  * @param text - マーカー全体。`[x]` と `[X]` だけをチェック済みとする
  * @returns チェック済みのとき true
  */
-export function isTaskMarkerChecked(text: string): boolean {
+export function IsTaskMarkerChecked(text: string): boolean {
 	return text === '[x]' || text === '[X]';
 }
 
@@ -37,17 +37,17 @@ export function isTaskMarkerChecked(text: string): boolean {
  * @param pos - 行を特定する文書オフセット。行内のどこでも、その行のマーカーを探す
  * @returns 見つけたマーカー。タスク行でないときは null
  */
-export function findTaskMarkerAt(state: EditorState, pos: number): TaskMarkerRange | null {
+export function FindTaskMarkerAt(state: EditorState, pos: number): TaskMarkerRange | null {
 	// pos がある論理行。探索はこの行の from から to までに限る
-	const line                        = state.doc.lineAt(pos);
+	const LINE                        = state.doc.lineAt(pos);
 	// 最初に見つかった有効なマーカー。行内に無ければ null のまま
 	let found: TaskMarkerRange | null = null;
 
 	syntaxTree(state).iterate({
 		// 探索の開始（文書オフセット、含む）。この行の先頭
-		from: line.from,
+		from: LINE.from,
 		// 探索の終了（文書オフセット、含まない）。この行の末尾で、次の行へは出ない
-		to: line.to,
+		to: LINE.to,
 		/**
 		 * 行内の最初の有効な TaskMarker を見つけたら探索を止める
 		 * @param node - 走査中の構文ノード
@@ -63,9 +63,9 @@ export function findTaskMarkerAt(state: EditorState, pos: number): TaskMarkerRan
 			}
 
 			// ノードの文字列。パターンに合うものだけをチェック状態の判定に使う
-			const text = state.doc.sliceString(node.from, node.to);
+			const TEXT = state.doc.sliceString(node.from, node.to);
 			// `[ ]`、`[x]`、`[X]` 以外の TaskMarker は対象にしない
-			if (!TASK_MARKER_PATTERN.test(text)) {
+			if (!TASK_MARKER_PATTERN.test(TEXT)) {
 				return;
 			}
 
@@ -76,7 +76,7 @@ export function findTaskMarkerAt(state: EditorState, pos: number): TaskMarkerRan
 				// マーカー末尾（文書オフセット、含まない）
 				to: node.to,
 				// `[x]` または `[X]` なら true。`[ ]` は false で、次のトグル先は `[x]`
-				checked: isTaskMarkerChecked(text)
+				checked: IsTaskMarkerChecked(TEXT)
 			};
 			return false;
 		}
@@ -92,31 +92,31 @@ export function findTaskMarkerAt(state: EditorState, pos: number): TaskMarkerRan
  * @param pos - マーカーを探す文書オフセット
  * @returns 置換トランザクション。マーカーが無い、または読み取り専用のときは null
  */
-export function buildToggleTaskMarkerTransaction(state: EditorState, pos: number): TransactionSpec | null {
+export function BuildToggleTaskMarkerTransaction(state: EditorState, pos: number): TransactionSpec | null {
 	// 読み取り専用ではマーカーを書き換えない
 	if (state.readOnly) {
 		return null;
 	}
 
 	// カーソル行の最初の有効なマーカー。タスク行でなければ null
-	const marker = findTaskMarkerAt(state, pos);
+	const MARKER = FindTaskMarkerAt(state, pos);
 	// マーカーが無い行はトグルしない
-	if (!marker) {
+	if (!MARKER) {
 		return null;
 	}
 
 	// 置き換えるマーカー文字列。チェック済みは未チェックへ、未チェックは `[x]` へ戻す
-	const insert = marker.checked ? '[ ]' : '[x]';
+	const INSERT = MARKER.checked ? '[ ]' : '[x]';
 	// マーカー範囲だけを置き換える変更。選択位置はスペックに含めない
 	return {
 		// マーカーの from から to までを、反転した文字列で置き換える
 		changes: {
 			// 置換の開始（文書オフセット、含む）。マーカーの先頭
-			from: marker.from,
+			from: MARKER.from,
 			// 置換の終了（文書オフセット、含まない）。マーカーの末尾
-			to: marker.to,
+			to: MARKER.to,
 			// チェックを反転したマーカー。チェック済みなら `[ ]`、未チェックなら `[x]`
-			insert
+			insert: INSERT
 		},
 		// チェックボックスの切り替えとして記録する。通常の文字入力とは分ける
 		userEvent: 'input.toggleCheckbox'
@@ -130,14 +130,14 @@ export function buildToggleTaskMarkerTransaction(state: EditorState, pos: number
  * @param view.dispatch - トランザクションの適用先。マーカーが無いときは呼ばない
  * @returns トグルしたとき true。対象が無いときは false
  */
-export const toggleCheckboxCommand: StateCommand = ({ state, dispatch }) => {
+export const TOGGLE_CHECKBOX_COMMAND: StateCommand = ({ state, dispatch }) => {
 	// 主カーソル行のトグル。読み取り専用か、マーカーが無いときは null
-	const spec = buildToggleTaskMarkerTransaction(state, state.selection.main.head);
+	const SPEC = BuildToggleTaskMarkerTransaction(state, state.selection.main.head);
 	// 適用できる変更が無いときは dispatch しない
-	if (!spec) {
+	if (!SPEC) {
 		return false;
 	}
 
-	dispatch(state.update(spec));
+	dispatch(state.update(SPEC));
 	return true;
 };

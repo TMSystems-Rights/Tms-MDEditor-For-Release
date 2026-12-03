@@ -29,7 +29,7 @@ internal sealed class ClipboardApi
 	/// 表内の http 画像を取り込む共有クライアント。タイムアウトは 15 秒
 	/// プロセス終了まで使い回し、失敗しても破棄しない
 	/// </summary>
-	private static readonly HttpClient ImageHttpClient = new()
+	private static readonly HttpClient IMAGE_HTTP_CLIENT = new()
 	{
 		Timeout = TimeSpan.FromSeconds(15),
 	};
@@ -37,7 +37,7 @@ internal sealed class ClipboardApi
 	/// <summary>
 	/// 添付フォルダの解決と画像の保存に使う。API より長く生き、ここからは破棄しない
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// クリップボード API を作る。コンテキストは借用する
@@ -45,7 +45,7 @@ internal sealed class ClipboardApi
 	/// <param name="appContext">設定と FileService を持つコンテキスト。null は渡さない</param>
 	public ClipboardApi(AppContext appContext)
 	{
-		_appContext = appContext;
+		APP_CONTEXT = appContext;
 	}
 
 	// ==============================================
@@ -71,7 +71,7 @@ internal sealed class ClipboardApi
 	public object WriteText(JsonElement paramsElement)
 	{
 		// 書き込む Unicode テキスト。プロパティが無い、または null のときは空文字で、クリップボードを空にする
-		string text = paramsElement.TryGetProperty(BridgeProperty.Text, out JsonElement textElement)
+		string text = paramsElement.TryGetProperty(BridgeProperty.TEXT, out JsonElement textElement)
 			? textElement.GetString() ?? string.Empty
 			: string.Empty;
 
@@ -104,10 +104,10 @@ internal sealed class ClipboardApi
 		{
 			// ----------------------------------------------
 			// プレーンモードの貼り付け
-			// ---------------------------------------------
+			// ----------------------------------------------
 			// true のとき Unicode テキストだけを返す。mode がオブジェクトとして無く、plain でなければ false。条件が一つでも欠けると false
 			bool plain = paramsElement.ValueKind == JsonValueKind.Object
-				&& paramsElement.TryGetProperty(BridgeProperty.Mode, out JsonElement modeElement)
+				&& paramsElement.TryGetProperty(BridgeProperty.MODE, out JsonElement modeElement)
 				&& string.Equals(modeElement.GetString(), "plain", StringComparison.OrdinalIgnoreCase);
 
 			// プレーン指定のとき。HTML と画像は解釈せず、Unicode テキストを返す
@@ -119,7 +119,7 @@ internal sealed class ClipboardApi
 
 			// ----------------------------------------------
 			// HTML・画像・表の貼り付け
-			// ---------------------------------------------
+			// ----------------------------------------------
 			// 既知の形式から読んだ HTML。どれも取れなければ空文字で、表判定は形式名だけに頼る
 			string html        = ReadHtml();
 			// true なら表計算のクリップボード。同時に載る画像ファイルより表を先に扱う
@@ -197,13 +197,13 @@ internal sealed class ClipboardApi
 			{
 				// 生画像は添付ファイルとして保存し、本文には実体を埋め込まず参照だけを挿入する
 				// 上限バイトを超えるとき。MB 単位のメッセージにして保存しない
-				if (imageBytes.LongLength > FileService.MaxImageBytes)
+				if (imageBytes.LongLength > FileService.MAX_IMAGE_BYTES)
 				{
-					return Fail($"画像サイズが上限（{FileService.MaxImageBytes / (1024 * 1024)}MB）を超えています。");
+					return Fail($"画像サイズが上限（{FileService.MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。");
 				}
 
 				// 上限内の PNG。保存したパスは Wiki 埋め込みにする
-				string saved = _appContext.FileService.SaveImageCopy(
+				string saved = APP_CONTEXT.FileService.SaveImageCopy(
 					folder,
 					imageBytes,
 					$"Pasted image {DateTime.Now:yyyyMMddHHmmss}.png");
@@ -214,9 +214,9 @@ internal sealed class ClipboardApi
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Warn(LogCategory.Clipboard, "クリップボード貼り付けに失敗しました", new Dictionary<string, object?>
+			APP_CONTEXT.Logger.Warn(LogCategory.CLIPBOARD, "クリップボード貼り付けに失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Error] = ex.Message,
+				[LogProperty.ERROR] = ex.Message,
 			});
 			return Fail(ex.Message);
 		}
@@ -406,14 +406,14 @@ internal sealed class ClipboardApi
 		}
 
 		// 上限バイトを超えるとき。保存せずエラー結果で true
-		if (imageBytes.LongLength > FileService.MaxImageBytes)
+		if (imageBytes.LongLength > FileService.MAX_IMAGE_BYTES)
 		{
-			result = Fail($"画像サイズが上限（{FileService.MaxImageBytes / (1024 * 1024)}MB）を超えています。");
+			result = Fail($"画像サイズが上限（{FileService.MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。");
 			return true;
 		}
 
 		// 上限内の表画像。1 セルの表にして返す
-		string saved = _appContext.FileService.SaveImageCopy(
+		string saved = APP_CONTEXT.FileService.SaveImageCopy(
 			folder,
 			imageBytes,
 			$"Pasted image {DateTime.Now:yyyyMMddHHmmss}.png");
@@ -430,7 +430,7 @@ internal sealed class ClipboardApi
 	/// <returns>フォルダを使ってよいとき true</returns>
 	private bool TryResolveAttachmentFolder(out string folder, out string? error)
 	{
-		return AttachmentFolder.TryResolve(_appContext.Config.Settings.AttachmentFolder, out folder, out error);
+		return AttachmentFolder.TryResolve(APP_CONTEXT.Config.Settings.AttachmentFolder, out folder, out error);
 	}
 
 	// ==============================================
@@ -482,14 +482,14 @@ internal sealed class ClipboardApi
 			// そのファイルの全バイト。上限超過なら表や続きのファイルは保存しない
 			byte[] bytes = File.ReadAllBytes(filePath);
 			// 上限バイトを超えるとき。エラー結果で true
-			if (bytes.LongLength > FileService.MaxImageBytes)
+			if (bytes.LongLength > FileService.MAX_IMAGE_BYTES)
 			{
-				result = Fail($"画像サイズが上限（{FileService.MaxImageBytes / (1024 * 1024)}MB）を超えています。");
+				result = Fail($"画像サイズが上限（{FileService.MAX_IMAGE_BYTES / (1024 * 1024)}MB）を超えています。");
 				return true;
 			}
 
 			// 上限内の画像を添付フォルダへコピーしたパス
-			string saved = _appContext.FileService.SaveImageCopy(folder, bytes, Path.GetFileName(filePath));
+			string saved = APP_CONTEXT.FileService.SaveImageCopy(folder, bytes, Path.GetFileName(filePath));
 			embeds.Add(FormatWikiEmbed(saved));
 		}
 
@@ -642,7 +642,7 @@ internal sealed class ClipboardApi
 			if (TryReadDataUrlImage(source, out byte[] dataBytes, out string dataName))
 			{
 				// 添付フォルダへ保存した data URL 画像のパス
-				string savedData = _appContext.FileService.SaveImageCopy(folder, dataBytes, dataName);
+				string savedData = APP_CONTEXT.FileService.SaveImageCopy(folder, dataBytes, dataName);
 				markup = FormatWikiEmbed(savedData);
 				return true;
 			}
@@ -659,7 +659,7 @@ internal sealed class ClipboardApi
 				// ローカル画像の全バイト
 				byte[] fileBytes = File.ReadAllBytes(localPath);
 				// 添付フォルダへコピーしたパス
-				string savedFile = _appContext.FileService.SaveImageCopy(folder, fileBytes, Path.GetFileName(localPath));
+				string savedFile = APP_CONTEXT.FileService.SaveImageCopy(folder, fileBytes, Path.GetFileName(localPath));
 				markup           = FormatWikiEmbed(savedFile);
 				return true;
 			}
@@ -674,14 +674,14 @@ internal sealed class ClipboardApi
 			if (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
 			{
 				// 取得した応答。失敗は catch がリモートだけ元 URL を残す
-				using HttpResponseMessage response = ImageHttpClient.GetAsync(uri).GetAwaiter().GetResult();
+				using HttpResponseMessage response = IMAGE_HTTP_CLIENT.GetAsync(uri).GetAwaiter().GetResult();
 				response.EnsureSuccessStatusCode();
 				// 応答本文のバイト。空でも保存は FileService に任せる
 				byte[] remoteBytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
 				// URL か Content-Type から決めた拡張子。未知なら .png
 				string extension   = ExtensionFromImageSource(uri, response);
 				// 添付フォルダへ保存したリモート画像のパス
-				string savedRemote = _appContext.FileService.SaveImageCopy(
+				string savedRemote = APP_CONTEXT.FileService.SaveImageCopy(
 					folder,
 					remoteBytes,
 					$"Pasted image {DateTime.Now:yyyyMMddHHmmss}{extension}");
@@ -691,9 +691,9 @@ internal sealed class ClipboardApi
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Warn(LogCategory.Clipboard, "表内画像の保存に失敗しました", new Dictionary<string, object?>
+			APP_CONTEXT.Logger.Warn(LogCategory.CLIPBOARD, "表内画像の保存に失敗しました", new Dictionary<string, object?>
 			{
-				[LogProperty.Error] = ex.Message,
+				[LogProperty.ERROR] = ex.Message,
 			});
 			// http で始まる参照のとき。取得に失敗しても元 URL を残し、表全体は続ける
 			if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase))

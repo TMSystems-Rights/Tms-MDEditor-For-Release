@@ -4,15 +4,15 @@
  * @file
  */
 import { AppController } from './app/AppController';
-import { bindThemePreferenceListener, initOsThemeAttribute } from './app/theme';
-import { writeLog } from './bridge';
+import { BindThemePreferenceListener, InitOsThemeAttribute } from './app/theme';
+import { WriteLog } from './bridge';
 
 // ----------------------------------------------
 // OS テーマ
 // ----------------------------------------------
 
-initOsThemeAttribute();
-bindThemePreferenceListener();
+InitOsThemeAttribute();
+BindThemePreferenceListener();
 
 // ----------------------------------------------
 // 未処理の例外
@@ -20,14 +20,14 @@ bindThemePreferenceListener();
 
 // 未捕捉のエラーを C# のログへ残す。画面には出さない
 window.addEventListener('error', (event) => {
-	void writeLog('ERROR', `Unhandled error: ${event.message} (${event.filename}:${event.lineno})`);
+	void WriteLog('ERROR', `Unhandled error: ${event.message} (${event.filename}:${event.lineno})`);
 });
 
 // 未処理の Promise 拒否を C# のログへ残す。reason が Error でなければ文字列化する
 window.addEventListener('unhandledrejection', (event) => {
 	// ログに残す本文。Error ならメッセージとスタック。スタックが無いときはメッセージだけ。Error 以外は文字列
-	const reason = event.reason instanceof Error ? `${event.reason.message}\n${event.reason.stack ?? ''}` : String(event.reason);
-	void writeLog('ERROR', `Unhandled rejection: ${reason}`);
+	const REASON = event.reason instanceof Error ? `${event.reason.message}\n${event.reason.stack ?? ''}` : String(event.reason);
+	void WriteLog('ERROR', `Unhandled rejection: ${REASON}`);
 });
 
 // ----------------------------------------------

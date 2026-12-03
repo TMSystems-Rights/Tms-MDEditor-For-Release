@@ -7,7 +7,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { formatMarkdownImage, formatWikiEmbed, splitImageAlt, splitWikiEmbedTarget } from './imageSize';
+import { FormatMarkdownImage, FormatWikiEmbed, SplitImageAlt, SplitWikiEmbedTarget } from './imageSize';
 
 /** 幅を書き戻す画像記法の種類。Wiki 埋め込みと標準画像を区別する */
 export type ImageMarkupKind = 'WikiEmbed' | 'Image';
@@ -30,54 +30,54 @@ export type ImageMarkupRange = {
  * @param end - 記法の終了位置。省略可
  * @returns 更新したか
  */
-export function applyImageDisplayWidth(view: EditorView, pos: number, width: number, end?: number): boolean {
+export function ApplyImageDisplayWidth(view: EditorView, pos: number, width: number, end?: number): boolean {
 	// 下限 24px へ丸めた幅。0 や負はここに来ない
-	const rounded = Math.max(24, Math.round(width));
+	const ROUNDED = Math.max(24, Math.round(width));
 	ensureSyntaxTree(view.state, view.state.doc.length, 200);
 	// 位置にある画像記法。無ければ null
-	const markup = findImageMarkupAt(view.state, pos, end);
+	const MARKUP = FindImageMarkupAt(view.state, pos, end);
 	// 記法が無い位置は書き戻さない
-	if (!markup) {
+	if (!MARKUP) {
 		return false;
 	}
 
 	// 記法の原文。組み立て結果と同じなら dispatch しない
-	const text        = view.state.sliceDoc(markup.from, markup.to);
+	const TEXT         = view.state.sliceDoc(MARKUP.from, MARKUP.to);
 	// 表の中なら true。セルの `|` を割らない区切りにする
-	const escapePipe  = isInsideTable(view.state, markup.from);
+	const ESCAPE_PIPE  = IsInsideTable(view.state, MARKUP.from);
 	// 記法組み立てへ渡す区切り。表セルだけ `\|` にする
-	const sizeOptions = { escapePipe };
+	const SIZE_OPTIONS = { escapePipe: ESCAPE_PIPE };
 	// 幅を入れた記法。Wiki と標準画像のどちらでも、組み立て前は空文字
-	let insert        = '';
+	let insert         = '';
 	// Wiki 埋め込みだけ両端の括弧を確認する。標準画像は別の形
-	if (markup.kind === 'WikiEmbed') {
+	if (MARKUP.kind === 'WikiEmbed') {
 		// 先頭が `![[` でなく、または末尾が `]]` でないときは書き戻さない。どちらか一方でも false
-		if (!text.startsWith('![[') || !text.endsWith(']]')) {
+		if (!TEXT.startsWith('![[') || !TEXT.endsWith(']]')) {
 			return false;
 		}
 
 		// サイズを除いた埋め込みパス
-		const { path } = splitWikiEmbedTarget(text.slice(3, -2));
-		insert         = formatWikiEmbed(path, rounded, sizeOptions);
+		const { path: PATH } = SplitWikiEmbedTarget(TEXT.slice(3, -2));
+		insert               = FormatWikiEmbed(PATH, ROUNDED, SIZE_OPTIONS);
 	} else {
 		// `](` の位置。標準画像の形でなければ -1
-		const closeAlt = text.indexOf('](');
+		const CLOSE_ALT = TEXT.indexOf('](');
 		// 先頭、区切り、末尾のどれかが欠けると標準画像にしない。どれか一つが欠けても false
-		if (!text.startsWith('![') || closeAlt < 0 || !text.endsWith(')')) {
+		if (!TEXT.startsWith('![') || CLOSE_ALT < 0 || !TEXT.endsWith(')')) {
 			return false;
 		}
 
 		// alt 全体。サイズ指定を含むことがある
-		const alt           = text.slice(2, closeAlt);
+		const ALT           = TEXT.slice(2, CLOSE_ALT);
 		// 画像の URL またはパス
-		const url           = text.slice(closeAlt + 2, -1);
+		const IMAGE_URL     = TEXT.slice(CLOSE_ALT + 2, -1);
 		// サイズを除いた alt。空でもよい
-		const { alt: name } = splitImageAlt(alt);
-		insert              = formatMarkdownImage(name, url, rounded, sizeOptions);
+		const { alt: NAME } = SplitImageAlt(ALT);
+		insert              = FormatMarkdownImage(NAME, IMAGE_URL, ROUNDED, SIZE_OPTIONS);
 	}
 
 	// 組み立て結果が原文と同じなら文書を変えない
-	if (insert === text) {
+	if (insert === TEXT) {
 		return false;
 	}
 
@@ -86,9 +86,9 @@ export function applyImageDisplayWidth(view: EditorView, pos: number, width: num
 		// 置き換える区間と、幅を入れた記法
 		changes: {
 			// 記法の開始
-			from: markup.from,
+			from: MARKUP.from,
 			// 記法の終端
-			to: markup.to,
+			to: MARKUP.to,
 			// 幅を入れた記法
 			insert
 		},
@@ -106,15 +106,15 @@ export function applyImageDisplayWidth(view: EditorView, pos: number, width: num
  * @param width - 幅（px）
  * @returns 更新したか
  */
-export function applyImageWidthOnDocumentLine(view: EditorView, pos: number, width: number): boolean {
+export function ApplyImageWidthOnDocumentLine(view: EditorView, pos: number, width: number): boolean {
 	// 文書内に収めた位置
-	const clamped = Math.max(0, Math.min(pos, view.state.doc.length));
+	const CLAMPED = Math.max(0, Math.min(pos, view.state.doc.length));
 	// 位置が属する行。表の未完成行でもこのテキストを見る
-	const line    = view.state.doc.lineAt(clamped);
+	const LINE    = view.state.doc.lineAt(CLAMPED);
 	// 行内の先頭画像へ幅を入れた行。画像が無ければ null
-	const insert  = replaceImageWidthInCellText(line.text, width, /^\s*\|/.test(line.text));
+	const INSERT  = ReplaceImageWidthInCellText(LINE.text, width, /^\s*\|/.test(LINE.text));
 	// 画像が無い、または幅が同じ行は書き戻さない。どちらか一方でも false
-	if (insert === null || insert === line.text) {
+	if (INSERT === null || INSERT === LINE.text) {
 		return false;
 	}
 
@@ -123,11 +123,11 @@ export function applyImageWidthOnDocumentLine(view: EditorView, pos: number, wid
 		// 行の区間と、幅を入れた行
 		changes: {
 			// 行の開始
-			from: line.from,
+			from: LINE.from,
 			// 行の終端
-			to: line.to,
+			to: LINE.to,
 			// 幅を入れた行
-			insert
+			insert: INSERT
 		},
 		// この更新の由来。画像幅の書き戻し
 		userEvent: 'input.imageResize'
@@ -140,7 +140,7 @@ export function applyImageWidthOnDocumentLine(view: EditorView, pos: number, wid
  * @param path - 画像パス
  * @returns パスを比較用に正規化する
  */
-export function normalizeImagePathKey(path: string): string {
+export function NormalizeImagePathKey(path: string): string {
 	return path.trim().replaceAll('/', '\\').toLowerCase();
 }
 
@@ -153,49 +153,49 @@ export function normalizeImagePathKey(path: string): string {
  * @param hintPos - 優先する文書位置。省略可
  * @returns 更新したか
  */
-export function applyImageWidthByPath(view: EditorView, path: string, width: number, hintPos?: number): boolean {
+export function ApplyImageWidthByPath(view: EditorView, path: string, width: number, hintPos?: number): boolean {
 	// 前後空白を除いたパス。空なら探さない
-	const pathKey = path.trim();
+	const PATH_KEY = path.trim();
 	// パスが空の画像は文書内を探さない
-	if (!pathKey) {
+	if (!PATH_KEY) {
 		return false;
 	}
 
 	// 下限 24px へ丸めた幅
-	const rounded                                   = Math.max(24, Math.round(width));
+	const ROUNDED                                   = Math.max(24, Math.round(width));
 	// 比較用に揃えたパス。区切りと大文字は無視する
-	const wanted                                    = normalizeImagePathKey(pathKey);
+	const WANTED                                    = NormalizeImagePathKey(PATH_KEY);
 	// 文書全文。Wiki 埋め込みを順に見る
-	const doc                                       = view.state.doc.toString();
+	const DOC                                       = view.state.doc.toString();
 	// `![[...]]` を探す正規表現。改行をまたいでよい
-	const wiki                                      = /!\[\[([\s\S]*?)\]\]/g;
+	const WIKI                                      = /!\[\[([\s\S]*?)\]\]/g;
 	// 最初の一致。無ければ null
-	let match                                       = wiki.exec(doc);
+	let match                                       = WIKI.exec(DOC);
 	// 書き戻す区間。ヒント位置を含むものを優先し、無ければ最初の一致
 	let chosen: { from: number; to: number } | null = null;
 	while (match) {
 		// サイズを除いた埋め込みパス
-		const { path: embedPath } = splitWikiEmbedTarget(match[1] ?? '');
+		const { path: EMBED_PATH } = SplitWikiEmbedTarget(match[1] ?? '');
 		// パスが違う埋め込みは次へ進む
-		if (normalizeImagePathKey(embedPath) !== wanted) {
-			match = wiki.exec(doc);
+		if (NormalizeImagePathKey(EMBED_PATH) !== WANTED) {
+			match = WIKI.exec(DOC);
 			continue;
 		}
 
 		// 記法の開始
-		const from         = match.index;
+		const FROM          = match.index;
 		// 記法の終端
-		const to           = from + match[0].length;
+		const TO            = FROM + match[0].length;
 		// ヒント位置がこの記法に入るか。ヒントが無ければ false
-		const containsHint = hintPos !== undefined && Number.isFinite(hintPos) && hintPos >= from && hintPos <= to;
+		const CONTAINS_HINT = hintPos !== undefined && Number.isFinite(hintPos) && hintPos >= FROM && hintPos <= TO;
 		// ヒントを含む記法は、それだけで書き戻し先に決める
-		if (containsHint) {
+		if (CONTAINS_HINT) {
 			// ヒントを含む記法の区間
 			chosen = {
 				// 記法の開始
-				from,
+				from: FROM,
 				// 記法の終端
-				to
+				to: TO
 			};
 			break;
 		}
@@ -205,13 +205,13 @@ export function applyImageWidthByPath(view: EditorView, path: string, width: num
 			// 最初にパスが一致した記法
 			chosen = {
 				// 記法の開始
-				from,
+				from: FROM,
 				// 記法の終端
-				to
+				to: TO
 			};
 		}
 
-		match = wiki.exec(doc);
+		match = WIKI.exec(DOC);
 	}
 
 	// 同じパスの埋め込みが無いときは書き戻さない
@@ -220,22 +220,22 @@ export function applyImageWidthByPath(view: EditorView, path: string, width: num
 	}
 
 	// 選んだ記法の原文
-	const text       = doc.slice(chosen.from, chosen.to);
+	const TEXT        = DOC.slice(chosen.from, chosen.to);
 	// 記法が属する行。行頭の `|` で表セルかを見る
-	const line       = view.state.doc.lineAt(chosen.from);
+	const LINE        = view.state.doc.lineAt(chosen.from);
 	// 行頭が `|` なら表セル。区切りを `\|` にする
-	const escapePipe = /^\s*\|/.test(line.text);
+	const ESCAPE_PIPE = /^\s*\|/.test(LINE.text);
 	// 先頭か末尾が Wiki 埋め込みでない原文は書き戻さない。どちらか一方でも false
-	if (!text.startsWith('![[') || !text.endsWith(']]')) {
+	if (!TEXT.startsWith('![[') || !TEXT.endsWith(']]')) {
 		return false;
 	}
 
 	// サイズを除いたパス
-	const { path: embedPath } = splitWikiEmbedTarget(text.slice(3, -2));
+	const { path: EMBED_PATH } = SplitWikiEmbedTarget(TEXT.slice(3, -2));
 	// 幅を入れた埋め込み
-	const insert              = formatWikiEmbed(embedPath, rounded, { escapePipe });
+	const INSERT               = FormatWikiEmbed(EMBED_PATH, ROUNDED, { escapePipe: ESCAPE_PIPE });
 	// 組み立て結果が原文と同じなら文書を変えない
-	if (insert === text) {
+	if (INSERT === TEXT) {
 		return false;
 	}
 
@@ -248,7 +248,7 @@ export function applyImageWidthByPath(view: EditorView, path: string, width: num
 			// 記法の終端
 			to: chosen.to,
 			// 幅を入れた埋め込み
-			insert
+			insert: INSERT
 		},
 		// この更新の由来。画像幅の書き戻し
 		userEvent: 'input.imageResize'
@@ -263,35 +263,35 @@ export function applyImageWidthByPath(view: EditorView, path: string, width: num
  * @param end - 終了位置。省略可
  * @returns 文書位置にある画像記法の範囲
  */
-export function findImageMarkupAt(state: EditorState, pos: number, end?: number): ImageMarkupRange | null {
+export function FindImageMarkupAt(state: EditorState, pos: number, end?: number): ImageMarkupRange | null {
 	// 文書内に収めた開始位置
-	const from = Math.max(0, Math.min(pos, state.doc.length));
+	const FROM = Math.max(0, Math.min(pos, state.doc.length));
 	// 終了位置が開始より後ろの有限値のときだけ、その区間を先に見る。どれか一つが欠けても木を見る
-	if (end !== undefined && Number.isFinite(end) && end > from) {
+	if (end !== undefined && Number.isFinite(end) && end > FROM) {
 		// 区間の記法種別。画像でなければ null
-		const exact = classifyImageMarkup(state.sliceDoc(from, Math.min(end, state.doc.length)));
+		const EXACT = ClassifyImageMarkup(state.sliceDoc(FROM, Math.min(end, state.doc.length)));
 		// 区間そのものが画像記法なら、その範囲を返す
-		if (exact) {
+		if (EXACT) {
 			// 渡された区間の画像記法
 			return {
 				// 収めた開始位置
-				from,
+				from: FROM,
 				// 文書内に収めた終了位置
 				to: Math.min(end, state.doc.length),
 				// WikiEmbed か Image
-				kind: exact
+				kind: EXACT
 			};
 		}
 	}
 
 	// 構文木で見つかった画像。無ければ null
-	const fromTree = findImageMarkupInTree(state, from);
+	const FROM_TREE = FindImageMarkupInTree(state, FROM);
 	// 木で見つかったときは行スキャンをしない
-	if (fromTree) {
-		return fromTree;
+	if (FROM_TREE) {
+		return FROM_TREE;
 	}
 
-	return scanImageMarkupOnLine(state, from);
+	return ScanImageMarkupOnLine(state, FROM);
 }
 
 /**
@@ -299,16 +299,16 @@ export function findImageMarkupAt(state: EditorState, pos: number, end?: number)
  * @param text - 記法
  * @returns 記法文字列の種別
  */
-function classifyImageMarkup(text: string): ImageMarkupKind | null {
+function ClassifyImageMarkup(text: string): ImageMarkupKind | null {
 	// 両端が Wiki 括弧で、中身があるときだけ埋め込みにする。どれか一つが欠けても次へ進む
 	if (text.startsWith('![[') && text.endsWith(']]') && text.length > 5) {
 		return 'WikiEmbed';
 	}
 
 	// `](` の位置。標準画像の形でなければ -1
-	const closeAlt = text.indexOf('](');
+	const CLOSE_ALT = text.indexOf('](');
 	// 先頭、区切り、末尾が揃ったときだけ標準画像にする。どれか一つが欠けても null
-	if (text.startsWith('![') && closeAlt >= 0 && text.endsWith(')')) {
+	if (text.startsWith('![') && CLOSE_ALT >= 0 && text.endsWith(')')) {
 		return 'Image';
 	}
 
@@ -321,7 +321,7 @@ function classifyImageMarkup(text: string): ImageMarkupKind | null {
  * @param pos - 位置
  * @returns 構文木から画像記法。無ければ null
  */
-function findImageMarkupInTree(state: EditorState, pos: number): ImageMarkupRange | null {
+function FindImageMarkupInTree(state: EditorState, pos: number): ImageMarkupRange | null {
 	// 位置の内側のノード。画像まで親を辿る
 	let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
 	while (node && node.name !== 'WikiEmbed' && node.name !== 'Image') {
@@ -350,56 +350,56 @@ function findImageMarkupInTree(state: EditorState, pos: number): ImageMarkupRang
  * @param pos - 位置
  * @returns 行内の `![[ ]]` / `![]()` 。無ければ null
  */
-function scanImageMarkupOnLine(state: EditorState, pos: number): ImageMarkupRange | null {
+function ScanImageMarkupOnLine(state: EditorState, pos: number): ImageMarkupRange | null {
 	// 位置が属する行
-	const line = state.doc.lineAt(pos);
+	const LINE = state.doc.lineAt(pos);
 	// 行内の Wiki 埋め込み。改行をまたいでよい
-	const wiki = /!\[\[[\s\S]*?\]\]/g;
+	const WIKI = /!\[\[[\s\S]*?\]\]/g;
 	// 最初の埋め込み。無ければ null
-	let match  = wiki.exec(line.text);
+	let match  = WIKI.exec(LINE.text);
 	while (match) {
 		// 埋め込みの文書上の開始
-		const from = line.from + match.index;
+		const FROM = LINE.from + match.index;
 		// 埋め込みの文書上の終端
-		const to   = from + match[0].length;
+		const TO   = FROM + match[0].length;
 		// 位置がこの埋め込みに入るときだけ、その範囲を返す
-		if (pos >= from && pos <= to) {
+		if (pos >= FROM && pos <= TO) {
 			// 行スキャンで見つかった Wiki 埋め込み
 			return {
 				// 記法の開始
-				from,
+				from: FROM,
 				// 記法の終端
-				to,
+				to: TO,
 				// Wiki 埋め込み
 				kind: 'WikiEmbed'
 			};
 		}
 
-		match = wiki.exec(line.text);
+		match = WIKI.exec(LINE.text);
 	}
 
 	// 行内の標準画像
-	const markdown = /!\[[^\]]*\]\([^)]+\)/g;
-	match          = markdown.exec(line.text);
+	const MARKDOWN = /!\[[^\]]*\]\([^)]+\)/g;
+	match          = MARKDOWN.exec(LINE.text);
 	while (match) {
 		// 標準画像の文書上の開始
-		const from = line.from + match.index;
+		const FROM = LINE.from + match.index;
 		// 標準画像の文書上の終端
-		const to   = from + match[0].length;
+		const TO   = FROM + match[0].length;
 		// 位置がこの画像に入るときだけ、その範囲を返す
-		if (pos >= from && pos <= to) {
+		if (pos >= FROM && pos <= TO) {
 			// 行スキャンで見つかった標準画像
 			return {
 				// 記法の開始
-				from,
+				from: FROM,
 				// 記法の終端
-				to,
+				to: TO,
 				// 標準画像
 				kind: 'Image'
 			};
 		}
 
-		match = markdown.exec(line.text);
+		match = MARKDOWN.exec(LINE.text);
 	}
 
 	return null;
@@ -411,7 +411,7 @@ function scanImageMarkupOnLine(state: EditorState, pos: number): ImageMarkupRang
  * @param pos - 位置
  * @returns 指定位置が GFM 表の中なら true
  */
-function isInsideTable(state: EditorState, pos: number): boolean {
+function IsInsideTable(state: EditorState, pos: number): boolean {
 	// 位置の内側のノード。表まで親を辿る
 	let current: SyntaxNode | null = syntaxTree(state).resolveInner(Math.min(pos, state.doc.length), 1);
 	while (current) {
@@ -433,45 +433,45 @@ function isInsideTable(state: EditorState, pos: number): boolean {
  * @param escapePipe - 表セルなら `\|`。省略可
  * @returns 変更後。画像が無ければ null
  */
-export function replaceImageWidthInCellText(text: string, width: number, escapePipe: boolean = true): string | null {
+export function ReplaceImageWidthInCellText(text: string, width: number, escapePipe: boolean = true): string | null {
 	// 下限 24px へ丸めた幅
-	const rounded     = Math.max(24, Math.round(width));
+	const ROUNDED      = Math.max(24, Math.round(width));
 	// 組み立てへ渡す区切り。表セルなら `\|`
-	const sizeOptions = { escapePipe };
+	const SIZE_OPTIONS = { escapePipe };
 	// セル内の最初の Wiki 埋め込み
-	const wiki        = /!\[\[[\s\S]*?\]\]/;
+	const WIKI         = /!\[\[[\s\S]*?\]\]/;
 	// 最初の一致。無ければ null
-	const wikiMatch   = wiki.exec(text);
+	const WIKI_MATCH   = WIKI.exec(text);
 	// Wiki 埋め込みがあるセルは、その区間だけ幅を入れ替える
-	if (wikiMatch) {
+	if (WIKI_MATCH) {
 		// サイズを除いたパス
-		const { path } = splitWikiEmbedTarget(wikiMatch[0].slice(3, -2));
+		const { path: PATH } = SplitWikiEmbedTarget(WIKI_MATCH[0].slice(3, -2));
 		// 幅を入れた埋め込み
-		const insert   = formatWikiEmbed(path, rounded, sizeOptions);
-		return `${text.slice(0, wikiMatch.index)}${insert}${text.slice(wikiMatch.index + wikiMatch[0].length)}`;
+		const INSERT         = FormatWikiEmbed(PATH, ROUNDED, SIZE_OPTIONS);
+		return `${text.slice(0, WIKI_MATCH.index)}${INSERT}${text.slice(WIKI_MATCH.index + WIKI_MATCH[0].length)}`;
 	}
 
 	// セル内の最初の標準画像
-	const markdown      = /!\[[^\]]*\]\([^)]+\)/;
+	const MARKDOWN       = /!\[[^\]]*\]\([^)]+\)/;
 	// 最初の一致。無ければ null
-	const markdownMatch = markdown.exec(text);
+	const MARKDOWN_MATCH = MARKDOWN.exec(text);
 	// 標準画像も無いセルは幅を書き戻さない
-	if (!markdownMatch) {
+	if (!MARKDOWN_MATCH) {
 		return null;
 	}
 
 	// 一致した記法の原文
-	const raw      = markdownMatch[0];
+	const RAW       = MARKDOWN_MATCH[0];
 	// `](` の位置。形が崩れていれば -1
-	const closeAlt = raw.indexOf('](');
+	const CLOSE_ALT = RAW.indexOf('](');
 	// 区切りが無い記法は標準画像にしない
-	if (closeAlt < 0) {
+	if (CLOSE_ALT < 0) {
 		return null;
 	}
 
 	// サイズを除いた alt
-	const { alt: name } = splitImageAlt(raw.slice(2, closeAlt));
+	const { alt: NAME } = SplitImageAlt(RAW.slice(2, CLOSE_ALT));
 	// 幅を入れた標準画像
-	const insert        = formatMarkdownImage(name, raw.slice(closeAlt + 2, -1), rounded, sizeOptions);
-	return `${text.slice(0, markdownMatch.index)}${insert}${text.slice(markdownMatch.index + raw.length)}`;
+	const INSERT        = FormatMarkdownImage(NAME, RAW.slice(CLOSE_ALT + 2, -1), ROUNDED, SIZE_OPTIONS);
+	return `${text.slice(0, MARKDOWN_MATCH.index)}${INSERT}${text.slice(MARKDOWN_MATCH.index + RAW.length)}`;
 }

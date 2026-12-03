@@ -7,8 +7,8 @@ import { Decoration } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
 import { Facet, StateEffect, StateField } from '@codemirror/state';
 import type { CustomDecorationRule } from '../types/app';
-import { isPreviewLineNumber, collectSourceLineNumbers } from './cursorLine';
-import { pushHiddenReplace } from './hiddenContent';
+import { IsPreviewLineNumber, CollectSourceLineNumbers } from './cursorLine';
+import { PushHiddenReplace } from './hiddenContent';
 import type { DecorationEntry } from './inlineDecorations';
 
 // ----------------------------------------------
@@ -67,7 +67,7 @@ const CSS_CLASS_PATTERN = /^[A-Za-z_][\w-]*$/;
  * @param cssClass - クラス名
  * @returns cssClass が安全な識別子かなら true
  */
-export function isSafeCssClassName(cssClass: string): boolean {
+export function IsSafeCssClassName(cssClass: string): boolean {
 	return CSS_CLASS_PATTERN.test(cssClass);
 }
 
@@ -76,42 +76,42 @@ export function isSafeCssClassName(cssClass: string): boolean {
  * @param rawRules - 生ルール
  * @returns config のルールをコンパイルする（不正 regex はスキップ）
  */
-export function compileCustomDecorationRules(rawRules: CustomDecorationRule[] | undefined | null): CompileCustomDecorationsResult {
+export function CompileCustomDecorationRules(rawRules: CustomDecorationRule[] | undefined | null): CompileCustomDecorationsResult {
 	// コンパイルできたルール。不正なパターンは含めない
-	const rules: CompiledCustomDecorationRule[] = [];
+	const RULES: CompiledCustomDecorationRule[] = [];
 	// スキップしたルール名。無名は (unnamed)。配列でなければ空
-	const invalidNames: string[]                = [];
+	const INVALID_NAMES: string[]               = [];
 
 	// 配列でなければルールも不正名も空のまま返す
 	if (!Array.isArray(rawRules)) {
 		// 入力が配列でないときの結果。両方空
 		return {
 			// 採用したルール。入力が配列でないので空
-			rules,
+			rules: RULES,
 			// スキップした名前。配列でない入力は名前を残さない
-			invalidNames
+			invalidNames: INVALID_NAMES
 		};
 	}
 
-	for (const raw of rawRules) {
+	for (const RAW of rawRules) {
 		// 設定上の表示名。文字列でなければ空文字
-		const name  = typeof raw?.name === 'string' ? raw.name.trim() : '';
+		const NAME  = typeof RAW?.name === 'string' ? RAW.name.trim() : '';
 		// 不正時に残す名前。空なら (unnamed)
-		const label = name || '(unnamed)';
+		const LABEL = NAME || '(unnamed)';
 
 		// 無効なルールはコンパイルも不正一覧もせず飛ばす
-		if (raw?.enabled === false) {
+		if (RAW?.enabled === false) {
 			continue;
 		}
 
 		// 正規表現の元文字列。文字列でなければ空
-		const pattern  = typeof raw?.pattern === 'string' ? raw.pattern : '';
+		const PATTERN   = typeof RAW?.pattern === 'string' ? RAW.pattern : '';
 		// 前後の空白を除いたクラス。文字列でなければ空
-		const cssClass = typeof raw?.cssClass === 'string' ? raw.cssClass.trim() : '';
+		const CSS_CLASS = typeof RAW?.cssClass === 'string' ? RAW.cssClass.trim() : '';
 
 		// パターンかクラスが空、またはクラスが識別子でないときは不正名へ積む。どれか一つが欠けても採用しない
-		if (!pattern || !cssClass || !isSafeCssClassName(cssClass)) {
-			invalidNames.push(label);
+		if (!PATTERN || !CSS_CLASS || !IsSafeCssClassName(CSS_CLASS)) {
+			INVALID_NAMES.push(LABEL);
 			continue;
 		}
 
@@ -119,31 +119,31 @@ export function compileCustomDecorationRules(rawRules: CustomDecorationRule[] | 
 		let regexp: RegExp;
 		try {
 			// d: indices（キャプチャ範囲）、g: 行内の複数一致
-			regexp = new RegExp(pattern, 'gd');
+			regexp = new RegExp(PATTERN, 'gd');
 		} catch {
-			invalidNames.push(label);
+			INVALID_NAMES.push(LABEL);
 			continue;
 		}
 
 		// 行の走査に使うコンパイル済みルール
-		rules.push({
+		RULES.push({
 			// 表示名。空なら (unnamed)
-			name: label,
+			name: LABEL,
 			// 行ごとに lastIndex を戻して使う正規表現
 			regexp,
 			// 最初のキャプチャの外側を隠すか。未設定は false
-			hideDelimiters: Boolean(raw.hideDelimiters),
+			hideDelimiters: Boolean(RAW.hideDelimiters),
 			// mark に付けるクラス。安全な識別子だけがここまで来る
-			cssClass
+			cssClass: CSS_CLASS
 		});
 	}
 
 	// 採用とスキップを分けた結果
 	return {
 		// コンパイルできたルール。不正なパターンは含まない
-		rules,
+		rules: RULES,
 		// スキップしたルール名。無名は (unnamed)
-		invalidNames
+		invalidNames: INVALID_NAMES
 	};
 }
 
@@ -154,56 +154,56 @@ export function compileCustomDecorationRules(rawRules: CustomDecorationRule[] | 
  * @param baseOffset - ドキュメント先頭からのオフセット。省略可
  * @returns 集めた1 テキストに対するカスタム装飾範囲。該当が無ければ空
  */
-export function collectCustomDecorationRangesFromText(text: string, rules: CompiledCustomDecorationRule[], baseOffset = 0): CustomDecorationRange[] {
+export function CollectCustomDecorationRangesFromText(text: string, rules: CompiledCustomDecorationRule[], baseOffset = 0): CustomDecorationRange[] {
 	// 文書座標の一致範囲。該当が無ければ空
-	const ranges: CustomDecorationRange[] = [];
+	const RANGES: CustomDecorationRange[] = [];
 
-	for (const rule of rules) {
-		rule.regexp.lastIndex = 0;
+	for (const RULE of rules) {
+		RULE.regexp.lastIndex = 0;
 		// テキスト内の次の一致。無ければ null。ルールごとに先頭から探す
-		let match             = rule.regexp.exec(text);
+		let match             = RULE.regexp.exec(text);
 		while (match) {
 			// 空一致は同じ位置で止まらないよう 1 文字進めて読み直す
 			if (match[0].length === 0) {
-				rule.regexp.lastIndex += 1;
-				match                  = rule.regexp.exec(text);
+				RULE.regexp.lastIndex += 1;
+				match                  = RULE.regexp.exec(text);
 				continue;
 			}
 
 			// 一致全体の開始。文書上の文字位置
-			const fullFrom = baseOffset + match.index;
+			const FULL_FROM = baseOffset + match.index;
 			// 一致全体の終端。文書上の文字位置
-			const fullTo   = fullFrom + match[0].length;
+			const FULL_TO   = FULL_FROM + match[0].length;
 			// 最初のキャプチャの開始と終端。キャプチャが無ければ undefined
-			const indices  = match.indices?.[1];
+			const INDICES   = match.indices?.[1];
 			// 装飾する開始。キャプチャが無ければ一致全体の開始
-			const from     = indices ? baseOffset + indices[0] : fullFrom;
+			const FROM      = INDICES ? baseOffset + INDICES[0] : FULL_FROM;
 			// 装飾する終端。キャプチャが無ければ一致全体の終端
-			const to       = indices ? baseOffset + indices[1] : fullTo;
+			const TO        = INDICES ? baseOffset + INDICES[1] : FULL_TO;
 			// 装飾範囲が空でなければ積む。空の範囲は mark にしない
-			if (from < to) {
+			if (FROM < TO) {
 				// 区切り隠しと mark に使う1一致
-				ranges.push({
+				RANGES.push({
 					// 一致全体の開始。区切りを隠すときの外側
-					fullFrom,
+					fullFrom: FULL_FROM,
 					// 一致全体の終端。区切りを隠すときの外側
-					fullTo,
+					fullTo: FULL_TO,
 					// 装飾する開始。キャプチャが無ければ fullFrom
-					from,
+					from: FROM,
 					// 装飾する終端。キャプチャが無ければ fullTo
-					to,
+					to: TO,
 					// mark に付けるクラス。ルールから写す
-					cssClass: rule.cssClass,
+					cssClass: RULE.cssClass,
 					// キャプチャの外側を隠すか。ルールから写す
-					hideDelimiters: rule.hideDelimiters
+					hideDelimiters: RULE.hideDelimiters
 				});
 			}
 
-			match = rule.regexp.exec(text);
+			match = RULE.regexp.exec(text);
 		}
 	}
 
-	return ranges;
+	return RANGES;
 }
 
 /**
@@ -212,21 +212,21 @@ export function collectCustomDecorationRangesFromText(text: string, rules: Compi
  * @param rules - ルール
  * @returns 集めたドキュメント全行からカスタム装飾範囲。該当が無ければ空
  */
-export function collectCustomDecorationRangesFromDoc(doc: { lines: number; line: (n: number) => { from: number; text: string } }, rules: CompiledCustomDecorationRule[]): CustomDecorationRange[] {
+export function CollectCustomDecorationRangesFromDoc(doc: { lines: number; line: (n: number) => { from: number; text: string } }, rules: CompiledCustomDecorationRule[]): CustomDecorationRange[] {
 	// ルールが無いときは行を読まない
 	if (rules.length === 0) {
 		return [];
 	}
 
 	// 全行の一致。無ければ空
-	const ranges: CustomDecorationRange[] = [];
+	const RANGES: CustomDecorationRange[] = [];
 	for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber += 1) {
 		// その行。from は文書上の開始位置
-		const line = doc.line(lineNumber);
-		ranges.push(...collectCustomDecorationRangesFromText(line.text, rules, line.from));
+		const LINE = doc.line(lineNumber);
+		RANGES.push(...CollectCustomDecorationRangesFromText(LINE.text, rules, LINE.from));
 	}
 
-	return ranges;
+	return RANGES;
 }
 
 // ----------------------------------------------
@@ -235,12 +235,12 @@ export function collectCustomDecorationRangesFromDoc(doc: { lines: number; line:
 /**
  * カスタム装飾ルールを更新する Effect
  */
-export const setCustomDecorationsEffect = StateEffect.define<CompiledCustomDecorationRule[]>();
+export const SET_CUSTOM_DECORATIONS_EFFECT = StateEffect.define<CompiledCustomDecorationRule[]>();
 
 /**
  * カスタム装飾ルール Facet
  */
-export const customDecorationsFacet = Facet.define<CompiledCustomDecorationRule[], CompiledCustomDecorationRule[]>({
+export const CUSTOM_DECORATIONS_FACET = Facet.define<CompiledCustomDecorationRule[], CompiledCustomDecorationRule[]>({
 	/**
 	 * 提供されたルールのうち、最後の1件を現在値にする
 	 * @param values - この Facet へ提供されたルール。空ならルール無し
@@ -254,7 +254,7 @@ export const customDecorationsFacet = Facet.define<CompiledCustomDecorationRule[
 /**
  * カスタム装飾ルールを保持する StateField
  */
-export const customDecorationsField = StateField.define<CompiledCustomDecorationRule[]>({
+export const CUSTOM_DECORATIONS_FIELD = StateField.define<CompiledCustomDecorationRule[]>({
 	/**
 	 * ルールの無い初期値を返す
 	 * @returns 空のルール配列
@@ -269,10 +269,10 @@ export const customDecorationsField = StateField.define<CompiledCustomDecoration
 	 * @returns 置き換えたルール。Effect が無ければ value
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// ルール更新が見つかった時点で、その配列で置き換える。他の Effect では値を変えない
-			if (effect.is(setCustomDecorationsEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_CUSTOM_DECORATIONS_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -282,7 +282,7 @@ export const customDecorationsField = StateField.define<CompiledCustomDecoration
 	 * @param field - フィールド
 	 * @returns エディタへ渡す拡張
 	 */
-	provide: (field) => customDecorationsFacet.from(field)
+	provide: (field) => CUSTOM_DECORATIONS_FACET.from(field)
 });
 
 /**
@@ -290,8 +290,8 @@ export const customDecorationsField = StateField.define<CompiledCustomDecoration
  * @param initial - 初期ルール
  * @returns カスタム装飾拡張
  */
-export function createCustomDecorationsExtensions(initial: CompiledCustomDecorationRule[]): Extension[] {
-	return [customDecorationsField.init(() => initial)];
+export function CreateCustomDecorationsExtensions(initial: CompiledCustomDecorationRule[]): Extension[] {
+	return [CUSTOM_DECORATIONS_FIELD.init(() => initial)];
 }
 
 /**
@@ -301,7 +301,7 @@ export function createCustomDecorationsExtensions(initial: CompiledCustomDecorat
  * @param lineFrom - 行先頭位置
  * @param rule - ルール
  */
-function pushMatchesForLine(entries: DecorationEntry[], lineText: string, lineFrom: number, rule: CompiledCustomDecorationRule): void {
+function PushMatchesForLine(entries: DecorationEntry[], lineText: string, lineFrom: number, rule: CompiledCustomDecorationRule): void {
 	rule.regexp.lastIndex = 0;
 	// 行内の次の一致。無ければ null
 	let match             = rule.regexp.exec(lineText);
@@ -314,33 +314,33 @@ function pushMatchesForLine(entries: DecorationEntry[], lineText: string, lineFr
 		}
 
 		// 一致全体の開始。文書上の文字位置
-		const fullFrom = lineFrom + match.index;
+		const FULL_FROM = lineFrom + match.index;
 		// 一致全体の終端。文書上の文字位置
-		const fullTo   = fullFrom + match[0].length;
+		const FULL_TO   = FULL_FROM + match[0].length;
 		// 最初のキャプチャの開始と終端。キャプチャが無ければ undefined
-		const indices  = match.indices?.[1];
+		const INDICES   = match.indices?.[1];
 
 		// キャプチャ範囲とキャプチャ文字列が両方あるときだけ区切りを分ける。どちらか一方が欠けても一致全体を mark する
-		if (indices && typeof match[1] === 'string') {
+		if (INDICES && typeof match[1] === 'string') {
 			// キャプチャ本文の開始。文書上の文字位置
-			const groupFrom = lineFrom + indices[0];
+			const GROUP_FROM = lineFrom + INDICES[0];
 			// キャプチャ本文の終端。文書上の文字位置
-			const groupTo   = lineFrom + indices[1];
+			const GROUP_TO   = lineFrom + INDICES[1];
 
 			// 区切りを隠すルールのときだけ、キャプチャの外側をレイアウトから外す
 			if (rule.hideDelimiters) {
-				pushHiddenReplace(entries, fullFrom, groupFrom);
-				pushHiddenReplace(entries, groupTo, fullTo);
+				PushHiddenReplace(entries, FULL_FROM, GROUP_FROM);
+				PushHiddenReplace(entries, GROUP_TO, FULL_TO);
 			}
 
 			// キャプチャ本文が空でなければ mark を足す
-			if (groupFrom < groupTo) {
+			if (GROUP_FROM < GROUP_TO) {
 				// キャプチャ本文だけの mark。区切りは別の隠し装飾
 				entries.push({
 					// 本文の開始。文書上の文字位置
-					from: groupFrom,
+					from: GROUP_FROM,
 					// 本文の終端。文書上の文字位置
-					to: groupTo,
+					to: GROUP_TO,
 					// ルールのクラスを付けた mark。本文の文字は残す
 					decoration: Decoration.mark({ class: rule.cssClass })
 				});
@@ -349,9 +349,9 @@ function pushMatchesForLine(entries: DecorationEntry[], lineText: string, lineFr
 			// キャプチャが無い一致全体の mark
 			entries.push({
 				// 一致全体の開始。文書上の文字位置
-				from: fullFrom,
+				from: FULL_FROM,
 				// 一致全体の終端。文書上の文字位置
-				to: fullTo,
+				to: FULL_TO,
 				// ルールのクラスを付けた mark。一致した文字は残す
 				decoration: Decoration.mark({ class: rule.cssClass })
 			});
@@ -371,30 +371,30 @@ function pushMatchesForLine(entries: DecorationEntry[], lineText: string, lineFr
  * @param rules - ルール（省略時は Facet）
  * @returns 集めたカスタム装飾の Decoration エントリ。該当が無ければ空
  */
-export function collectCustomDecorationEntries(state: EditorState, sourceLineNumbers: Set<number> = collectSourceLineNumbers(state), rules?: CompiledCustomDecorationRule[]): DecorationEntry[] {
+export function CollectCustomDecorationEntries(state: EditorState, sourceLineNumbers: Set<number> = CollectSourceLineNumbers(state), rules?: CompiledCustomDecorationRule[]): DecorationEntry[] {
 	// 使うルール。引数が無ければ Facet、それも無ければフィールド。どれも無ければ空配列
-	const activeRules = rules ?? state.facet(customDecorationsFacet) ?? state.field(customDecorationsField, false) ?? [];
+	const ACTIVE_RULES = rules ?? state.facet(CUSTOM_DECORATIONS_FACET) ?? state.field(CUSTOM_DECORATIONS_FIELD, false) ?? [];
 
 	// ルールが無いときは行を走査しない
-	if (activeRules.length === 0) {
+	if (ACTIVE_RULES.length === 0) {
 		return [];
 	}
 
 	// 返す mark と隠し装飾。該当が無ければ空
-	const entries: DecorationEntry[] = [];
+	const ENTRIES: DecorationEntry[] = [];
 
 	for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber += 1) {
 		// ソース表示の行はカスタム装飾を足さない
-		if (!isPreviewLineNumber(lineNumber, sourceLineNumbers)) {
+		if (!IsPreviewLineNumber(lineNumber, sourceLineNumbers)) {
 			continue;
 		}
 
 		// プレビュー行。from は一致位置へ足す文書上の開始
-		const line = state.doc.line(lineNumber);
-		for (const rule of activeRules) {
-			pushMatchesForLine(entries, line.text, line.from, rule);
+		const LINE = state.doc.line(lineNumber);
+		for (const RULE of ACTIVE_RULES) {
+			PushMatchesForLine(ENTRIES, LINE.text, LINE.from, RULE);
 		}
 	}
 
-	return entries;
+	return ENTRIES;
 }

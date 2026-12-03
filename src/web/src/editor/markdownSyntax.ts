@@ -7,18 +7,18 @@ import { tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
 
 /** ハイライト記法の前後で区切りとみなす記号。空白とは別に判定する */
-const Punctuation              = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~\xA1\u2010-\u2027]/;
+const PUNCTUATION              = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~\xA1\u2010-\u2027]/;
 /** YAML フロントマターの開始と終了行。`---` のあとは空白だけを許す */
 const YAML_FRONT_MATTER_MARKER = /^---[ \t]*$/;
 
 /** `==` のインライン区切り。開閉は前後の空白と記号で決める */
-const HighlightDelim = { resolve: 'Highlight', mark: 'HighlightMark' };
+const HIGHLIGHT_DELIM = { resolve: 'Highlight', mark: 'HighlightMark' };
 
 /**
  * `==ハイライト==` 記法（Obsidian 相当）の Markdown 拡張
  * 3 つ続く `=` は区切りにしない
  */
-export const Highlight: MarkdownConfig = {
+export const HIGHLIGHT: MarkdownConfig = {
 	defineNodes: [
 		{
 			name: 'Highlight',
@@ -47,19 +47,19 @@ export const Highlight: MarkdownConfig = {
 				}
 
 				// 区切り直前の 1 文字。文書先頭では空文字で、境界として扱う
-				const before  = cx.slice(pos - 1, pos);
+				const BEFORE   = cx.slice(pos - 1, pos);
 				// `==` の直後の 1 文字。文末では空文字
-				const after   = cx.slice(pos + 2, pos + 3);
+				const AFTER    = cx.slice(pos + 2, pos + 3);
 				// 直前が空白、または文字が無い。開閉の判定に使う
-				const sBefore = /\s|^$/.test(before);
+				const S_BEFORE = /\s|^$/.test(BEFORE);
 				// 直後が空白、または文字が無い
-				const sAfter  = /\s|^$/.test(after);
+				const S_AFTER  = /\s|^$/.test(AFTER);
 				// 直前が区切り記号。空白とは別に、記号に挟まれた `==` を区切りにできるか
-				const pBefore = Punctuation.test(before);
+				const P_BEFORE = PUNCTUATION.test(BEFORE);
 				// 直後が区切り記号
-				const pAfter  = Punctuation.test(after);
+				const P_AFTER  = PUNCTUATION.test(AFTER);
 
-				return cx.addDelimiter(HighlightDelim, pos, pos + 2, !sAfter && (!pAfter || sBefore || pBefore), !sBefore && (!pBefore || sAfter || pAfter));
+				return cx.addDelimiter(HIGHLIGHT_DELIM, pos, pos + 2, !S_AFTER && (!P_AFTER || S_BEFORE || P_BEFORE), !S_BEFORE && (!P_BEFORE || S_AFTER || P_AFTER));
 			},
 			after: 'Emphasis'
 		}
@@ -70,7 +70,7 @@ export const Highlight: MarkdownConfig = {
  * 文書先頭の YAML フロントマター
  * `---` を水平線または Setext 見出しの下線として解釈させない
  */
-export const YamlFrontMatter: MarkdownConfig = {
+export const YAML_FRONT_MATTER: MarkdownConfig = {
 	defineNodes: [
 		{ name: 'YamlFrontMatter', block: true, style: tags.meta },
 		{ name: 'YamlFrontMatterMark', style: tags.processingInstruction },
@@ -93,30 +93,30 @@ export const YamlFrontMatter: MarkdownConfig = {
 				}
 
 				// 開始マーカーの文書上の位置（文字）。ブロックの開始
-				const from     = cx.lineStart + line.pos;
+				const FROM     = cx.lineStart + line.pos;
 				// 開始の --- をマークとして持つ子。本文と終了マーカーは後から足す
-				const children = [cx.elt('YamlFrontMatterMark', from, from + 3)];
+				const CHILDREN = [cx.elt('YamlFrontMatterMark', FROM, FROM + 3)];
 
 				while (cx.nextLine()) {
 					// この行の本文開始（文字）。行頭インデントは basePos に含まれる
-					const lineFrom = cx.lineStart + line.basePos;
+					const LINE_FROM = cx.lineStart + line.basePos;
 					// この行の末尾（文字）。改行は含めない。空行は開始と終了が同じ
-					const lineTo   = cx.lineStart + line.text.length;
+					const LINE_TO   = cx.lineStart + line.text.length;
 
 					// 行頭で、インデントが無く、終了マーカーである。一つでも欠けると閉じずに本文として読む
 					if (line.baseIndent === 0 && line.pos === 0 && YAML_FRONT_MATTER_MARKER.test(line.text)) {
-						children.push(cx.elt('YamlFrontMatterMark', lineFrom, lineFrom + 3));
+						CHILDREN.push(cx.elt('YamlFrontMatterMark', LINE_FROM, LINE_FROM + 3));
 						cx.nextLine();
 						break;
 					}
 
 					// 中身がある行だけ本文にする。空行は開始と終了が同じなので足さない
-					if (lineFrom < lineTo) {
-						children.push(cx.elt('YamlFrontMatterContent', lineFrom, lineTo));
+					if (LINE_FROM < LINE_TO) {
+						CHILDREN.push(cx.elt('YamlFrontMatterContent', LINE_FROM, LINE_TO));
 					}
 				}
 
-				cx.addElement(cx.elt('YamlFrontMatter', from, cx.prevLineEnd(), children));
+				cx.addElement(cx.elt('YamlFrontMatter', FROM, cx.prevLineEnd(), CHILDREN));
 				return true;
 			},
 			before: 'HorizontalRule'
@@ -128,7 +128,7 @@ export const YamlFrontMatter: MarkdownConfig = {
  * `![[埋め込み]]` 記法（Obsidian の埋め込み）の Markdown 拡張
  * 空の `![[]]` はノードにしない
  */
-export const WikiEmbed: MarkdownConfig = {
+export const WIKI_EMBED: MarkdownConfig = {
 	defineNodes: [
 		{ name: 'WikiEmbed', style: tags.link },
 		{ name: 'WikiEmbedMark', style: tags.processingInstruction },
@@ -155,14 +155,14 @@ export const WikiEmbed: MarkdownConfig = {
 				let end = -1;
 				for (let index = pos + 3; index < cx.end - 1; index += 1) {
 					// この位置の文字コード。改行なら行をまたぐので埋め込みを閉じない
-					const code = cx.char(index);
+					const CODE = cx.char(index);
 					// 改行が閉じより先。行をまたぐ ![[ はノードにしない
-					if (code === 10 /* '\n' */) {
+					if (CODE === 10 /* '\n' */) {
 						break;
 					}
 
 					// ] の次も ] のときだけ閉じ。片方だけでは閉じとみなさない
-					if (code === 93 /* ']' */ && cx.char(index + 1) === 93) {
+					if (CODE === 93 /* ']' */ && cx.char(index + 1) === 93) {
 						// 閉じ ]] の直後（文字）
 						end = index + 2;
 						break;
@@ -186,7 +186,7 @@ export const WikiEmbed: MarkdownConfig = {
  * `[[内部リンク]]` 記法の Markdown 拡張
  * 見た目のノードだけを作り、遷移は持たない。空の `[[]]` はノードにしない
  */
-export const WikiLink: MarkdownConfig = {
+export const WIKI_LINK: MarkdownConfig = {
 	defineNodes: [
 		{ name: 'WikiLink', style: tags.link },
 		{ name: 'WikiLinkMark', style: tags.processingInstruction },
@@ -213,14 +213,14 @@ export const WikiLink: MarkdownConfig = {
 				let end = -1;
 				for (let index = pos + 2; index < cx.end - 1; index += 1) {
 					// この位置の文字コード。改行なら行をまたぐのでリンクを閉じない
-					const code = cx.char(index);
+					const CODE = cx.char(index);
 					// 改行が閉じより先。行をまたぐ [[ はノードにしない
-					if (code === 10 /* '\n' */) {
+					if (CODE === 10 /* '\n' */) {
 						break;
 					}
 
 					// ] の次も ] のときだけ閉じ。片方だけでは閉じとみなさない
-					if (code === 93 /* ']' */ && cx.char(index + 1) === 93) {
+					if (CODE === 93 /* ']' */ && cx.char(index + 1) === 93) {
 						// 閉じ ]] の直後（文字）
 						end = index + 2;
 						break;
@@ -244,7 +244,7 @@ export const WikiLink: MarkdownConfig = {
  * コールアウト先頭の `[!type]`、`[!type]-`、`[!type]+` マーカー
  * 折りたたみ記号が無いときは CalloutFoldMark を作らない
  */
-export const CalloutMark: MarkdownConfig = {
+export const CALLOUT_MARK: MarkdownConfig = {
 	defineNodes: [
 		{ name: 'CalloutMark', style: tags.processingInstruction },
 		{ name: 'CalloutType', style: tags.labelName },
@@ -267,30 +267,31 @@ export const CalloutMark: MarkdownConfig = {
 				}
 
 				// 種別判定に使う断片。現在位置から最大 48 文字。文書末尾が近ければそこまで
-				const slice = cx.slice(pos, Math.min(cx.end, pos + 48));
+				const SLICE = cx.slice(pos, Math.min(cx.end, pos + 48));
 				// [!type] と、あれば折りたたみ記号 1 文字。形が違えば null
-				const match = /^\[!([A-Za-z][\w-]*)\]([+-])?/.exec(slice);
+				const MATCH = /^\[!([A-Za-z][\w-]*)\]([+-])?/.exec(SLICE);
 				// 種別の形が合わない。ノードにせず、続くリンクの解釈へ返す
-				if (!match) {
+				if (!MATCH) {
 					return -1;
 				}
 
 				// マーカー全体の終端（文字）。折りたたみ記号があればその次、無ければ ] の次
-				const end      = pos + match[0].length;
+				const END       = pos + MATCH[0].length;
 				// 種別の開始（文字）。[! の直後
-				const typeFrom = pos + 2;
+				const TYPE_FROM = pos + 2;
 				// 種別の終端（文字）。] の手前
-				const typeTo   = typeFrom + match[1].length;
+				const TYPE_TO   = TYPE_FROM + MATCH[1].length;
 				// 子ノード。種別は必ず入れ、折りたたみ記号は後から足す。記号が無ければ種別だけ
-				const children = [cx.elt('CalloutType', typeFrom, typeTo)];
+				const CHILDREN  = [cx.elt('CalloutType', TYPE_FROM, TYPE_TO)];
 
 				// 折りたたみ記号 + か - があるときだけ、記号のノードを足す。キャプチャが無いときは種別だけ
-				if (match[2]) {
-					const foldPos = typeTo + 1; // `]` の次
-					children.push(cx.elt('CalloutFoldMark', foldPos, foldPos + 1));
+				if (MATCH[2]) {
+					// 折りたたみ記号の位置
+					const FOLD_POS = TYPE_TO + 1; // `]` の次
+					CHILDREN.push(cx.elt('CalloutFoldMark', FOLD_POS, FOLD_POS + 1));
 				}
 
-				return cx.addElement(cx.elt('CalloutMark', pos, end, children));
+				return cx.addElement(cx.elt('CalloutMark', pos, END, CHILDREN));
 			},
 			before: 'Link'
 		}
@@ -301,7 +302,7 @@ export const CalloutMark: MarkdownConfig = {
  * TMS-MDEditor 向けの Obsidian 独自記法拡張
  * この並びでパーサへ渡す。フロントマターをハイライトより先に解釈する
  */
-export const tmsMarkdownExtensions: MarkdownConfig[] = [YamlFrontMatter, Highlight, WikiEmbed, WikiLink, CalloutMark];
+export const TMS_MARKDOWN_EXTENSIONS: MarkdownConfig[] = [YAML_FRONT_MATTER, HIGHLIGHT, WIKI_EMBED, WIKI_LINK, CALLOUT_MARK];
 
 /** Obsidian 標準のコールアウト種別。正規化後の値だけを並べ、別名は含まない */
 export const CALLOUT_TYPES = ['note', 'abstract', 'info', 'todo', 'tip', 'success', 'question', 'warning', 'failure', 'danger', 'bug', 'example', 'quote'] as const;
@@ -372,10 +373,10 @@ export type CalloutInfo = {
  * @param raw - マーカーから取り出した生の種別。大文字小文字は区別しない
  * @returns 正規化後の種別。別名も未知も、CALLOUT_TYPES のいずれか
  */
-export function normalizeCalloutType(raw: string): CalloutType {
+export function NormalizeCalloutType(raw: string): CalloutType {
 	// 比較用の小文字。大文字の種別も同じ別名に畳む。マップに無いときは note
-	const lower = raw.toLowerCase();
-	return CALLOUT_ALIASES[lower] ?? 'note';
+	const LOWER = raw.toLowerCase();
+	return CALLOUT_ALIASES[LOWER] ?? 'note';
 }
 
 /**
@@ -383,7 +384,7 @@ export function normalizeCalloutType(raw: string): CalloutType {
  * @param foldMark - `+`、`-`、または記号なし。未指定と空以外の文字は none
  * @returns `-` は collapsed、`+` は expanded、それ以外は none
  */
-export function foldDefaultFromMark(foldMark: string | undefined): CalloutFoldDefault {
+export function FoldDefaultFromMark(foldMark: string | undefined): CalloutFoldDefault {
 	// `-` は初期状態を折りたたみにする
 	if (foldMark === '-') {
 		return 'collapsed';

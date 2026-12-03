@@ -85,56 +85,56 @@ export type TableMenuRuntimeContext = {
  * @returns 操作 ID ごとの活性。true がその項目を選べる
  */
 // prettier-ignore
-export function buildTableMenuEnabledState(context: TableMenuRuntimeContext): TableMenuEnabledState {
+export function BuildTableMenuEnabledState(context: TableMenuRuntimeContext): TableMenuEnabledState {
 	// 表を編集できる状態。ビューがあり、読み取り専用でなく、ライブプレビューのときだけ true。どれか一つ欠けても false
-	const editable = context.hasView && !context.readOnly && context.viewMode === 'live-preview';
+	const EDITABLE = context.hasView && !context.readOnly && context.viewMode === 'live-preview';
 	// 行の構造選択が編集可能なときだけ true。編集不可、列選択、構造選択が無い、のどれかなら false
-	const rows     = editable && context.structure?.axis === 'row';
+	const ROWS     = EDITABLE && context.structure?.axis === 'row';
 	// 列の構造選択が編集可能なときだけ true。編集不可、行選択、構造選択が無い、のどれかなら false
-	const columns  = editable && context.structure?.axis === 'column';
+	const COLUMNS  = EDITABLE && context.structure?.axis === 'column';
 	// セル範囲の選択が編集可能なときだけ true。選択が null、または編集不可なら false
-	const cells    = editable && context.cells !== null;
+	const CELLS    = EDITABLE && context.cells !== null;
 
 	// 操作 ID ごとの活性。true だけメニューで選べる。編集できないときは全項目 false
 	return {
 		// 編集可能で、キャレットが表の外にあるときだけ新規の表を挿入できる。表の中、または編集不可では false。どちらか一方が欠けても false
-		insertTable             : editable && !context.inMarkdownTable,
+		insertTable             : EDITABLE && !context.inMarkdownTable,
 		// 選択行の前へ行を足せる。行の構造選択が編集可能でないときは false
-		insertTableRowsBefore   : rows,
+		insertTableRowsBefore   : ROWS,
 		// 選択行の後ろへ行を足せる。行の構造選択が編集可能でないときは false
-		insertTableRowsAfter    : rows,
+		insertTableRowsAfter    : ROWS,
 		// 選択行を削除できる。行選択かつ削除可のときだけ true。どちらか一方が欠けても false
-		deleteTableRows         : rows && context.structure?.canDelete === true,
+		deleteTableRows         : ROWS && context.structure?.canDelete === true,
 		// 選択行を上へ動かせる。行選択かつ前方向へ動けるときだけ true。どちらか一方が欠けても false
-		moveTableRowsUp         : rows && context.structure?.canMovePrevious === true,
+		moveTableRowsUp         : ROWS && context.structure?.canMovePrevious === true,
 		// 選択行を下へ動かせる。行選択かつ次方向へ動けるときだけ true。どちらか一方が欠けても false
-		moveTableRowsDown       : rows && context.structure?.canMoveNext === true,
+		moveTableRowsDown       : ROWS && context.structure?.canMoveNext === true,
 		// 選択列の左へ列を足せる。列の構造選択が編集可能でないときは false
-		insertTableColumnsBefore: columns,
+		insertTableColumnsBefore: COLUMNS,
 		// 選択列の右へ列を足せる。列の構造選択が編集可能でないときは false
-		insertTableColumnsAfter : columns,
+		insertTableColumnsAfter : COLUMNS,
 		// 選択列を削除できる。列選択かつ削除可のときだけ true。どちらか一方が欠けても false
-		deleteTableColumns      : columns && context.structure?.canDelete === true,
+		deleteTableColumns      : COLUMNS && context.structure?.canDelete === true,
 		// 選択列を左へ動かせる。列選択かつ前方向へ動けるときだけ true。どちらか一方が欠けても false
-		moveTableColumnsLeft    : columns && context.structure?.canMovePrevious === true,
+		moveTableColumnsLeft    : COLUMNS && context.structure?.canMovePrevious === true,
 		// 選択列を右へ動かせる。列選択かつ次方向へ動けるときだけ true。どちらか一方が欠けても false
-		moveTableColumnsRight   : columns && context.structure?.canMoveNext === true,
+		moveTableColumnsRight   : COLUMNS && context.structure?.canMoveNext === true,
 		// 選択セルを結合できる。セル選択かつ結合可のときだけ true。どちらか一方が欠けても false
-		mergeTableCells         : cells && context.cells?.canMerge === true,
+		mergeTableCells         : CELLS && context.cells?.canMerge === true,
 		// 結合を解除できる。セル選択かつ解除可のときだけ true。どちらか一方が欠けても false
-		unmergeTableCells       : cells && context.cells?.canUnmerge === true,
+		unmergeTableCells       : CELLS && context.cells?.canUnmerge === true,
 		// セルを左寄せにできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		alignTableCellLeft      : cells,
+		alignTableCellLeft      : CELLS,
 		// セルを中央寄せにできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		alignTableCellCenter    : cells,
+		alignTableCellCenter    : CELLS,
 		// セルを右寄せにできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		alignTableCellRight     : cells,
+		alignTableCellRight     : CELLS,
 		// セルの縦位置を上にできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		valignTableCellTop      : cells,
+		valignTableCellTop      : CELLS,
 		// セルの縦位置を中央にできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		valignTableCellMiddle   : cells,
+		valignTableCellMiddle   : CELLS,
 		// セルの縦位置を下にできる。セル範囲があり編集可能なら true。結合できるかは見ない
-		valignTableCellBottom   : cells,
+		valignTableCellBottom   : CELLS,
 	};
 }
 
@@ -144,6 +144,6 @@ export function buildTableMenuEnabledState(context: TableMenuRuntimeContext): Ta
  * @param value - メニューが渡した値。型は実行時まで分からない
  * @returns テーブル操作なら true。そのとき `value` は `TableMenuAction` に狭まる
  */
-export function isTableMenuAction(value: unknown): value is TableMenuAction {
+export function IsTableMenuAction(value: unknown): value is TableMenuAction {
 	return typeof value === 'string' && (TABLE_MENU_ACTIONS as readonly string[]).includes(value);
 }

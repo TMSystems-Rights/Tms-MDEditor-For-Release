@@ -7,65 +7,65 @@ import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state';
 import { history, undo } from '@codemirror/commands';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTmsMarkdownSupport } from '../editor/createTmsMarkdown';
-import { collectBlockDecorationEntries, extractImageAltAndUrl, extractWikiEmbedPath } from './blockWidgets';
-import { createDocumentContextExtensions } from './documentContext';
-import { classifyImageSource } from './imageWidget';
-import { applyImageDisplayWidth, applyImageWidthOnDocumentLine } from './imageResize';
+import { CreateTmsMarkdownSupport } from '../editor/createTmsMarkdown';
+import { CollectBlockDecorationEntries, ExtractImageAltAndUrl, ExtractWikiEmbedPath } from './blockWidgets';
+import { CreateDocumentContextExtensions } from './documentContext';
+import { ClassifyImageSource } from './imageWidget';
+import { ApplyImageDisplayWidth, ApplyImageWidthOnDocumentLine } from './imageResize';
 import {
-	buildAppendTableRowChange,
-	buildTableCellChange,
+	BuildAppendTableRowChange,
+	BuildTableCellChange,
 	TableWidget,
-	clearCellImageWidths,
-	extractTableData,
-	findTableNodeAt,
-	forgetCellImageWidth,
-	getTableDataIdentity,
-	normalizeTableCellTextForIdentity,
-	persistTableLayout,
-	writeTableCellImageWidth,
-	recallCellImageWidth,
-	rememberCellImageWidth,
-	getActiveTableCellInlineRangeIds,
-	getAdjacentTableCellPosition,
-	getNormalizedTableCellCaretOffset,
-	getTableCellEditableOffsetFromPreview,
-	getTableCellEditableCaretOffset,
-	getTableCellLineCaretPosition,
-	getTableCellVerticalArrowDirection,
-	getTableCellVerticalCaretOffset,
-	getTableCellVerticalNavigation,
-	getTableVerticalExitPosition,
-	getTableVerticalEntryTarget,
-	hasTableSelectionPointerMoved,
-	insertLineBreakAtOffset,
-	isTableCellSoftBreakKey,
-	isTableCellSelectAllKey,
-	isTableEditExitKey,
-	runTableCellDocumentHistory,
-	tableCellPositionForTextChange,
-	shouldRefreshEditingTableCell,
-	shouldRefreshPreviewTableCell,
-	shouldKeepSelectionOutsideTable,
-	tableCellNeedsHeightBreak,
-	tableCellSourceBreakIndexes,
-	isBreakHtmlTag,
-	normalizeEditableCellDomText,
-	normalizeTableCellSource,
-	observeTableStructureGeometry,
-	resolveTableStructureOffset,
-	restoreTableCellFocus,
-	snapshotActiveTableMenu,
-	tableStartNamesSameTable,
-	shouldPreserveTableCellSelectionOnMouseDown,
-	shouldSyncTableCellEditorOnMouseDown,
-	syncTableCellEditorSelection,
-	syncTableDataAfterCellChange,
+	ClearCellImageWidths,
+	ExtractTableData,
+	FindTableNodeAt,
+	ForgetCellImageWidth,
+	GetTableDataIdentity,
+	NormalizeTableCellTextForIdentity,
+	PersistTableLayout,
+	WriteTableCellImageWidth,
+	RecallCellImageWidth,
+	RememberCellImageWidth,
+	GetActiveTableCellInlineRangeIds,
+	GetAdjacentTableCellPosition,
+	GetNormalizedTableCellCaretOffset,
+	GetTableCellEditableOffsetFromPreview,
+	GetTableCellEditableCaretOffset,
+	GetTableCellLineCaretPosition,
+	GetTableCellVerticalArrowDirection,
+	GetTableCellVerticalCaretOffset,
+	GetTableCellVerticalNavigation,
+	GetTableVerticalExitPosition,
+	GetTableVerticalEntryTarget,
+	HasTableSelectionPointerMoved,
+	InsertLineBreakAtOffset,
+	IsTableCellSoftBreakKey,
+	IsTableCellSelectAllKey,
+	IsTableEditExitKey,
+	RunTableCellDocumentHistory,
+	TableCellPositionForTextChange,
+	ShouldRefreshEditingTableCell,
+	ShouldRefreshPreviewTableCell,
+	ShouldKeepSelectionOutsideTable,
+	TableCellNeedsHeightBreak,
+	TableCellSourceBreakIndexes,
+	IsBreakHtmlTag,
+	NormalizeEditableCellDomText,
+	NormalizeTableCellSource,
+	ObserveTableStructureGeometry,
+	ResolveTableStructureOffset,
+	RestoreTableCellFocus,
+	SnapshotActiveTableMenu,
+	TableStartNamesSameTable,
+	ShouldPreserveTableCellSelectionOnMouseDown,
+	ShouldSyncTableCellEditorOnMouseDown,
+	SyncTableCellEditorSelection,
+	SyncTableDataAfterCellChange,
 	TABLE_CELL_BREAK_CARET,
-	tableCellNodesToPlainText
+	TableCellNodesToPlainText
 } from './tableWidget';
-import { collectHtmlDecorationEntries } from './htmlInline';
-import { collectHtmlBreakDecorationEntries } from './htmlBreak';
+import { CollectHtmlDecorationEntries } from './htmlInline';
+import { CollectHtmlBreakDecorationEntries } from './htmlBreak';
 
 /**
  * ノートパス付きの Markdown 状態を作る
@@ -73,7 +73,7 @@ import { collectHtmlBreakDecorationEntries } from './htmlBreak';
  * @param cursor - カーソル位置。省略時は文書先頭
  * @returns 文書文脈と TMS Markdown を載せた状態
  */
-function createState(doc: string, cursor: number = 0): EditorState {
+function CreateState(doc: string, cursor: number = 0): EditorState {
 	return EditorState.create({
 		// ウィジェット判定の本文
 		doc,
@@ -81,8 +81,8 @@ function createState(doc: string, cursor: number = 0): EditorState {
 		selection: EditorSelection.cursor(cursor),
 		// 表と画像の構文木、およびノートパス
 		extensions: [
-			createTmsMarkdownSupport(),
-			...createDocumentContextExtensions({
+			CreateTmsMarkdownSupport(),
+			...CreateDocumentContextExtensions({
 				// 画像解決の基準にするノート。固定パス
 				filePath: 'E:\\vault\\note.md',
 				// リモート画像も読み込む。無効だと外部 URL を捨てる
@@ -98,7 +98,7 @@ function createState(doc: string, cursor: number = 0): EditorState {
  * @param name - 探すノード名
  * @returns 最初のノード。無ければ null
  */
-function findNode(state: EditorState, name: string) {
+function FindNode(state: EditorState, name: string) {
 	// 最初に名前が一致したノード。無ければ null のまま
 	let found: import('@lezer/common').SyntaxNode | null = null;
 	syntaxTree(state).iterate({
@@ -121,34 +121,34 @@ function findNode(state: EditorState, name: string) {
 describe('blockWidgets', () => {
 	it('行列選択ヘッダーは表本体と余白が変わるラッパーの両方を監視する', () => {
 		// 監視へ渡された要素。枠と表の両方
-		const observed = [] as Element[];
+		const OBSERVED = [] as Element[];
 		// observe の呼び出しを控えるモック
-		const observer = {
+		const OBSERVER = {
 			/** @param element - 監視対象 */
 			observe(element: Element) {
-				observed.push(element);
+				OBSERVED.push(element);
 			}
 		};
 		// 余白が変わる枠。中身は持たない
-		const wrap     = {} as Element;
+		const WRAP     = {} as Element;
 		// 表本体。枠とは別に監視する
-		const table    = {} as Element;
+		const TABLE    = {} as Element;
 
-		observeTableStructureGeometry(observer, wrap, table);
+		ObserveTableStructureGeometry(OBSERVER, WRAP, TABLE);
 
-		expect(observed).toEqual([wrap, table]);
+		expect(OBSERVED).toEqual([WRAP, TABLE]);
 	});
 
 	it('選択ヘッダー表示直後は未反映の実測値よりCSS余白を優先する', () => {
-		expect(resolveTableStructureOffset(0, 26, true)).toBe(26);
-		expect(resolveTableStructureOffset(32, 26, true)).toBe(32);
-		expect(resolveTableStructureOffset(0, 26, false)).toBe(0);
+		expect(ResolveTableStructureOffset(0, 26, true)).toBe(26);
+		expect(ResolveTableStructureOffset(32, 26, true)).toBe(32);
+		expect(ResolveTableStructureOffset(0, 26, false)).toBe(0);
 	});
 
 	it('複数セル選択と右クリックでは単一セル編集位置へ同期しない', () => {
 		// 主ボタンで Shift なし。単一セルの編集位置へ同期する
 		expect(
-			shouldSyncTableCellEditorOnMouseDown({
+			ShouldSyncTableCellEditorOnMouseDown({
 				// 主ボタン
 				button: 0,
 				// Shift なし。複数選択ではない
@@ -157,7 +157,7 @@ describe('blockWidgets', () => {
 		).toBe(true);
 		// 主ボタンでも Shift あり。複数選択なので同期しない
 		expect(
-			shouldSyncTableCellEditorOnMouseDown({
+			ShouldSyncTableCellEditorOnMouseDown({
 				// 主ボタン
 				button: 0,
 				// Shift あり
@@ -166,7 +166,7 @@ describe('blockWidgets', () => {
 		).toBe(false);
 		// 副ボタン。右クリックでは同期しない
 		expect(
-			shouldSyncTableCellEditorOnMouseDown({
+			ShouldSyncTableCellEditorOnMouseDown({
 				// 副ボタン
 				button: 2,
 				// Shift なし
@@ -178,7 +178,7 @@ describe('blockWidgets', () => {
 	it('複数セル選択中の右クリックでは既定のセルフォーカス移動を抑止する', () => {
 		// 複数選択中の副ボタン。セルのフォーカス移動を抑止する
 		expect(
-			shouldPreserveTableCellSelectionOnMouseDown(
+			ShouldPreserveTableCellSelectionOnMouseDown(
 				{
 					// 副ボタン
 					button: 2
@@ -188,7 +188,7 @@ describe('blockWidgets', () => {
 		).toBe(true);
 		// 副ボタンでも複数選択でなければ抑止しない
 		expect(
-			shouldPreserveTableCellSelectionOnMouseDown(
+			ShouldPreserveTableCellSelectionOnMouseDown(
 				{
 					// 副ボタン
 					button: 2
@@ -198,7 +198,7 @@ describe('blockWidgets', () => {
 		).toBe(false);
 		// 主ボタン。複数選択中でも既定の移動は抑止しない
 		expect(
-			shouldPreserveTableCellSelectionOnMouseDown(
+			ShouldPreserveTableCellSelectionOnMouseDown(
 				{
 					// 主ボタン
 					button: 0
@@ -212,9 +212,9 @@ describe('blockWidgets', () => {
 		vi.useFakeTimers();
 		try {
 			// focus と再計測イベントの呼出順。空ならまだ動いていない
-			const calls: string[] = [];
+			const CALLS: string[] = [];
 			// 編集中のセル。closest は親の枠を返す
-			const cell            = {
+			const CELL            = {
 				// 編集中。true のときだけ復元対象
 				dataset: {
 					// 編集中であることを示す値
@@ -233,14 +233,14 @@ describe('blockWidgets', () => {
 				/**
 				 *
 				 */
-				closest: () => wrap,
+				closest: () => WRAP,
 				/**
 				 *
 				 */
-				focus: () => calls.push('focus')
+				focus: () => CALLS.push('focus')
 			};
 			// 表の枠。query は編集中のセルを返す
-			const wrap            = {
+			const WRAP            = {
 				// 表の開始位置。文書上の 10
 				dataset: {
 					// 表の開始オフセット。文字列
@@ -249,7 +249,7 @@ describe('blockWidgets', () => {
 				/**
 				 *
 				 */
-				querySelector: () => cell,
+				querySelector: () => CELL,
 				/**
 				 *
 				 */
@@ -258,14 +258,14 @@ describe('blockWidgets', () => {
 				 *
 				 */
 				dispatchEvent: (event: Event) => {
-					calls.push(event.type);
+					CALLS.push(event.type);
 					return true;
 				}
 			};
 			// querySelector の回数。0 はまだ検索していない
 			let queryCount        = 0;
 			// 回数で枠とセルを返す DOM
-			const view            = {
+			const VIEW            = {
 				// 枠とセルを回数で返す DOM
 				dom: {
 					/**
@@ -277,14 +277,14 @@ describe('blockWidgets', () => {
 						// 1 回目は枠がまだ無い
 						if (queryCount === 1) return null;
 						// 2 回目は表の枠。それ以降はセル
-						if (queryCount === 2) return wrap;
-						return cell;
+						if (queryCount === 2) return WRAP;
+						return CELL;
 					}
 				}
 			};
 
-			restoreTableCellFocus(
-				view as never,
+			RestoreTableCellFocus(
+				VIEW as never,
 				10,
 				{
 					// 先頭データ行
@@ -297,107 +297,107 @@ describe('blockWidgets', () => {
 			);
 			vi.runAllTimers();
 
-			expect(calls).toEqual(['focus', 'tms-mde-table-geometry-change']);
+			expect(CALLS).toEqual(['focus', 'tms-mde-table-geometry-change']);
 		} finally {
 			vi.useRealTimers();
 		}
 	});
 
 	afterEach(() => {
-		clearCellImageWidths();
+		ClearCellImageWidths();
 	});
 
 	it('classifyImageSource は URL / 絶対 / 相対を判定する', () => {
-		expect(classifyImageSource('https://example.com/a.png')).toBe('url');
-		expect(classifyImageSource('C:\\images\\a.png')).toBe('absolute');
-		expect(classifyImageSource('./a.png')).toBe('relative');
-		expect(classifyImageSource('images/a.png')).toBe('relative');
+		expect(ClassifyImageSource('https://example.com/a.png')).toBe('url');
+		expect(ClassifyImageSource('C:\\images\\a.png')).toBe('absolute');
+		expect(ClassifyImageSource('./a.png')).toBe('relative');
+		expect(ClassifyImageSource('images/a.png')).toBe('relative');
 	});
 
 	it('セル末尾の colspan は表示 AST から除きソースには残す', () => {
 		// 3 列結合。表示からは記法を除き、ソースには残す。カーソルは先頭
-		const state = createState('|   |   |   |\n| --- | --- | --- |\n| 新キャラ{colspan=3} |  |  |\n', 0);
+		const STATE = CreateState('|   |   |   |\n| --- | --- | --- |\n| 新キャラ{colspan=3} |  |  |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
-		expect(tableCellNodesToPlainText(data.rows[0]![0]!)).toBe('新キャラ');
-		expect(data.rowSources[0]![0]!.text).toContain('{colspan=3}');
-		expect(data.rowSources[0]![0]!.editableText).toBe('新キャラ');
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		expect(TableCellNodesToPlainText(DATA.rows[0]![0]!)).toBe('新キャラ');
+		expect(DATA.rowSources[0]![0]!.text).toContain('{colspan=3}');
+		expect(DATA.rowSources[0]![0]!.editableText).toBe('新キャラ');
 	});
 
 	it('セル末尾の align / valign は表示 AST から除きソースには残す', () => {
 		// 右寄せと上下中央。表示からは記法を除く。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| 100{align=right valign=middle} |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| 100{align=right valign=middle} |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
-		expect(tableCellNodesToPlainText(data.rows[0]![0]!)).toBe('100');
-		expect(data.rowSources[0]![0]!.text).toContain('{align=right valign=middle}');
-		expect(data.rowSources[0]![0]!.editableText).toBe('100');
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		expect(TableCellNodesToPlainText(DATA.rows[0]![0]!)).toBe('100');
+		expect(DATA.rowSources[0]![0]!.text).toContain('{align=right valign=middle}');
+		expect(DATA.rowSources[0]![0]!.editableText).toBe('100');
 	});
 
 	it('フェンス無し HTML 表をブロック widget にする', () => {
 		// フェンス無しの HTML 表
-		const doc     = '<table>\n<tr><th>見出し１</th><th>見出し２</th></tr>\n<tr><td>データ１－１</td><td>データ１－２</td></tr>\n</table>\n';
+		const DOC     = '<table>\n<tr><th>見出し１</th><th>見出し２</th></tr>\n<tr><td>データ１－１</td><td>データ１－２</td></tr>\n</table>\n';
 		// カーソルは文書末尾。表の行はプレビュー
-		const state   = createState(doc, doc.length);
+		const STATE   = CreateState(DOC, DOC.length);
 		// ブロック装飾。表や HTML 表の widget を含む
-		const entries = collectBlockDecorationEntries(state);
-		expect(entries.some((entry) => entry.decoration.spec.widget?.constructor.name === 'HtmlTableWidget')).toBe(true);
+		const ENTRIES = CollectBlockDecorationEntries(STATE);
+		expect(ENTRIES.some((entry) => entry.decoration.spec.widget?.constructor.name === 'HtmlTableWidget')).toBe(true);
 	});
 
 	it('テーブルセル内の WikiEmbed を画像ノードにする', () => {
 		// 幅の無い埋め込み画像が 1 セルにある表。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
-		expect(table).not.toBeNull();
+		const TABLE = FindNode(STATE, 'Table');
+		expect(TABLE).not.toBeNull();
 		// 表示ノードと、記法を残したソース
-		const data = extractTableData(state, table!);
-		expect(data.rows[0]![0]!.some((node) => node.kind === 'image')).toBe(true);
+		const DATA = ExtractTableData(STATE, TABLE!);
+		expect(DATA.rows[0]![0]!.some((node) => node.kind === 'image')).toBe(true);
 		// 先頭セルの画像。無ければ undefined
-		const image = data.rows[0]![0]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.kind : null).toBe('embed');
+		const IMAGE = DATA.rows[0]![0]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.kind : null).toBe('embed');
 	});
 
 	it('表セルの \\|幅 を画像サイズとして保持する', () => {
 		// 幅 72 の埋め込み。サイズを画像ノードに残す。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png\\|72]] |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png\\|72]] |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 先頭セルの画像。無ければ undefined
-		const image = data.rows[0]![0]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.width : null).toBe(72);
-		expect(image?.kind === 'image' ? image.spec.sourceTo : null).toBeGreaterThan(image?.kind === 'image' ? (image.spec.sourceFrom ?? 0) : 0);
+		const IMAGE = DATA.rows[0]![0]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBe(72);
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.sourceTo : null).toBeGreaterThan(IMAGE?.kind === 'image' ? (IMAGE.spec.sourceFrom ?? 0) : 0);
 	});
 
 	it('画像幅だけ違う表は同じ identity で、ウィジェットを作り直さない', () => {
 		// 幅の有無だけが違う画像パス
-		const path    = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png';
+		const PATH     = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png';
 		// 幅の無い表。カーソルは先頭
-		const plain   = createState(`|   |\n|---|\n|![[${path}]]|\n`, 0);
+		const PLAIN    = CreateState(`|   |\n|---|\n|![[${PATH}]]|\n`, 0);
 		// 幅 96 だけを足した表
-		const sized   = createState(`|   |\n|---|\n|![[${path}\\|96]]|\n`, 0);
+		const SIZED    = CreateState(`|   |\n|---|\n|![[${PATH}\\|96]]|\n`, 0);
 		// 幅を無視した identity
-		const plainId = getTableDataIdentity(extractTableData(plain, findNode(plain, 'Table')!));
+		const PLAIN_ID = GetTableDataIdentity(ExtractTableData(PLAIN, FindNode(PLAIN, 'Table')!));
 		// 幅があっても同じ identity
-		const sizedId = getTableDataIdentity(extractTableData(sized, findNode(sized, 'Table')!));
-		expect(normalizeTableCellTextForIdentity(`![[${path}\\|96]]`)).toBe(`![[${path}]]`);
-		expect(plainId).toBe(sizedId);
+		const SIZED_ID = GetTableDataIdentity(ExtractTableData(SIZED, FindNode(SIZED, 'Table')!));
+		expect(NormalizeTableCellTextForIdentity(`![[${PATH}\\|96]]`)).toBe(`![[${PATH}]]`);
+		expect(PLAIN_ID).toBe(SIZED_ID);
 	});
 
 	it('中身が同じ別の表は identity が違う', () => {
 		// 同じ中身の表。2 つ置くと位置だけが違う
-		const block                                        = '| a | b |\n|---|---|\n| 1 | 2 |';
+		const BLOCK                                        = '| a | b |\n|---|---|\n| 1 | 2 |';
 		// 空行を挟んで同じ表が 2 つ
-		const state                                        = createState(`${block}\n\n${block}\n`);
+		const STATE                                        = CreateState(`${BLOCK}\n\n${BLOCK}\n`);
 		// 出現順の Table。空ならまだ走査していない
-		const tables: import('@lezer/common').SyntaxNode[] = [];
-		syntaxTree(state).iterate({
+		const TABLES: import('@lezer/common').SyntaxNode[] = [];
+		syntaxTree(STATE).iterate({
 			/**
 			 * @param ref - ノード
 			 * @returns 子の走査を止めるとき false。続けるときは値を返さない
@@ -405,82 +405,82 @@ describe('blockWidgets', () => {
 			enter(ref) {
 				// Table だけを積む。子は走査しない
 				if (ref.name === 'Table') {
-					tables.push(ref.node);
+					TABLES.push(ref.node);
 					return false;
 				}
 			}
 		});
-		expect(tables).toHaveLength(2);
+		expect(TABLES).toHaveLength(2);
 		// 1 つ目の表の identity
-		const first  = getTableDataIdentity(extractTableData(state, tables[0]!));
+		const FIRST  = GetTableDataIdentity(ExtractTableData(STATE, TABLES[0]!));
 		// 2 つ目。中身が同じでも位置が違う
-		const second = getTableDataIdentity(extractTableData(state, tables[1]!));
-		expect(first).not.toBe(second);
+		const SECOND = GetTableDataIdentity(ExtractTableData(STATE, TABLES[1]!));
+		expect(FIRST).not.toBe(SECOND);
 		// 1 つ目の widget
-		const firstWidget  = new TableWidget(extractTableData(state, tables[0]!));
+		const FIRST_WIDGET  = new TableWidget(ExtractTableData(STATE, TABLES[0]!));
 		// 2 つ目の widget。eq は false
-		const secondWidget = new TableWidget(extractTableData(state, tables[1]!));
-		expect(firstWidget.eq(secondWidget)).toBe(false);
+		const SECOND_WIDGET = new TableWidget(ExtractTableData(STATE, TABLES[1]!));
+		expect(FIRST_WIDGET.eq(SECOND_WIDGET)).toBe(false);
 	});
 
 	it('列幅属性だけ違う同じ位置の表は identity が同じ', () => {
 		// 列幅の無い表
-		const plain = createState('| a | b |\n|---|---|\n| 1 | 2 |\n');
+		const PLAIN = CreateState('| a | b |\n|---|---|\n| 1 | 2 |\n');
 		// 列幅だけを足した同じ位置の表
-		const sized = createState('| a{colwidths=120,80} | b |\n|---|---|\n| 1 | 2 |\n');
-		expect(getTableDataIdentity(extractTableData(plain, findNode(plain, 'Table')!))).toBe(getTableDataIdentity(extractTableData(sized, findNode(sized, 'Table')!)));
+		const SIZED = CreateState('| a{colwidths=120,80} | b |\n|---|---|\n| 1 | 2 |\n');
+		expect(GetTableDataIdentity(ExtractTableData(PLAIN, FindNode(PLAIN, 'Table')!))).toBe(GetTableDataIdentity(ExtractTableData(SIZED, FindNode(SIZED, 'Table')!)));
 	});
 
 	it('セル本文だけ違う同じ位置の表は identity が同じ', () => {
 		// 本文が 1 の表
-		const first  = createState('| a | b |\n|---|---|\n| 1 | 2 |\n');
+		const FIRST  = CreateState('| a | b |\n|---|---|\n| 1 | 2 |\n');
 		// 同じ位置で本文だけ br を足した表。identity は同じ
-		const second = createState('| a | b |\n|---|---|\n| 1<br>あ | 2 |\n');
-		expect(getTableDataIdentity(extractTableData(first, findNode(first, 'Table')!))).toBe(getTableDataIdentity(extractTableData(second, findNode(second, 'Table')!)));
+		const SECOND = CreateState('| a | b |\n|---|---|\n| 1<br>あ | 2 |\n');
+		expect(GetTableDataIdentity(ExtractTableData(FIRST, FindNode(FIRST, 'Table')!))).toBe(GetTableDataIdentity(ExtractTableData(SECOND, FindNode(SECOND, 'Table')!)));
 	});
 
 	it('結合だけ違う同じ位置の表は identity が違い、ウィジェットを再利用しない', () => {
 		// 結合前の 3 セル
-		const plain        = createState('|   |   |   |\n|---|---|---|\n|A|B|C|\n');
+		const PLAIN         = CreateState('|   |   |   |\n|---|---|---|\n|A|B|C|\n');
 		// 同じ位置を 3 列結合した表
-		const merged       = createState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n');
+		const MERGED        = CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |\n');
 		// 結合前の widget
-		const plainWidget  = new TableWidget(extractTableData(plain, findNode(plain, 'Table')!));
+		const PLAIN_WIDGET  = new TableWidget(ExtractTableData(PLAIN, FindNode(PLAIN, 'Table')!));
 		// 結合後の widget。再利用しない
-		const mergedWidget = new TableWidget(extractTableData(merged, findNode(merged, 'Table')!));
-		expect(getTableDataIdentity(plainWidget.data)).not.toBe(getTableDataIdentity(mergedWidget.data));
-		expect(plainWidget.eq(mergedWidget)).toBe(false);
-		expect(mergedWidget.eq(plainWidget)).toBe(false);
+		const MERGED_WIDGET = new TableWidget(ExtractTableData(MERGED, FindNode(MERGED, 'Table')!));
+		expect(GetTableDataIdentity(PLAIN_WIDGET.DATA)).not.toBe(GetTableDataIdentity(MERGED_WIDGET.DATA));
+		expect(PLAIN_WIDGET.eq(MERGED_WIDGET)).toBe(false);
+		expect(MERGED_WIDGET.eq(PLAIN_WIDGET)).toBe(false);
 	});
 
 	it('配置だけ違う同じ位置の表は identity が違い、ウィジェットを再利用しない', () => {
 		// 配置の無い 100
-		const plain         = createState('|   |\n|---|\n|100|\n');
+		const PLAIN          = CreateState('|   |\n|---|\n|100|\n');
 		// 右寄せと上下中央
-		const aligned       = createState('|   |\n|---|\n|100{align=right valign=middle}|\n');
+		const ALIGNED        = CreateState('|   |\n|---|\n|100{align=right valign=middle}|\n');
 		// 中央だけ。右寄せとは別
-		const centered      = createState('|   |\n|---|\n|100{align=center}|\n');
+		const CENTERED       = CreateState('|   |\n|---|\n|100{align=center}|\n');
 		// 配置なしの widget
-		const plainWidget   = new TableWidget(extractTableData(plain, findNode(plain, 'Table')!));
+		const PLAIN_WIDGET   = new TableWidget(ExtractTableData(PLAIN, FindNode(PLAIN, 'Table')!));
 		// 右・中央の widget
-		const alignedWidget = new TableWidget(extractTableData(aligned, findNode(aligned, 'Table')!));
+		const ALIGNED_WIDGET = new TableWidget(ExtractTableData(ALIGNED, FindNode(ALIGNED, 'Table')!));
 		// 中央だけの widget
-		const centerWidget  = new TableWidget(extractTableData(centered, findNode(centered, 'Table')!));
-		expect(getTableDataIdentity(plainWidget.data)).not.toBe(getTableDataIdentity(alignedWidget.data));
-		expect(getTableDataIdentity(alignedWidget.data)).not.toBe(getTableDataIdentity(centerWidget.data));
-		expect(plainWidget.eq(alignedWidget)).toBe(false);
-		expect(alignedWidget.eq(centerWidget)).toBe(false);
+		const CENTER_WIDGET  = new TableWidget(ExtractTableData(CENTERED, FindNode(CENTERED, 'Table')!));
+		expect(GetTableDataIdentity(PLAIN_WIDGET.DATA)).not.toBe(GetTableDataIdentity(ALIGNED_WIDGET.DATA));
+		expect(GetTableDataIdentity(ALIGNED_WIDGET.DATA)).not.toBe(GetTableDataIdentity(CENTER_WIDGET.DATA));
+		expect(PLAIN_WIDGET.eq(ALIGNED_WIDGET)).toBe(false);
+		expect(ALIGNED_WIDGET.eq(CENTER_WIDGET)).toBe(false);
 	});
 
 	it('配置が違う既存表の updateDOM は false を返し DOM を作り直す', () => {
 		// 右寄せだけが付いた 1 セル。identity の比較に使う
-		const aligned = createState('|   |\n|---|\n|100{align=right}|\n');
+		const ALIGNED = CreateState('|   |\n|---|\n|100{align=right}|\n');
 		// 右寄せの表 widget。updateDOM は作り直す
-		const widget  = new TableWidget(extractTableData(aligned, findNode(aligned, 'Table')!));
+		const WIDGET  = new TableWidget(ExtractTableData(ALIGNED, FindNode(ALIGNED, 'Table')!));
 		// 枠のクラス。配置クラスはまだ無い
-		const names   = new Set<string>(['cm-md-table-wrap']);
+		const NAMES   = new Set<string>(['cm-md-table-wrap']);
 		// 見出し行とデータ行。ソースは配置前
-		const cells   = [
+		const CELLS   = [
 			// 見出しセル。配置クラスはまだ無い
 			{
 				// 行・列と、配置前のソース
@@ -521,7 +521,7 @@ describe('blockWidgets', () => {
 			}
 		];
 		// 配置クラスの無い表枠。updateDOM は作り直す
-		const dom     = {
+		const DOM     = {
 			// 枠クラスの有無。配置クラスは持たない
 			classList: {
 				/**
@@ -529,7 +529,7 @@ describe('blockWidgets', () => {
 				 * @returns 同一なら true
 				 */
 				contains(name: string) {
-					return names.has(name);
+					return NAMES.has(name);
 				}
 			},
 			// 枠の dataset。属性は空
@@ -538,23 +538,23 @@ describe('blockWidgets', () => {
 			 * @returns セル
 			 */
 			querySelectorAll() {
-				return cells;
+				return CELLS;
 			}
 		};
-		expect(widget.updateDOM(dom as never, { state: aligned } as never)).toBe(false);
+		expect(WIDGET.updateDOM(DOM as never, { state: ALIGNED } as never)).toBe(false);
 	});
 
 	it('配置が同じ既存表の updateDOM は DOM を再利用する', () => {
 		// 右寄せだけが付いた 1 セル。identity の比較に使う
-		const aligned = createState('|   |\n|---|\n|100{align=right}|\n');
+		const ALIGNED = CreateState('|   |\n|---|\n|100{align=right}|\n');
 		// 右寄せの表 widget。DOM は再利用する
-		const widget  = new TableWidget(extractTableData(aligned, findNode(aligned, 'Table')!));
+		const WIDGET  = new TableWidget(ExtractTableData(ALIGNED, FindNode(ALIGNED, 'Table')!));
 		// 見出しセルのクラス。空は配置クラスが無い
-		const header  = new Set<string>();
+		const HEADER  = new Set<string>();
 		// データセルのクラス。右寄せが既にある
-		const data    = new Set<string>(['cm-md-table-align-right']);
+		const DATA    = new Set<string>(['cm-md-table-align-right']);
 		// 見出しと、配置済みのデータセル
-		const cells   = [
+		const CELLS   = [
 			// 見出しセル。配置クラスは空のまま
 			{
 				// 行・列と、空のソースと編集値
@@ -573,7 +573,7 @@ describe('blockWidgets', () => {
 					/**
 					 *
 					 */
-					[Symbol.iterator]: () => header.values() /**
+					[Symbol.iterator]: () => HEADER.values() /**
 					 *
 					 */,
 					/**
@@ -613,7 +613,7 @@ describe('blockWidgets', () => {
 					/**
 					 *
 					 */
-					[Symbol.iterator]: () => data.values() /**
+					[Symbol.iterator]: () => DATA.values() /**
 					 *
 					 */,
 					/**
@@ -637,7 +637,7 @@ describe('blockWidgets', () => {
 			}
 		];
 		// 枠クラスだけがある表。DOM は再利用する
-		const dom     = {
+		const DOM     = {
 			// 表枠クラスがあるときだけ真
 			classList: {
 				/**
@@ -654,20 +654,20 @@ describe('blockWidgets', () => {
 			 * @returns セル
 			 */
 			querySelectorAll() {
-				return cells;
+				return CELLS;
 			}
 		};
-		expect(widget.updateDOM(dom as never, { state: aligned } as never)).toBe(true);
+		expect(WIDGET.updateDOM(DOM as never, { state: ALIGNED } as never)).toBe(true);
 	});
 
 	it('表と表の隙間では次の表を拾わない', () => {
 		// 同じ中身の表。2 つ置くと位置だけが違う
-		const block                                        = '| a | b |\n|---|---|\n| 1 | 2 |';
+		const BLOCK                                        = '| a | b |\n|---|---|\n| 1 | 2 |';
 		// 空行を挟んで同じ表が 2 つ
-		const state                                        = createState(`${block}\n\n${block}\n`);
+		const STATE                                        = CreateState(`${BLOCK}\n\n${BLOCK}\n`);
 		// 出現順の Table。空ならまだ走査していない
-		const tables: import('@lezer/common').SyntaxNode[] = [];
-		syntaxTree(state).iterate({
+		const TABLES: import('@lezer/common').SyntaxNode[] = [];
+		syntaxTree(STATE).iterate({
 			/**
 			 * @param ref - ノード
 			 * @returns 子の走査を止めるとき false。続けるときは値を返さない
@@ -675,24 +675,24 @@ describe('blockWidgets', () => {
 			enter(ref) {
 				// Table だけを積む。子は走査しない
 				if (ref.name === 'Table') {
-					tables.push(ref.node);
+					TABLES.push(ref.node);
 					return false;
 				}
 			}
 		});
-		expect(tables).toHaveLength(2);
-		expect(findTableNodeAt(state, tables[0]!.from)?.from).toBe(tables[0]!.from);
-		expect(findTableNodeAt(state, tables[1]!.from)?.from).toBe(tables[1]!.from);
-		expect(findTableNodeAt(state, tables[0]!.to)?.from).not.toBe(tables[1]!.from);
+		expect(TABLES).toHaveLength(2);
+		expect(FindTableNodeAt(STATE, TABLES[0]!.from)?.from).toBe(TABLES[0]!.from);
+		expect(FindTableNodeAt(STATE, TABLES[1]!.from)?.from).toBe(TABLES[1]!.from);
+		expect(FindTableNodeAt(STATE, TABLES[0]!.to)?.from).not.toBe(TABLES[1]!.from);
 	});
 
 	it('列幅の書き戻しは指定した表だけを変える', () => {
 		// 同じ中身の表。2 つ目だけ列幅を書く
-		const block = '| a | b |\n|---|---|\n| 1 | 2 |';
+		const BLOCK = '| a | b |\n|---|---|\n| 1 | 2 |';
 		// dispatch で 2 つ目の表だけを更新する
-		const view  = {
+		const VIEW  = {
 			// 同じ表が 2 つ。2 つ目だけを変える
-			state: createState(`${block}\n\n${block}\n`),
+			state: CreateState(`${BLOCK}\n\n${BLOCK}\n`),
 			/**
 			 * @param spec - 更新
 			 */
@@ -702,8 +702,8 @@ describe('blockWidgets', () => {
 			}
 		};
 		// 書き込み前の Table。2 件
-		const tables: import('@lezer/common').SyntaxNode[] = [];
-		syntaxTree(view.state).iterate({
+		const TABLES: import('@lezer/common').SyntaxNode[] = [];
+		syntaxTree(VIEW.state).iterate({
 			/**
 			 * @param ref - ノード
 			 * @returns 子の走査を止めるとき false。続けるときは値を返さない
@@ -711,16 +711,16 @@ describe('blockWidgets', () => {
 			enter(ref) {
 				// Table だけを積む。子は走査しない
 				if (ref.name === 'Table') {
-					tables.push(ref.node);
+					TABLES.push(ref.node);
 					return false;
 				}
 			}
 		});
-		expect(tables).toHaveLength(2);
+		expect(TABLES).toHaveLength(2);
 		expect(
-			persistTableLayout(
-				view as never,
-				tables[1]!.from,
+			PersistTableLayout(
+				VIEW as never,
+				TABLES[1]!.from,
 				{
 					// 2 列の幅。px
 					widths: [160, 90],
@@ -737,8 +737,8 @@ describe('blockWidgets', () => {
 		).toBe(true);
 
 		// 書き込み後の Table。1 件目の位置は変わらない
-		const after: import('@lezer/common').SyntaxNode[] = [];
-		syntaxTree(view.state).iterate({
+		const AFTER: import('@lezer/common').SyntaxNode[] = [];
+		syntaxTree(VIEW.state).iterate({
 			/**
 			 * @param ref - ノード
 			 * @returns 子の走査を止めるとき false。続けるときは値を返さない
@@ -746,26 +746,26 @@ describe('blockWidgets', () => {
 			enter(ref) {
 				// Table だけを積む。子は走査しない
 				if (ref.name === 'Table') {
-					after.push(ref.node);
+					AFTER.push(ref.node);
 					return false;
 				}
 			}
 		});
-		expect(after).toHaveLength(2);
-		expect(after[0]!.from).toBe(tables[0]!.from);
-		expect(view.state.doc.sliceString(after[0]!.from, after[0]!.to)).not.toContain('colwidths');
-		expect(view.state.doc.sliceString(after[1]!.from, after[1]!.to)).toContain('{colwidths=160,90}');
+		expect(AFTER).toHaveLength(2);
+		expect(AFTER[0]!.from).toBe(TABLES[0]!.from);
+		expect(VIEW.state.doc.sliceString(AFTER[0]!.from, AFTER[0]!.to)).not.toContain('colwidths');
+		expect(VIEW.state.doc.sliceString(AFTER[1]!.from, AFTER[1]!.to)).toContain('{colwidths=160,90}');
 	});
 
 	it('表セルクリック用の同期処理はCodeMirrorの選択をセルのソース位置へ移す', () => {
 		// 見出しの後ろの表。セルクリックでソース位置へ移す
-		const state = createState(['# 見出し', '', '| a | b |', '|---|---|', '| 1 | 2 |'].join('\n'));
+		const STATE = CreateState(['# 見出し', '', '| a | b |', '|---|---|', '| 1 | 2 |'].join('\n'));
 		// 最初の表。表示とソースを分ける
-		const data  = extractTableData(state, findNode(state, 'Table')!);
+		const DATA  = ExtractTableData(STATE, FindNode(STATE, 'Table')!);
 		// 選択の移動を受けるビュー
-		const view  = {
+		const VIEW  = {
 			// クリック前の状態
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
@@ -776,25 +776,25 @@ describe('blockWidgets', () => {
 		};
 
 		expect(
-			syncTableCellEditorSelection(view as never, data, {
+			SyncTableCellEditorSelection(VIEW as never, DATA, {
 				// 先頭データ行
 				row: 1,
 				// 2 列目。0 始まり
 				column: 1
 			})
 		).toBe(true);
-		expect(view.state.selection.main.head).toBe(data.rowSources[0]![1]!.from);
+		expect(VIEW.state.selection.main.head).toBe(DATA.rowSources[0]![1]!.from);
 	});
 
 	it('存在しない表セルではCodeMirrorの選択を変更しない', () => {
 		// 1 セルだけの表。範囲外のクリックは選択を変えない
-		const state = createState('| a |\n|---|\n| 1 |');
+		const STATE = CreateState('| a |\n|---|\n| 1 |');
 		// 最初の表。表示とソースを分ける
-		const data  = extractTableData(state, findNode(state, 'Table')!);
+		const DATA  = ExtractTableData(STATE, FindNode(STATE, 'Table')!);
 		// dispatch されたら失敗。範囲外では呼ばない
-		const view  = {
+		const VIEW  = {
 			// 選択は先頭のまま
-			state,
+			state: STATE,
 			/**
 			 */
 			dispatch() {
@@ -803,26 +803,26 @@ describe('blockWidgets', () => {
 		};
 
 		expect(
-			syncTableCellEditorSelection(view as never, data, {
+			SyncTableCellEditorSelection(VIEW as never, DATA, {
 				// 表に無い行
 				row: 9,
 				// 表に無い列
 				column: 9
 			})
 		).toBe(false);
-		expect(view.state.selection.main.head).toBe(0);
+		expect(VIEW.state.selection.main.head).toBe(0);
 	});
 
 	it('選択ヘッダー表示による表の再配置だけではセルドラッグ選択を開始しない', () => {
 		// ドラッグ開始。4px 未満は再配置であって選択開始ではない
-		const origin = {
+		const ORIGIN = {
 			// 開始の横位置。px
 			x: 420,
 			// 開始の縦位置。px
 			y: 280
 		};
 		expect(
-			hasTableSelectionPointerMoved(origin, {
+			HasTableSelectionPointerMoved(ORIGIN, {
 				// 開始と同じ横位置。px
 				x: 420,
 				// 開始と同じ縦位置。px
@@ -830,7 +830,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			hasTableSelectionPointerMoved(origin, {
+			HasTableSelectionPointerMoved(ORIGIN, {
 				// 開始から 3px。閾値未満
 				x: 423,
 				// 縦は開始のまま。px
@@ -838,7 +838,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			hasTableSelectionPointerMoved(origin, {
+			HasTableSelectionPointerMoved(ORIGIN, {
 				// 開始から 4px。選択開始
 				x: 424,
 				// 縦は開始のまま。px
@@ -846,7 +846,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(true);
 		expect(
-			hasTableSelectionPointerMoved(origin, {
+			HasTableSelectionPointerMoved(ORIGIN, {
 				// 横は開始のまま。px
 				x: 420,
 				// 開始から 6px。選択開始
@@ -857,30 +857,30 @@ describe('blockWidgets', () => {
 
 	it('検証表の Windows パスでも覚えた幅で表示し、行へ書いたあと抽出できる', () => {
 		// 覚えた幅 64 を表示し、行へも書くパス
-		const path = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png';
-		rememberCellImageWidth(path, 64, {
+		const PATH = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png';
+		RememberCellImageWidth(PATH, 64, {
 			// 先頭データ行
 			row: 1,
 			// 画像のある 4 列目。0 始まり
 			column: 3
 		});
 		// 4 列目にそのパスがある 1 行の表
-		const doc   = ['|   |   |   |   |   |', '|---|---|---|---|---|', `|クリスマス|ユイ(クリスマス)|クリユイ|![[${path}]]|火|`].join('\n');
+		const DOC   = ['|   |   |   |   |   |', '|---|---|---|---|---|', `|クリスマス|ユイ(クリスマス)|クリユイ|![[${PATH}]]|火|`].join('\n');
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 4 列目の画像。覚えた幅 64
-		const image = data.rows[0]![3]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.raw : null).toBe(path);
-		expect(image?.kind === 'image' ? image.spec.width : null).toBe(64);
+		const IMAGE = DATA.rows[0]![3]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.raw : null).toBe(PATH);
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBe(64);
 
 		// 行テキストへ幅を書くビュー
-		const view = {
+		const VIEW = {
 			// 書き込み前の状態
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
@@ -890,31 +890,31 @@ describe('blockWidgets', () => {
 			}
 		};
 		// 画像記法の開始。見つからなければ -1
-		const pos = doc.indexOf('![[');
-		expect(applyImageWidthOnDocumentLine(view as never, pos, 64)).toBe(true);
+		const POS = DOC.indexOf('![[');
+		expect(ApplyImageWidthOnDocumentLine(VIEW as never, POS, 64)).toBe(true);
 		// 幅を書いたあとの表データ
-		const written = extractTableData(view.state, findNode(view.state, 'Table')!);
+		const WRITTEN = ExtractTableData(VIEW.state, FindNode(VIEW.state, 'Table')!);
 		// 4 列目の画像。幅 64 が残る
-		const sized   = written.rows[0]![3]!.find((node) => node.kind === 'image');
-		expect(sized?.kind === 'image' ? sized.spec.width : null).toBe(64);
-		expect(written.rowSources[0]![3]!.text).toContain('\\|64');
+		const SIZED   = WRITTEN.rows[0]![3]!.find((node) => node.kind === 'image');
+		expect(SIZED?.kind === 'image' ? SIZED.spec.width : null).toBe(64);
+		expect(WRITTEN.rowSources[0]![3]!.text).toContain('\\|64');
 	});
 
 	it('検証表4行目は TableWidget の view から \\|幅 を書く', () => {
 		// 4 行目に書く Windows パス
-		const path     = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image004.png';
+		const PATH     = 'C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image004.png';
 		// そのパスを含む最終行
-		const princess = `|プリンセス|ユイ(プリンセス)|プリユイ|![[${path}]]|光|`;
+		const PRINCESS = `|プリンセス|ユイ(プリンセス)|プリユイ|![[${PATH}]]|光|`;
 		// 見出しと 4 行。対象は最後の行
-		const doc      = ['|   |   |   |   |   |', '|---|---|---|---|---|', '|クリスマス|ユイ(クリスマス)|クリユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png]]|火|', '|サマー|ユイ(サマー)|水ユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image002.png]]|水|', '|ニューイヤー|ユイ(ニューイヤー)|正月ユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image003.png]]|光|', princess].join('\n');
+		const DOC      = ['|   |   |   |   |   |', '|---|---|---|---|---|', '|クリスマス|ユイ(クリスマス)|クリユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image001-5.png]]|火|', '|サマー|ユイ(サマー)|水ユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image002.png]]|水|', '|ニューイヤー|ユイ(ニューイヤー)|正月ユイ|![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image003.png]]|光|', PRINCESS].join('\n');
 		// カーソルは文書先頭。対象行はソース表示
-		const state    = createState(doc, 0);
+		const STATE    = CreateState(DOC, 0);
 		// 4 行目へ幅を書く表データ
-		const data     = extractTableData(state, findNode(state, 'Table')!);
+		const DATA     = ExtractTableData(STATE, FindNode(STATE, 'Table')!);
 		// 行へ \\|幅 を書くビュー
-		const view     = {
+		const VIEW     = {
 			// 書き込み前の 4 行の表
-			state,
+			state: STATE,
 			/**
 			 * @param spec - 更新
 			 */
@@ -924,11 +924,11 @@ describe('blockWidgets', () => {
 			}
 		};
 		// パスだけを持つ画像枠。表の枠は closest が返さない
-		const wrap = {
+		const WRAP = {
 			// スラッシュへ直したパス。表の枠は持たない
 			dataset: {
 				// 幅を書く画像のパス
-				imagePath: path.replaceAll('\\', '/')
+				imagePath: PATH.replaceAll('\\', '/')
 			},
 			/**
 			 * 祖先を探すモック。このケースでは表の枠を持たない
@@ -939,75 +939,75 @@ describe('blockWidgets', () => {
 			}
 		} as unknown as HTMLElement;
 		expect(
-			writeTableCellImageWidth(
-				view as never,
-				data,
+			WriteTableCellImageWidth(
+				VIEW as never,
+				DATA,
 				{
 					// 4 行目。見出しの次から数えて 4
 					row: 4,
 					// 画像のある 4 列目。0 始まり
 					column: 3
 				},
-				wrap,
-				data.rows[3]![3] ?? [],
+				WRAP,
+				DATA.rows[3]![3] ?? [],
 				430
 			)
 		).toBe(true);
-		expect(view.state.doc.toString()).toContain('![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image004.png\\|430]]');
-		expect(view.state.doc.toString()).toContain('|光|');
-		expect(view.state.doc.toString()).not.toContain('png|430]]|光|');
-		expect(view.state.doc.toString()).toContain('clip_image003.png]]');
+		expect(VIEW.state.doc.toString()).toContain('![[C:\\Users\\tmsys\\Pictures\\TMS-MDEditor\\Screenshots\\clip_image004.png\\|430]]');
+		expect(VIEW.state.doc.toString()).toContain('|光|');
+		expect(VIEW.state.doc.toString()).not.toContain('png|430]]|光|');
+		expect(VIEW.state.doc.toString()).toContain('clip_image003.png]]');
 	});
 
 	it('ソースに幅が無くても覚えた幅でセル画像を表示する', () => {
-		rememberCellImageWidth('C:\\\\shots\\\\a.png', 96);
+		RememberCellImageWidth('C:\\\\shots\\\\a.png', 96);
 		// 幅の無い埋め込み画像が 1 セルにある表。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 先頭セルの画像。無ければ undefined
-		const image = data.rows[0]![0]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.raw : null).toBe('C:\\\\shots\\\\a.png');
-		expect(image?.kind === 'image' ? image.spec.width : null).toBe(96);
+		const IMAGE = DATA.rows[0]![0]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.raw : null).toBe('C:\\\\shots\\\\a.png');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBe(96);
 	});
 
 	it('ソースの幅を優先し、覚えた幅も更新する', () => {
-		rememberCellImageWidth('C:\\\\shots\\\\a.png', 40);
+		RememberCellImageWidth('C:\\\\shots\\\\a.png', 40);
 		// 幅 72 の埋め込み。サイズを画像ノードに残す。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png\\|72]] |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png\\|72]] |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 先頭セルの画像。無ければ undefined
-		const image = data.rows[0]![0]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.width : null).toBe(72);
-		expect(recallCellImageWidth('C:\\\\shots\\\\a.png')).toBe(72);
+		const IMAGE = DATA.rows[0]![0]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBe(72);
+		expect(RecallCellImageWidth('C:\\\\shots\\\\a.png')).toBe(72);
 	});
 
 	it('ソースから幅を消したら覚えた幅も忘れる', () => {
-		rememberCellImageWidth('C:\\\\shots\\\\a.png', 88);
-		forgetCellImageWidth('C:\\\\shots\\\\a.png');
+		RememberCellImageWidth('C:\\\\shots\\\\a.png', 88);
+		ForgetCellImageWidth('C:\\\\shots\\\\a.png');
 		// 幅の無い埋め込み画像が 1 セルにある表。カーソルは先頭
-		const state = createState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
+		const STATE = CreateState('|   |\n| --- |\n| ![[C:\\\\shots\\\\a.png]] |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 先頭セルの画像。無ければ undefined
-		const image = data.rows[0]![0]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.width : null).toBeNull();
+		const IMAGE = DATA.rows[0]![0]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBeNull();
 	});
 
 	it('表セルへ幅を書いたあと抽出でも幅を保つ', () => {
 		// 2 列目の画像へ幅 88 を書く表
-		const doc  = '| a | 画像 |\n| --- | --- |\n| 1 | ![[C:\\\\shots\\\\a.png]] |\n';
+		const DOC  = '| a | 画像 |\n| --- | --- |\n| 1 | ![[C:\\\\shots\\\\a.png]] |\n';
 		// その表。カーソルは先頭
-		const view = {
+		const VIEW = {
 			// 幅を書く前。カーソルは先頭
-			state: createState(doc, 0),
+			state: CreateState(DOC, 0),
 			/**
 			 * @param spec - 更新
 			 */
@@ -1017,215 +1017,215 @@ describe('blockWidgets', () => {
 			}
 		};
 		// 画像記法の開始。見つからなければ -1
-		const pos = doc.indexOf('![[');
-		expect(applyImageDisplayWidth(view as never, pos, 88)).toBe(true);
+		const POS = DOC.indexOf('![[');
+		expect(ApplyImageDisplayWidth(VIEW as never, POS, 88)).toBe(true);
 		// 書き込み後の Table。無ければ null
-		const table = findNode(view.state, 'Table');
+		const TABLE = FindNode(VIEW.state, 'Table');
 		// 幅がソースに残った表データ
-		const data  = extractTableData(view.state, table!);
+		const DATA  = ExtractTableData(VIEW.state, TABLE!);
 		// 2 列目の画像。幅 88
-		const image = data.rows[0]![1]!.find((node) => node.kind === 'image');
-		expect(image?.kind === 'image' ? image.spec.width : null).toBe(88);
-		expect(data.rowSources[0]![1]!.text).toContain('\\|88');
-		expect(getTableDataIdentity(data)).toBe(getTableDataIdentity(extractTableData(view.state, table!)));
+		const IMAGE = DATA.rows[0]![1]!.find((node) => node.kind === 'image');
+		expect(IMAGE?.kind === 'image' ? IMAGE.spec.width : null).toBe(88);
+		expect(DATA.rowSources[0]![1]!.text).toContain('\\|88');
+		expect(GetTableDataIdentity(DATA)).toBe(GetTableDataIdentity(ExtractTableData(VIEW.state, TABLE!)));
 	});
 
 	it('テーブルデータを抽出し、強調・ハイライトを保持する', () => {
 		// 太字とハイライト。表示ノードに kind が残る。カーソルは先頭
-		const state = createState('| a | b |\n| --- | --- |\n| **1** | ==y== |\n', 0);
+		const STATE = CreateState('| a | b |\n| --- | --- |\n| **1** | ==y== |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
-		expect(table).not.toBeNull();
+		const TABLE = FindNode(STATE, 'Table');
+		expect(TABLE).not.toBeNull();
 		// 表示ノードと、記法を残したソース
-		const data = extractTableData(state, table!);
-		expect(tableCellNodesToPlainText(data.headers[0]!)).toBe('a');
-		expect(tableCellNodesToPlainText(data.rows[0]![0]!)).toBe('1');
-		expect(data.rows[0]![0]!.some((node) => node.kind === 'strong')).toBe(true);
-		expect(data.rows[0]![1]!.some((node) => node.kind === 'highlight')).toBe(true);
+		const DATA = ExtractTableData(STATE, TABLE!);
+		expect(TableCellNodesToPlainText(DATA.headers[0]!)).toBe('a');
+		expect(TableCellNodesToPlainText(DATA.rows[0]![0]!)).toBe('1');
+		expect(DATA.rows[0]![0]!.some((node) => node.kind === 'strong')).toBe(true);
+		expect(DATA.rows[0]![1]!.some((node) => node.kind === 'highlight')).toBe(true);
 	});
 
 	it('テーブルの空セルと末尾空行を列として保持する', () => {
 		// 空セルと末尾の空行。列数は落とさない。カーソルは先頭
-		const state = createState('| No. | 内容 | 備考 |\n| --- | --- | --- |\n| | | 情報行 |\n| | | |\n', 0);
+		const STATE = CreateState('| No. | 内容 | 備考 |\n| --- | --- | --- |\n| | | 情報行 |\n| | | |\n', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
-		expect(table).not.toBeNull();
+		const TABLE = FindNode(STATE, 'Table');
+		expect(TABLE).not.toBeNull();
 		// 表示ノードと、記法を残したソース
-		const data = extractTableData(state, table!);
-		expect(data.rows[0]).toHaveLength(3);
-		expect(tableCellNodesToPlainText(data.rows[0]![0]!)).toBe('');
-		expect(tableCellNodesToPlainText(data.rows[0]![1]!)).toBe('');
-		expect(tableCellNodesToPlainText(data.rows[0]![2]!)).toBe('情報行');
-		expect(data.rows[1]).toHaveLength(3);
-		expect(data.rowSources[1]).toHaveLength(3);
-		expect(data.rows[1]!.map(tableCellNodesToPlainText)).toEqual(['', '', '']);
+		const DATA = ExtractTableData(STATE, TABLE!);
+		expect(DATA.rows[0]).toHaveLength(3);
+		expect(TableCellNodesToPlainText(DATA.rows[0]![0]!)).toBe('');
+		expect(TableCellNodesToPlainText(DATA.rows[0]![1]!)).toBe('');
+		expect(TableCellNodesToPlainText(DATA.rows[0]![2]!)).toBe('情報行');
+		expect(DATA.rows[1]).toHaveLength(3);
+		expect(DATA.rowSources[1]).toHaveLength(3);
+		expect(DATA.rows[1]!.map(TableCellNodesToPlainText)).toEqual(['', '', '']);
 	});
 
 	it('isBreakHtmlTag は br 系のみ真', () => {
-		expect(isBreakHtmlTag('<br>')).toBe(true);
-		expect(isBreakHtmlTag('<br/>')).toBe(true);
-		expect(isBreakHtmlTag('<br />')).toBe(true);
-		expect(isBreakHtmlTag('<span>')).toBe(false);
+		expect(IsBreakHtmlTag('<br>')).toBe(true);
+		expect(IsBreakHtmlTag('<br/>')).toBe(true);
+		expect(IsBreakHtmlTag('<br />')).toBe(true);
+		expect(IsBreakHtmlTag('<span>')).toBe(false);
 	});
 
 	it('表セルの [[path\\|label]] はラベルだけを表示する', () => {
 		// パスとラベル。見えるのはラベルだけ
-		const doc   = '| [[docs/要望_009\\|要望_009]] |\n| --- |\n';
+		const DOC   = '| [[docs/要望_009\\|要望_009]] |\n| --- |\n';
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 見出しセルの内部リンク。無ければ undefined
-		const wiki  = data.headerSources[0]?.inlineRanges.find((inlineRange) => inlineRange.kind === 'wikilink');
+		const WIKI  = DATA.headerSources[0]?.inlineRanges.find((inlineRange) => inlineRange.kind === 'wikilink');
 		// 隠すパスと区切り。ラベルは含まない
-		const hide  = 'docs/要望_009\\|';
+		const HIDE  = 'docs/要望_009\\|';
 		// 隠す範囲の開始。見つからなければ -1
-		const from  = data.headerSources[0]!.editableText.indexOf(hide);
+		const FROM  = DATA.headerSources[0]!.editableText.indexOf(HIDE);
 
-		expect(tableCellNodesToPlainText(data.headers[0]!)).toBe('要望_009');
-		expect(from).toBeGreaterThanOrEqual(0);
-		expect(wiki?.markRanges).toEqual(expect.arrayContaining([{ from, to: from + hide.length }]));
+		expect(TableCellNodesToPlainText(DATA.headers[0]!)).toBe('要望_009');
+		expect(FROM).toBeGreaterThanOrEqual(0);
+		expect(WIKI?.markRanges).toEqual(expect.arrayContaining([{ from: FROM, to: FROM + HIDE.length }]));
 	});
 
 	it('テーブルセル内の br を AST に含める', () => {
 		// 見出しセルに br。表示は改行。カーソルは先頭
-		const state = createState('| a<br>b | c |\n| --- | --- |\n| 1 | 2 |', 0);
+		const STATE = CreateState('| a<br>b | c |\n| --- | --- |\n| 1 | 2 |', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
-		expect(data.headers[0]!.some((node) => node.kind === 'br')).toBe(true);
-		expect(tableCellNodesToPlainText(data.headers[0]!)).toBe('a\nb');
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		expect(DATA.headers[0]!.some((node) => node.kind === 'br')).toBe(true);
+		expect(TableCellNodesToPlainText(DATA.headers[0]!)).toBe('a\nb');
 	});
 
 	it('表セルの編集値ではHTML改行タグだけを実改行へ変換する', () => {
 		// 説明セルの HTML 改行。編集値では実改行になる
-		const description = ['**外部公開されてはいけない機密性の高い内容**を置く場所', '・プライベートな内容（ログイン情報など含む）', '・顧客業務で使用する内容', '・Obsidianの機能の検証など'].join('<br>');
+		const DESCRIPTION = ['**外部公開されてはいけない機密性の高い内容**を置く場所', '・プライベートな内容（ログイン情報など含む）', '・顧客業務で使用する内容', '・Obsidianの機能の検証など'].join('<br>');
 		// コードセルの br はリテラルのまま、外の br だけ改行
-		const doc         = `| Vault名 | 説明 |\n| --- | --- |\n| TmObsidian01 | ${description} |\n| code | \`code<br>literal\`<br>次 |`;
+		const DOC         = `| Vault名 | 説明 |\n| --- | --- |\n| TmObsidian01 | ${DESCRIPTION} |\n| code | \`code<br>literal\`<br>次 |`;
 		// カーソルは先頭
-		const state       = createState(doc, 0);
+		const STATE       = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table       = findNode(state, 'Table');
+		const TABLE       = FindNode(STATE, 'Table');
 		// 表示と編集値を分けた表データ
-		const data        = extractTableData(state, table!);
+		const DATA        = ExtractTableData(STATE, TABLE!);
 
-		expect(data.rows[0]![1]!.some((node) => node.kind === 'br')).toBe(true);
-		expect(data.rowSources[0]![1]!.text).toBe(description);
-		expect(data.rowSources[0]![1]!.editableText).toBe(description.replaceAll('<br>', '\n'));
-		expect(data.rowSources[1]![1]!.editableText).toBe('`code<br>literal`\n次');
+		expect(DATA.rows[0]![1]!.some((node) => node.kind === 'br')).toBe(true);
+		expect(DATA.rowSources[0]![1]!.text).toBe(DESCRIPTION);
+		expect(DATA.rowSources[0]![1]!.editableText).toBe(DESCRIPTION.replaceAll('<br>', '\n'));
+		expect(DATA.rowSources[1]![1]!.editableText).toBe('`code<br>literal`\n次');
 	});
 
 	it('表セル編集中もキャレット外のインライン記法をプレビュー表示できる範囲を保持する', () => {
 		// コードとハイライトが br でつながる説明
-		const description   = ['Cursor,Claude等AIに参照させる`abc`設計書や==各種==ドキュメントを置く場所', '（仮に外部に情報が漏れても影響のない性質の内容のみ置く）'].join('<br>');
+		const DESCRIPTION    = ['Cursor,Claude等AIに参照させる`abc`設計書や==各種==ドキュメントを置く場所', '（仮に外部に情報が漏れても影響のない性質の内容のみ置く）'].join('<br>');
 		// その説明が 1 セルにある表
-		const doc           = `| Vault名 | 説明 |\n| --- | --- |\n| PublicDocs | ${description} |`;
+		const DOC            = `| Vault名 | 説明 |\n| --- | --- |\n| PublicDocs | ${DESCRIPTION} |`;
 		// カーソルは先頭
-		const state         = createState(doc, 0);
+		const STATE          = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table         = findNode(state, 'Table');
+		const TABLE          = FindNode(STATE, 'Table');
 		// インライン範囲を取る表データ
-		const data          = extractTableData(state, table!);
+		const DATA           = ExtractTableData(STATE, TABLE!);
 		// 説明セルのソース
-		const source        = data.rowSources[0]![1]!;
+		const SOURCE         = DATA.rowSources[0]![1]!;
 		// インラインコードの範囲。無ければ undefined
-		const code          = source.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
+		const CODE           = SOURCE.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
 		// ハイライトの範囲。無ければ undefined
-		const highlight     = source.inlineRanges.find((inlineRange) => inlineRange.kind === 'highlight');
+		const HIGHLIGHT      = SOURCE.inlineRanges.find((inlineRange) => inlineRange.kind === 'highlight');
 		// `abc` の開始。見つからなければ -1
-		const codeFrom      = source.editableText.indexOf('`abc`');
+		const CODE_FROM      = SOURCE.editableText.indexOf('`abc`');
 		// ==各種== の開始。見つからなければ -1
-		const highlightFrom = source.editableText.indexOf('==各種==');
+		const HIGHLIGHT_FROM = SOURCE.editableText.indexOf('==各種==');
 
-		expect(source.editableText).toBe(description.replace('<br>', '\n'));
-		expect(code).toMatchObject({
+		expect(SOURCE.editableText).toBe(DESCRIPTION.replace('<br>', '\n'));
+		expect(CODE).toMatchObject({
 			// `abc` の開始。編集テキスト上
-			from: codeFrom,
+			from: CODE_FROM,
 			// 閉じバッククォートの直後
-			to: codeFrom + '`abc`'.length,
+			to: CODE_FROM + '`abc`'.length,
 			// 開きと閉じのバッククォート
 			markRanges: [
 				{
 					// 開きの開始
-					from: codeFrom,
+					from: CODE_FROM,
 					// 開きの直後
-					to: codeFrom + 1
+					to: CODE_FROM + 1
 				},
 				{
 					// 閉じの開始
-					from: codeFrom + 4,
+					from: CODE_FROM + 4,
 					// 閉じの直後
-					to: codeFrom + 5
+					to: CODE_FROM + 5
 				}
 			]
 		});
-		expect(highlight).toMatchObject({
+		expect(HIGHLIGHT).toMatchObject({
 			// ==各種== の開始。編集テキスト上
-			from: highlightFrom,
+			from: HIGHLIGHT_FROM,
 			// 閉じ == の直後
-			to: highlightFrom + '==各種=='.length,
+			to: HIGHLIGHT_FROM + '==各種=='.length,
 			// 開きと閉じの ==
 			markRanges: [
 				{
 					// 開きの開始
-					from: highlightFrom,
+					from: HIGHLIGHT_FROM,
 					// 開き == の直後
-					to: highlightFrom + 2
+					to: HIGHLIGHT_FROM + 2
 				},
 				{
 					// 閉じの開始
-					from: highlightFrom + 4,
+					from: HIGHLIGHT_FROM + 4,
 					// 閉じ == の直後
-					to: highlightFrom + 6
+					to: HIGHLIGHT_FROM + 6
 				}
 			]
 		});
-		expect(getActiveTableCellInlineRangeIds(source.inlineRanges, 0)).toEqual([]);
-		expect(getActiveTableCellInlineRangeIds(source.inlineRanges, codeFrom + 2)).toEqual([code!.id]);
-		expect(getActiveTableCellInlineRangeIds(source.inlineRanges, highlightFrom + 3)).toEqual([highlight!.id]);
-		expect(getTableCellEditableOffsetFromPreview(source.editableText, source.inlineRanges, codeFrom + 1)).toBe(codeFrom + 2);
-		expect(getTableCellEditableOffsetFromPreview(source.editableText, source.inlineRanges, highlightFrom - 2 + 1)).toBe(highlightFrom + 3);
+		expect(GetActiveTableCellInlineRangeIds(SOURCE.inlineRanges, 0)).toEqual([]);
+		expect(GetActiveTableCellInlineRangeIds(SOURCE.inlineRanges, CODE_FROM + 2)).toEqual([CODE!.id]);
+		expect(GetActiveTableCellInlineRangeIds(SOURCE.inlineRanges, HIGHLIGHT_FROM + 3)).toEqual([HIGHLIGHT!.id]);
+		expect(GetTableCellEditableOffsetFromPreview(SOURCE.editableText, SOURCE.inlineRanges, CODE_FROM + 1)).toBe(CODE_FROM + 2);
+		expect(GetTableCellEditableOffsetFromPreview(SOURCE.editableText, SOURCE.inlineRanges, HIGHLIGHT_FROM - 2 + 1)).toBe(HIGHLIGHT_FROM + 3);
 	});
 
 	it('表セルの `{java}` インラインコードは言語接頭辞を markRanges に含める', () => {
 		// 接頭辞の直後に空白が無い java。接頭辞も mark に入れる
-		const doc      = '| col |\n| --- |\n| `{java}String a;` |';
+		const DOC       = '| col |\n| --- |\n| `{java}String a;` |';
 		// カーソルは文書先頭。対象行はソース表示
-		const state    = createState(doc, 0);
+		const STATE     = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table    = findNode(state, 'Table');
+		const TABLE     = FindNode(STATE, 'Table');
 		// インライン範囲を取る表データ
-		const data     = extractTableData(state, table!);
+		const DATA      = ExtractTableData(STATE, TABLE!);
 		// 先頭セルのソース。表示用テキストとは別に記法が残る
-		const source   = data.rowSources[0]![0]!;
+		const SOURCE    = DATA.rowSources[0]![0]!;
 		// java のインラインコード。無ければ undefined
-		const code     = source.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
+		const CODE      = SOURCE.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
 		// 記法全体の開始。見つからなければ -1
-		const codeFrom = source.editableText.indexOf('`{java}String a;`');
+		const CODE_FROM = SOURCE.editableText.indexOf('`{java}String a;`');
 
-		expect(code?.codeLanguage).toBe('java');
-		expect(code?.markRanges).toEqual(
+		expect(CODE?.codeLanguage).toBe('java');
+		expect(CODE?.markRanges).toEqual(
 			expect.arrayContaining([
 				{
 					// 開きバッククォートの開始
-					from: codeFrom,
+					from: CODE_FROM,
 					// 開きの直後
-					to: codeFrom + 1
+					to: CODE_FROM + 1
 				},
 				{
 					// 言語接頭辞の開始。空白は含まない
-					from: codeFrom + 1,
+					from: CODE_FROM + 1,
 					// 接頭辞の直後
-					to: codeFrom + 7
+					to: CODE_FROM + 7
 				},
 				{
 					// 閉じバッククォートの開始
-					from: codeFrom + 16,
+					from: CODE_FROM + 16,
 					// 閉じの直後
-					to: codeFrom + 17
+					to: CODE_FROM + 17
 				}
 			])
 		);
@@ -1233,40 +1233,40 @@ describe('blockWidgets', () => {
 
 	it('表セルの `{java}` 直後の空白も markRanges に含める', () => {
 		// 接頭辞の直後に空白が 2 つ。空白も mark に入れる
-		const doc      = '| col |\n| --- |\n| `{java}  x` |';
+		const DOC       = '| col |\n| --- |\n| `{java}  x` |';
 		// カーソルは文書先頭。対象行はソース表示
-		const state    = createState(doc, 0);
+		const STATE     = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table    = findNode(state, 'Table');
+		const TABLE     = FindNode(STATE, 'Table');
 		// インライン範囲を取る表データ
-		const data     = extractTableData(state, table!);
+		const DATA      = ExtractTableData(STATE, TABLE!);
 		// 先頭セルのソース。表示用テキストとは別に記法が残る
-		const source   = data.rowSources[0]![0]!;
+		const SOURCE    = DATA.rowSources[0]![0]!;
 		// 空白付き java のインラインコード。無ければ undefined
-		const code     = source.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
+		const CODE      = SOURCE.inlineRanges.find((inlineRange) => inlineRange.kind === 'code');
 		// 記法全体の開始。見つからなければ -1
-		const codeFrom = source.editableText.indexOf('`{java}  x`');
+		const CODE_FROM = SOURCE.editableText.indexOf('`{java}  x`');
 
-		expect(code?.codeLanguage).toBe('java');
-		expect(code?.markRanges).toEqual(
+		expect(CODE?.codeLanguage).toBe('java');
+		expect(CODE?.markRanges).toEqual(
 			expect.arrayContaining([
 				{
 					// 開きバッククォートの開始
-					from: codeFrom,
+					from: CODE_FROM,
 					// 開きの直後
-					to: codeFrom + 1
+					to: CODE_FROM + 1
 				},
 				{
 					// 言語接頭辞と直後の空白の開始
-					from: codeFrom + 1,
+					from: CODE_FROM + 1,
 					// 空白の直後
-					to: codeFrom + 9
+					to: CODE_FROM + 9
 				},
 				{
 					// 閉じバッククォートの開始
-					from: codeFrom + 10,
+					from: CODE_FROM + 10,
 					// 閉じの直後
-					to: codeFrom + 11
+					to: CODE_FROM + 11
 				}
 			])
 		);
@@ -1274,41 +1274,41 @@ describe('blockWidgets', () => {
 
 	it('プレビュー時にテーブル replace を生成する', () => {
 		// 表の後ろに after。カーソルは表の外
-		const doc        = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter';
+		const DOC         = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter';
 		// カーソルは末尾の手前。表はプレビュー
-		const state      = createState(doc, doc.length - 1);
+		const STATE       = CreateState(DOC, DOC.length - 1);
 		// ブロック装飾。表や HTML 表の widget を含む
-		const entries    = collectBlockDecorationEntries(state);
+		const ENTRIES     = CollectBlockDecorationEntries(STATE);
 		// 表 widget の装飾。無ければ未生成
-		const tableEntry = entries.find((entry) => entry.decoration.spec.widget instanceof TableWidget);
-		expect(tableEntry).toBeDefined();
-		expect(tableEntry!.from).toBe(0);
+		const TABLE_ENTRY = ENTRIES.find((entry) => entry.decoration.spec.widget instanceof TableWidget);
+		expect(TABLE_ENTRY).toBeDefined();
+		expect(TABLE_ENTRY!.from).toBe(0);
 	});
 
 	it('カーソルがテーブル内にあっても編集可能な表 replace を維持する', () => {
 		// カーソルを表の中へ置く。replace は残す
-		const doc        = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter';
+		const DOC         = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter';
 		// カーソルは 2 文字目。表の中
-		const state      = createState(doc, 2);
+		const STATE       = CreateState(DOC, 2);
 		// ブロック装飾。表や HTML 表の widget を含む
-		const entries    = collectBlockDecorationEntries(state);
+		const ENTRIES     = CollectBlockDecorationEntries(STATE);
 		// 表 widget の装飾。カーソルが中でも残る
-		const tableEntry = entries.find((entry) => entry.decoration.spec.widget instanceof TableWidget);
-		expect(tableEntry).toBeDefined();
+		const TABLE_ENTRY = ENTRIES.find((entry) => entry.decoration.spec.widget instanceof TableWidget);
+		expect(TABLE_ENTRY).toBeDefined();
 	});
 
 	it('セル編集確定時は align / valign を付け直す', () => {
 		// 右・中央の 100。確定後も配置を付け直す
-		const doc    = '|   |\n| --- |\n| 100{align=right valign=middle} |';
+		const DOC    = '|   |\n| --- |\n| 100{align=right valign=middle} |';
 		// カーソルは文書先頭。対象行はソース表示
-		const state  = createState(doc, 0);
+		const STATE  = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table  = findNode(state, 'Table');
+		const TABLE  = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data   = extractTableData(state, table!);
+		const DATA   = ExtractTableData(STATE, TABLE!);
 		// 100 を 200 に置換し、配置は残す変更
-		const change = buildTableCellChange(
-			data,
+		const CHANGE = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -1318,17 +1318,17 @@ describe('blockWidgets', () => {
 			'200'
 		);
 
-		expect(change?.insert).toBe('200{align=right valign=middle}');
+		expect(CHANGE?.insert).toBe('200{align=right valign=middle}');
 	});
 
 	it('セル確定は文書上の結合を残し、無いときは付けない', () => {
 		// 3 列結合がある文書。確定しても結合は残す
-		const mergedState = createState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |', 0);
+		const MERGED_STATE = CreateState('|   |   |   |\n|---|---|---|\n|A{colspan=3}|  |  |', 0);
 		// その表データ
-		const merged      = extractTableData(mergedState, findNode(mergedState, 'Table')!);
+		const MERGED       = ExtractTableData(MERGED_STATE, FindNode(MERGED_STATE, 'Table')!);
 		expect(
-			buildTableCellChange(
-				merged,
+			BuildTableCellChange(
+				MERGED,
 				{
 					// 結合のある先頭データ行
 					row: 1,
@@ -1339,12 +1339,12 @@ describe('blockWidgets', () => {
 			)?.insert
 		).toBe('A{colspan=3}');
 		// 結合の無い同じ見た目。確定で結合は付かない
-		const plainState = createState('|   |   |   |\n|---|---|---|\n|A|  |  |', 0);
+		const PLAIN_STATE = CreateState('|   |   |   |\n|---|---|---|\n|A|  |  |', 0);
 		// その表データ
-		const plain      = extractTableData(plainState, findNode(plainState, 'Table')!);
+		const PLAIN       = ExtractTableData(PLAIN_STATE, FindNode(PLAIN_STATE, 'Table')!);
 		expect(
-			buildTableCellChange(
-				plain,
+			BuildTableCellChange(
+				PLAIN,
 				{
 					// 結合の無い先頭データ行
 					row: 1,
@@ -1358,16 +1358,16 @@ describe('blockWidgets', () => {
 
 	it('セル編集変更は対象セルだけを置換し、Undo可能な単一変更になる', () => {
 		// aa だけを aZa に置換する表
-		const doc    = '| 見出し１ | 見出し２ |\n| --- | --- |\n| aa | bbb |';
+		const DOC    = '| 見出し１ | 見出し２ |\n| --- | --- |\n| aa | bbb |';
 		// カーソルは文書先頭。対象行はソース表示
-		const state  = createState(doc, 0);
+		const STATE  = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table  = findNode(state, 'Table');
+		const TABLE  = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data   = extractTableData(state, table!);
+		const DATA   = ExtractTableData(STATE, TABLE!);
 		// 先頭データセルだけを aZa にする変更
-		const change = buildTableCellChange(
-			data,
+		const CHANGE = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -1377,50 +1377,50 @@ describe('blockWidgets', () => {
 			'aZa'
 		);
 
-		expect(change).not.toBeNull();
-		expect(state.update({ changes: change! }).state.doc.toString()).toBe('| 見出し１ | 見出し２ |\n| --- | --- |\n| aZa | bbb |');
+		expect(CHANGE).not.toBeNull();
+		expect(STATE.update({ changes: CHANGE! }).state.doc.toString()).toBe('| 見出し１ | 見出し２ |\n| --- | --- |\n| aZa | bbb |');
 	});
 
 	it('表セル入力は改行と未エスケープのパイプを安全な Markdown にする', () => {
-		expect(normalizeTableCellSource('日本語|値\n次')).toBe('日本語\\|値<br>次');
-		expect(normalizeTableCellSource('既存\\|値')).toBe('既存\\|値');
-		expect(getNormalizedTableCellCaretOffset('a|b', 2)).toBe(3);
-		expect(getNormalizedTableCellCaretOffset('a\nb', 2)).toBe(5);
-		expect(getTableCellEditableCaretOffset('a|b', 2)).toBe(3);
-		expect(getTableCellEditableCaretOffset('a\nb', 2)).toBe(2);
-		expect(getTableCellEditableCaretOffset('`a<br>b`', 8)).toBe(8);
+		expect(NormalizeTableCellSource('日本語|値\n次')).toBe('日本語\\|値<br>次');
+		expect(NormalizeTableCellSource('既存\\|値')).toBe('既存\\|値');
+		expect(GetNormalizedTableCellCaretOffset('a|b', 2)).toBe(3);
+		expect(GetNormalizedTableCellCaretOffset('a\nb', 2)).toBe(5);
+		expect(GetTableCellEditableCaretOffset('a|b', 2)).toBe(3);
+		expect(GetTableCellEditableCaretOffset('a\nb', 2)).toBe(2);
+		expect(GetTableCellEditableCaretOffset('`a<br>b`', 8)).toBe(8);
 	});
 
 	it('末尾の br は編集用改行になり、列は割れない', () => {
 		// 2 列目の末尾 br。列は割れず編集用改行になる
-		const state = createState('| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２<br>|b|\n');
+		const STATE = CreateState('| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２<br>|b|\n');
 		// 最初の表。表示とソースを分ける
-		const data  = extractTableData(state, findNode(state, 'Table')!);
-		expect(data.rowSources[0]).toHaveLength(3);
-		expect(data.rowSources[0]![1]!.text).toBe('データ２－２<br>');
-		expect(data.rowSources[0]![1]!.editableText).toBe('データ２－２\n');
-		expect(data.rowSources[0]![2]!.text).toBe('b');
-		expect(data.rows[0]![1]!.some((node) => node.kind === 'br')).toBe(true);
+		const DATA  = ExtractTableData(STATE, FindNode(STATE, 'Table')!);
+		expect(DATA.rowSources[0]).toHaveLength(3);
+		expect(DATA.rowSources[0]![1]!.text).toBe('データ２－２<br>');
+		expect(DATA.rowSources[0]![1]!.editableText).toBe('データ２－２\n');
+		expect(DATA.rowSources[0]![2]!.text).toBe('b');
+		expect(DATA.rows[0]![1]!.some((node) => node.kind === 'br')).toBe(true);
 	});
 
 	it('連続した Shift+Enter は空行を1つずつソースへ残す', () => {
-		expect(insertLineBreakAtOffset('あああ\nああ', 6)).toBe('あああ\nああ\n');
-		expect(insertLineBreakAtOffset('あああ\nああ\n', 7)).toBe('あああ\nああ\n\n');
-		expect(normalizeTableCellSource('あああ\nああ\n')).toBe('あああ<br>ああ<br>');
-		expect(normalizeTableCellSource('あああ\nああ\n\n')).toBe('あああ<br>ああ<br><br>');
-		expect(normalizeTableCellSource('あああ\nああ\n\n\n')).toBe('あああ<br>ああ<br><br><br>');
+		expect(InsertLineBreakAtOffset('あああ\nああ', 6)).toBe('あああ\nああ\n');
+		expect(InsertLineBreakAtOffset('あああ\nああ\n', 7)).toBe('あああ\nああ\n\n');
+		expect(NormalizeTableCellSource('あああ\nああ\n')).toBe('あああ<br>ああ<br>');
+		expect(NormalizeTableCellSource('あああ\nああ\n\n')).toBe('あああ<br>ああ<br><br>');
+		expect(NormalizeTableCellSource('あああ\nああ\n\n\n')).toBe('あああ<br>ああ<br><br><br>');
 	});
 
 	it('セル改行の連続書き戻しは次セルを壊さない', () => {
 		// 2 列目へ改行を 1 つずつ足す表
-		const doc   = '| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２|b|\n';
+		const DOC   = '| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２|b|\n';
 		// 書き戻しのたびに更新する文書
-		let state   = createState(doc);
+		let state   = CreateState(DOC);
 		// 最初の表。表示とソースを分ける
-		const data  = extractTableData(state, findNode(state, 'Table')!);
+		const DATA  = ExtractTableData(state, FindNode(state, 'Table')!);
 		// 末尾に改行を 1 つ足す変更
-		const first = buildTableCellChange(
-			data,
+		const FIRST = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -1429,24 +1429,24 @@ describe('blockWidgets', () => {
 			},
 			`データ２－２\n`
 		);
-		expect(first?.insert).toBe('データ２－２<br>');
-		expect(first?.insert.includes('\n')).toBe(false);
+		expect(FIRST?.insert).toBe('データ２－２<br>');
+		expect(FIRST?.insert.includes('\n')).toBe(false);
 		// 1 つ目の改行を文書へ反映する
-		state = state.update({ changes: first! }).state;
-		syncTableDataAfterCellChange(
-			data,
+		state = state.update({ changes: FIRST! }).state;
+		SyncTableDataAfterCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
 				// 改行を足した 2 列目
 				column: 1
 			},
-			first!.insert,
+			FIRST!.insert,
 			'データ２－２\n'
 		);
 		// 2 行目の末尾にも改行を足す変更
-		const second = buildTableCellChange(
-			data,
+		const SECOND = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -1455,26 +1455,26 @@ describe('blockWidgets', () => {
 			},
 			'データ２－２\nあああ\n'
 		);
-		expect(second?.insert).toBe('データ２－２<br>あああ<br>');
+		expect(SECOND?.insert).toBe('データ２－２<br>あああ<br>');
 		// 2 つ目の改行を文書へ反映する
-		state = state.update({ changes: second! }).state;
+		state = state.update({ changes: SECOND! }).state;
 		expect(state.doc.toString()).toBe('| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２<br>あああ<br>|b|\n');
 		expect(state.doc.toString()).not.toContain('br>>');
 		expect(state.doc.toString()).not.toMatch(/br><br>br>/);
-		syncTableDataAfterCellChange(
-			data,
+		SyncTableDataAfterCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
 				// 2 つ目の改行を反映した列
 				column: 1
 			},
-			second!.insert,
+			SECOND!.insert,
 			'データ２－２\nあああ\n'
 		);
 		// 空行を 1 つ足す変更。次セルは壊れない
-		const third = buildTableCellChange(
-			data,
+		const THIRD = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -1483,21 +1483,21 @@ describe('blockWidgets', () => {
 			},
 			'データ２－２\nあああ\n\n'
 		);
-		expect(third?.insert).toBe('データ２－２<br>あああ<br><br>');
+		expect(THIRD?.insert).toBe('データ２－２<br>あああ<br><br>');
 		// 空行を文書へ反映する
-		state = state.update({ changes: third! }).state;
+		state = state.update({ changes: THIRD! }).state;
 		expect(state.doc.toString()).toBe('| h1 | h2 | h3 |\n| --- | --- | --- |\n|データ２－１|データ２－２<br>あああ<br><br>|b|\n');
 		expect(state.doc.toString()).not.toContain('br>>');
 	});
 
 	it('編集用 DOM のゼロ幅文字はソースへ残さない', () => {
-		expect(normalizeEditableCellDomText(`データ２－２\n${TABLE_CELL_BREAK_CARET}`)).toBe('データ２－２\n');
-		expect(normalizeTableCellSource(`データ２－２\n${TABLE_CELL_BREAK_CARET}`)).toBe('データ２－２<br>');
+		expect(NormalizeEditableCellDomText(`データ２－２\n${TABLE_CELL_BREAK_CARET}`)).toBe('データ２－２\n');
+		expect(NormalizeTableCellSource(`データ２－２\n${TABLE_CELL_BREAK_CARET}`)).toBe('データ２－２<br>');
 	});
 
 	it('Shift+Enterだけを表セル内改行として扱う', () => {
 		expect(
-			isTableCellSoftBreakKey({
+			IsTableCellSoftBreakKey({
 				// Ctrl は押していない
 				ctrlKey: false,
 				// Meta は押していない
@@ -1511,7 +1511,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(true);
 		expect(
-			isTableCellSoftBreakKey({
+			IsTableCellSoftBreakKey({
 				// Ctrl は押していない
 				ctrlKey: false,
 				// Meta は押していない
@@ -1525,7 +1525,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			isTableCellSoftBreakKey({
+			IsTableCellSoftBreakKey({
 				// Ctrl が付くとセル内改行にしない
 				ctrlKey: true,
 				// Meta は押していない
@@ -1542,7 +1542,7 @@ describe('blockWidgets', () => {
 
 	it('表セル内の Ctrl+A と Cmd+A だけをセル全選択として扱う', () => {
 		expect(
-			isTableCellSelectAllKey({
+			IsTableCellSelectAllKey({
 				// Ctrl+A
 				ctrlKey: true,
 				// Meta は押していない
@@ -1554,7 +1554,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(true);
 		expect(
-			isTableCellSelectAllKey({
+			IsTableCellSelectAllKey({
 				// Ctrl は押していない
 				ctrlKey: false,
 				// Cmd+A
@@ -1566,7 +1566,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(true);
 		expect(
-			isTableCellSelectAllKey({
+			IsTableCellSelectAllKey({
 				// Ctrl は押している
 				ctrlKey: true,
 				// Meta は押していない
@@ -1578,7 +1578,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			isTableCellSelectAllKey({
+			IsTableCellSelectAllKey({
 				// Ctrl は押している
 				ctrlKey: true,
 				// Meta は押していない
@@ -1593,7 +1593,7 @@ describe('blockWidgets', () => {
 
 	it('修飾なしの Escape だけを表編集の終了として扱う', () => {
 		expect(
-			isTableEditExitKey({
+			IsTableEditExitKey({
 				// 修飾なしの Escape
 				key: 'Escape',
 				// Ctrl は押していない
@@ -1609,7 +1609,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(true);
 		expect(
-			isTableEditExitKey({
+			IsTableEditExitKey({
 				// Escape 以外は編集を閉じない
 				key: 'Enter',
 				// Ctrl は押していない
@@ -1625,7 +1625,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			isTableEditExitKey({
+			IsTableEditExitKey({
 				// Escape
 				key: 'Escape',
 				// Ctrl 付きは表編集を閉じない
@@ -1641,7 +1641,7 @@ describe('blockWidgets', () => {
 			})
 		).toBe(false);
 		expect(
-			isTableEditExitKey({
+			IsTableEditExitKey({
 				// Escape
 				key: 'Escape',
 				// Ctrl は押していない
@@ -1664,7 +1664,7 @@ describe('blockWidgets', () => {
 		 * @param value - キー名
 		 * @returns キーイベント相当値
 		 */
-		const key = (value: string) => ({
+		const KEY = (value: string) => ({
 			// Ctrl は押していない
 			ctrlKey: false,
 			// Meta は押していない
@@ -1676,14 +1676,14 @@ describe('blockWidgets', () => {
 			// 渡されたキー名
 			key: value
 		});
-		expect(getTableCellVerticalArrowDirection(key('ArrowUp'))).toBe('up');
-		expect(getTableCellVerticalArrowDirection(key('ArrowDown'))).toBe('down');
-		expect(getTableCellVerticalArrowDirection(key('ArrowLeft'))).toBeNull();
-		expect(getTableCellVerticalArrowDirection(key('ArrowRight'))).toBeNull();
+		expect(GetTableCellVerticalArrowDirection(KEY('ArrowUp'))).toBe('up');
+		expect(GetTableCellVerticalArrowDirection(KEY('ArrowDown'))).toBe('down');
+		expect(GetTableCellVerticalArrowDirection(KEY('ArrowLeft'))).toBeNull();
+		expect(GetTableCellVerticalArrowDirection(KEY('ArrowRight'))).toBeNull();
 		expect(
-			getTableCellVerticalArrowDirection({
+			GetTableCellVerticalArrowDirection({
 				// 修飾なしの上キーを引き継ぐ
-				...key('ArrowUp'),
+				...KEY('ArrowUp'),
 				// Shift 付きは縦移動にしない
 				shiftKey: true
 			})
@@ -1692,8 +1692,8 @@ describe('blockWidgets', () => {
 
 	it('セル内改行では上下キーを同じ桁の前後行へ移す', () => {
 		// 3 行。7 文字目は 2 行目の 3 桁目
-		const text = 'あああ\nいいい\nううう';
-		expect(getTableCellLineCaretPosition(text, 7)).toEqual({
+		const TEXT = 'あああ\nいいい\nううう';
+		expect(GetTableCellLineCaretPosition(TEXT, 7)).toEqual({
 			// 2 行目。0 始まり
 			line: 1,
 			// その行の 3 桁目。0 始まり
@@ -1701,25 +1701,25 @@ describe('blockWidgets', () => {
 			// 改行で分かれた行数
 			lineCount: 3
 		});
-		expect(getTableCellVerticalCaretOffset(text, 7, 'up')).toBe(3);
-		expect(getTableCellVerticalCaretOffset(text, 7, 'down')).toBe(11);
-		expect(getTableCellVerticalCaretOffset(text, 3, 'up')).toBeNull();
-		expect(getTableCellVerticalCaretOffset(text, 11, 'down')).toBeNull();
-		expect(getTableCellVerticalCaretOffset('単一行', 2, 'down')).toBeNull();
-		expect(getTableCellVerticalCaretOffset('短い\nあああ', 6, 'up')).toBe(2);
+		expect(GetTableCellVerticalCaretOffset(TEXT, 7, 'up')).toBe(3);
+		expect(GetTableCellVerticalCaretOffset(TEXT, 7, 'down')).toBe(11);
+		expect(GetTableCellVerticalCaretOffset(TEXT, 3, 'up')).toBeNull();
+		expect(GetTableCellVerticalCaretOffset(TEXT, 11, 'down')).toBeNull();
+		expect(GetTableCellVerticalCaretOffset('単一行', 2, 'down')).toBeNull();
+		expect(GetTableCellVerticalCaretOffset('短い\nあああ', 6, 'up')).toBe(2);
 	});
 
 	it('末尾空行の上下キーは同列移動し、上下端では表外の隣接行へ出る', () => {
 		// 表の上下に above と below。末尾空行から表の外へ出る
-		const doc   = 'above\n| h1 | h2 | h3 |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |\n| | | |\n\nbelow';
+		const DOC   = 'above\n| h1 | h2 | h3 |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |\n| | | |\n\nbelow';
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 修飾なしの下キー。末尾空行では表の外へ出る
-		const key   = {
+		const KEY   = {
 			// Ctrl は押していない
 			ctrlKey: false,
 			// Meta は押していない
@@ -1733,15 +1733,15 @@ describe('blockWidgets', () => {
 		};
 
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 末尾の空行
 					row: 3,
 					// 先頭列。0 始まり
 					column: 0
 				},
-				key
+				KEY
 			)
 		).toEqual({
 			// 下へ出る
@@ -1750,8 +1750,8 @@ describe('blockWidgets', () => {
 			target: null
 		});
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 末尾の空行
 					row: 3,
@@ -1760,7 +1760,7 @@ describe('blockWidgets', () => {
 				},
 				{
 					// 修飾なしのキーを引き継ぐ
-					...key,
+					...KEY,
 					// 上方向へ上書きする
 					key: 'ArrowUp'
 				}
@@ -1777,8 +1777,8 @@ describe('blockWidgets', () => {
 			}
 		});
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 末尾の空行
 					row: 3,
@@ -1787,15 +1787,15 @@ describe('blockWidgets', () => {
 				},
 				{
 					// 修飾なしのキーを引き継ぐ
-					...key,
+					...KEY,
 					// 左右は縦移動にしない
 					key: 'ArrowRight'
 				}
 			)
 		).toBeNull();
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 見出し行
 					row: 0,
@@ -1804,7 +1804,7 @@ describe('blockWidgets', () => {
 				},
 				{
 					// 修飾なしのキーを引き継ぐ
-					...key,
+					...KEY,
 					// 上方向へ上書きする
 					key: 'ArrowUp'
 				}
@@ -1815,21 +1815,21 @@ describe('blockWidgets', () => {
 			// 上端なのでセルは無い
 			target: null
 		});
-		expect(getTableVerticalExitPosition(state, data.tableFrom, data.tableTo, false)).toBe(state.doc.line(1).from);
-		expect(getTableVerticalExitPosition(state, data.tableFrom, data.tableTo, true)).toBe(state.doc.line(7).from);
+		expect(GetTableVerticalExitPosition(STATE, DATA.tableFrom, DATA.tableTo, false)).toBe(STATE.doc.line(1).from);
+		expect(GetTableVerticalExitPosition(STATE, DATA.tableFrom, DATA.tableTo, true)).toBe(STATE.doc.line(7).from);
 	});
 
 	it('改行セルの上下端は結合セルの原点へ移る', () => {
 		// 結合セルの間に改行セル。上下端は結合の原点へ移る
-		const doc   = ['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n');
+		const DOC   = ['見出し１{colwidths=111,97,32 rowheights=32,263}|||', '|---|---|---|', '|データ１－１{colspan=3}||', '|データ２－１|あああ<br>いいい|', '|データ３－１{colspan=3}||'].join('\n');
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 		// 修飾なしの上キー。結合セルの原点へ移る
-		const key   = {
+		const KEY   = {
 			// Ctrl は押していない
 			ctrlKey: false,
 			// Meta は押していない
@@ -1843,15 +1843,15 @@ describe('blockWidgets', () => {
 		};
 
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 改行セルのある行
 					row: 2,
 					// 改行セルの列。0 始まり
 					column: 1
 				},
-				key
+				KEY
 			)
 		).toEqual({
 			// 上の結合セルへ移る
@@ -1865,8 +1865,8 @@ describe('blockWidgets', () => {
 			}
 		});
 		expect(
-			getTableCellVerticalNavigation(
-				data,
+			GetTableCellVerticalNavigation(
+				DATA,
 				{
 					// 改行セルのある行
 					row: 2,
@@ -1875,7 +1875,7 @@ describe('blockWidgets', () => {
 				},
 				{
 					// 修飾なしのキーを引き継ぐ
-					...key,
+					...KEY,
 					// 下方向へ上書きする
 					key: 'ArrowDown'
 				}
@@ -1895,30 +1895,30 @@ describe('blockWidgets', () => {
 
 	it('エスケープ済みパイプをセル境界として扱わない', () => {
 		// エスケープ済みパイプはセル境界にしない。カーソルは先頭
-		const state = createState('| a \\| b | c |\n| --- | --- |\n| `x\\|y` | z |', 0);
+		const STATE = CreateState('| a \\| b | c |\n| --- | --- |\n| `x\\|y` | z |', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 
-		expect(data.headerSources).toHaveLength(2);
-		expect(data.headerSources[0]?.text).toBe('a \\| b');
-		expect(data.rowSources[0]).toHaveLength(2);
+		expect(DATA.headerSources).toHaveLength(2);
+		expect(DATA.headerSources[0]?.text).toBe('a \\| b');
+		expect(DATA.rowSources[0]).toHaveLength(2);
 	});
 
 	it('Tab・Enter・上下キーの移動先、および最終セルでの空行追加を構築する', () => {
 		// 2×2。最終セルの次は空行を足す
-		const doc   = '| a | b |\n| --- | --- |\n| 1 | 2 |';
+		const DOC   = '| a | b |\n| --- | --- |\n| 1 | 2 |';
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 見出し行
 					row: 0,
@@ -1934,8 +1934,8 @@ describe('blockWidgets', () => {
 			column: 1
 		});
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 先頭データ行
 					row: 1,
@@ -1951,8 +1951,8 @@ describe('blockWidgets', () => {
 			column: 1
 		});
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 見出し行
 					row: 0,
@@ -1968,8 +1968,8 @@ describe('blockWidgets', () => {
 			column: 1
 		});
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 先頭データ行
 					row: 1,
@@ -1985,8 +1985,8 @@ describe('blockWidgets', () => {
 			column: 1
 		});
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 見出し行。上は無い
 					row: 0,
@@ -1997,8 +1997,8 @@ describe('blockWidgets', () => {
 			)
 		).toBeNull();
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 最終データ行。下は無い
 					row: 1,
@@ -2009,8 +2009,8 @@ describe('blockWidgets', () => {
 			)
 		).toBeNull();
 		expect(
-			getAdjacentTableCellPosition(
-				data,
+			GetAdjacentTableCellPosition(
+				DATA,
 				{
 					// 最終データ行。次は空行追加
 					row: 1,
@@ -2022,28 +2022,28 @@ describe('blockWidgets', () => {
 		).toBeNull();
 
 		// 表の末尾へ空行を足す変更
-		const change = buildAppendTableRowChange(state, data);
-		expect(change).not.toBeNull();
-		expect(state.update({ changes: change! }).state.doc.toString()).toBe('| a | b |\n| --- | --- |\n| 1 | 2 |\n|  |  |');
+		const CHANGE = BuildAppendTableRowChange(STATE, DATA);
+		expect(CHANGE).not.toBeNull();
+		expect(STATE.update({ changes: CHANGE! }).state.doc.toString()).toBe('| a | b |\n| --- | --- |\n| 1 | 2 |\n|  |  |');
 	});
 
 	it('テーブル外からの上下移動は移動方向側の第1列セルへ入る', () => {
 		// 表の上は above、下は below。入る側の第 1 列へ移る
-		const doc   = ['above', '| h1 | h2 |', '| --- | --- |', '| a | b |', '| c | d |', '', 'below'].join('\n');
+		const DOC   = ['above', '| h1 | h2 |', '| --- | --- |', '| a | b |', '| c | d |', '', 'below'].join('\n');
 		// カーソルは文書先頭。対象行はソース表示
-		const state = createState(doc, 0);
+		const STATE = CreateState(DOC, 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
+		const DATA  = ExtractTableData(STATE, TABLE!);
 
 		// above 行の末尾。ここから下へ入る
-		const fromAbove  = state.doc.line(1).to;
+		const FROM_ABOVE  = STATE.doc.line(1).to;
 		// 見出し行の先頭。入口の位置
-		const intoHeader = state.doc.line(2).from;
-		expect(getTableVerticalEntryTarget(state, fromAbove, intoHeader, true)).toEqual({
+		const INTO_HEADER = STATE.doc.line(2).from;
+		expect(GetTableVerticalEntryTarget(STATE, FROM_ABOVE, INTO_HEADER, true)).toEqual({
 			// 入る表の開始
-			tableFrom: data.tableFrom,
+			tableFrom: DATA.tableFrom,
 			// 下方向の入口は見出しの先頭列
 			position: {
 				// 見出し行
@@ -2052,16 +2052,16 @@ describe('blockWidgets', () => {
 				column: 0
 			},
 			// そのセルのソース開始
-			sourceFrom: data.headerSources[0]!.from
+			sourceFrom: DATA.headerSources[0]!.from
 		});
 
 		// 空行の先頭。ここから上へ入る
-		const fromBelow   = state.doc.line(6).from;
+		const FROM_BELOW    = STATE.doc.line(6).from;
 		// 最終データ行の末尾。入口の位置
-		const intoLastRow = state.doc.line(5).to;
-		expect(getTableVerticalEntryTarget(state, fromBelow, intoLastRow, false)).toEqual({
+		const INTO_LAST_ROW = STATE.doc.line(5).to;
+		expect(GetTableVerticalEntryTarget(STATE, FROM_BELOW, INTO_LAST_ROW, false)).toEqual({
 			// 入る表の開始
-			tableFrom: data.tableFrom,
+			tableFrom: DATA.tableFrom,
 			// 上方向の入口は最終行の先頭列
 			position: {
 				// 最終データ行
@@ -2070,29 +2070,29 @@ describe('blockWidgets', () => {
 				column: 0
 			},
 			// そのセルのソース開始
-			sourceFrom: data.rowSources[1]![0]!.from
+			sourceFrom: DATA.rowSources[1]![0]!.from
 		});
 
-		expect(getTableVerticalEntryTarget(state, data.headerSources[0]!.from, data.rowSources[0]![0]!.from, true)).toBeNull();
+		expect(GetTableVerticalEntryTarget(STATE, DATA.headerSources[0]!.from, DATA.rowSources[0]![0]!.from, true)).toBeNull();
 	});
 
 	it('セル編集は履歴から1回でUndoできる', () => {
 		// aa を aZa にしたあと、履歴から 1 回で戻す
-		const doc    = '| a | b |\n| --- | --- |\n| aa | bb |';
+		const DOC    = '| a | b |\n| --- | --- |\n| aa | bb |';
 		// 履歴付きの文書。編集前
 		let state    = EditorState.create({
 			// 編集前の表
-			doc,
+			doc: DOC,
 			// Markdown と履歴。Undo を 1 回で戻す
-			extensions: [createTmsMarkdownSupport(), history()]
+			extensions: [CreateTmsMarkdownSupport(), history()]
 		});
 		// 最初の Table。無ければ null
-		const table  = findNode(state, 'Table');
+		const TABLE  = FindNode(state, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data   = extractTableData(state, table!);
+		const DATA   = ExtractTableData(state, TABLE!);
 		// 先頭データセルだけを aZa にする変更
-		const change = buildTableCellChange(
-			data,
+		const CHANGE = BuildTableCellChange(
+			DATA,
 			{
 				// 先頭データ行
 				row: 1,
@@ -2104,17 +2104,18 @@ describe('blockWidgets', () => {
 		// 入力として履歴へ積む
 		state        = state.update({
 			// セル置換
-			changes: change!,
+			changes: CHANGE!,
 			// 入力として履歴へ残す
 			userEvent: 'input.type'
 		}).state;
 
 		// undo が dispatch する対象
-		const commandTarget = {
+		const COMMAND_TARGET = {
 			// 編集後の状態
 			state,
 			/**
-			 *
+			 * 更新を受けて、文書を差し替える
+			 * @param transaction - 受けた更新
 			 */
 			dispatch(transaction: import('@codemirror/state').Transaction) {
 				// Undo 後の文書へ置き換える
@@ -2122,32 +2123,32 @@ describe('blockWidgets', () => {
 			}
 		} as unknown as import('@codemirror/view').EditorView;
 
-		expect(undo(commandTarget)).toBe(true);
-		expect(state.doc.toString()).toBe(doc);
+		expect(undo(COMMAND_TARGET)).toBe(true);
+		expect(state.doc.toString()).toBe(DOC);
 	});
 
 	it('連続したセル入力は1回のUndoで編集前へ戻る', () => {
 		// aa を aZ、続けて aZa にしたあと、履歴から 1 回で戻す
-		const doc   = '| a | b |\n| --- | --- |\n| aa | bb |';
+		const DOC   = '| a | b |\n| --- | --- |\n| aa | bb |';
 		// 履歴付きの文書。編集前
 		let state   = EditorState.create({
 			// 編集前の表
-			doc,
+			doc: DOC,
 			// Markdown と履歴。連続入力を 1 回で戻す
-			extensions: [createTmsMarkdownSupport(), history()]
+			extensions: [CreateTmsMarkdownSupport(), history()]
 		});
 		// セル文字列を先頭データセルへ書く
 		/**
 		 *
 		 */
-		const apply = (text: string): void => {
+		const APPLY = (text: string): void => {
 			// 最初の Table。無ければ null
-			const table  = findNode(state, 'Table');
+			const TABLE  = FindNode(state, 'Table');
 			// 表示ノードと、記法を残したソース
-			const data   = extractTableData(state, table!);
+			const DATA   = ExtractTableData(state, TABLE!);
 			// 先頭データセルを text にする変更
-			const change = buildTableCellChange(
-				data,
+			const CHANGE = BuildTableCellChange(
+				DATA,
 				{
 					// 先頭データ行
 					row: 1,
@@ -2159,21 +2160,22 @@ describe('blockWidgets', () => {
 			// 入力として履歴へ積む
 			state        = state.update({
 				// セル置換
-				changes: change!,
+				changes: CHANGE!,
 				// 入力として履歴へ残す
 				userEvent: 'input.type'
 			}).state;
 		};
 
-		apply('aZ');
-		apply('aZa');
+		APPLY('aZ');
+		APPLY('aZa');
 
 		// undo が dispatch する対象
-		const commandTarget = {
+		const COMMAND_TARGET = {
 			// 編集後の状態
 			state,
 			/**
-			 *
+			 * 更新を受けて、文書を差し替える
+			 * @param transaction - 受けた更新
 			 */
 			dispatch(transaction: import('@codemirror/state').Transaction) {
 				// Undo 後の文書へ置き換える
@@ -2181,16 +2183,16 @@ describe('blockWidgets', () => {
 			}
 		} as unknown as import('@codemirror/view').EditorView;
 
-		expect(undo(commandTarget)).toBe(true);
-		expect(state.doc.toString()).toBe(doc);
+		expect(undo(COMMAND_TARGET)).toBe(true);
+		expect(state.doc.toString()).toBe(DOC);
 	});
 
 	it('履歴コマンドのあいだはセルの書き戻しを止める', async () => {
 		// dataset だけを持つセル
-		const cell = { dataset: {} } as HTMLElement;
+		const CELL = { dataset: {} } as HTMLElement;
 		// コマンド実行中に見えたフラグ
 		let during = '';
-		runTableCellDocumentHistory(
+		RunTableCellDocumentHistory(
 			{
 				/**
 				 *
@@ -2211,7 +2213,7 @@ describe('blockWidgets', () => {
 					}
 				}
 			} as unknown as import('@codemirror/view').EditorView,
-			cell,
+			CELL,
 			0,
 			{
 				// 先頭データ行
@@ -2220,33 +2222,33 @@ describe('blockWidgets', () => {
 				column: 0
 			},
 			() => {
-				during = cell.dataset.skipHistoryPersist ?? '';
+				during = CELL.dataset.skipHistoryPersist ?? '';
 				return false;
 			}
 		);
 		expect(during).toBe('true');
 		// 取り消し直後の br を書き戻さないよう、フラグは関数を抜けた直後も残る
-		expect(cell.dataset.skipHistoryPersist).toBe('true');
+		expect(CELL.dataset.skipHistoryPersist).toBe('true');
 		await new Promise<void>((resolve) => {
 			setTimeout(() => {
 				resolve();
 			}, 0);
 		});
-		expect(cell.dataset.skipHistoryPersist).toBe('false');
+		expect(CELL.dataset.skipHistoryPersist).toBe('false');
 	});
 
 	it('編集中セルは文書と違うときだけ表示を戻す', () => {
 		// 入力直後は文書と DOM が同じ。キャレットを崩さない
-		expect(shouldRefreshEditingTableCell('a', 'a')).toBe(false);
+		expect(ShouldRefreshEditingTableCell('a', 'a')).toBe(false);
 		// 取り消しで文書だけ戻ったとき、表示を文書へ合わせる
-		expect(shouldRefreshEditingTableCell('a', '')).toBe(true);
+		expect(ShouldRefreshEditingTableCell('a', '')).toBe(true);
 		// セルが無く変更を作れないときは、表示を触らない
-		expect(shouldRefreshEditingTableCell(null, 'a')).toBe(false);
+		expect(ShouldRefreshEditingTableCell(null, 'a')).toBe(false);
 	});
 
 	it('取り消しで変わった文字のセルへ戻る', () => {
 		// B1 は 14 から 17、B2 は 30 から 33
-		const cells     = [
+		const CELLS      = [
 			{
 				// 1 行目
 				row: 1,
@@ -2269,17 +2271,18 @@ describe('blockWidgets', () => {
 			}
 		];
 		// B1 の aaa を消した位置は、B1
-		const aaaPrefix = 'x'.repeat(14);
-		const aaaSuffix = `${'y'.repeat(13)}bbb`;
-		expect(tableCellPositionForTextChange(`${aaaPrefix}aaa${aaaSuffix}`, `${aaaPrefix}${aaaSuffix}`, cells)).toEqual({
+		const AAA_PREFIX = 'x'.repeat(14);
+		// aaa の後ろの文字
+		const AAA_SUFFIX = `${'y'.repeat(13)}bbb`;
+		expect(TableCellPositionForTextChange(`${AAA_PREFIX}aaa${AAA_SUFFIX}`, `${AAA_PREFIX}${AAA_SUFFIX}`, CELLS)).toEqual({
 			// 1 行目
 			row: 1,
 			// B 列
 			column: 1
 		});
 		// B2 の bbb を消した位置は、B2
-		const bbbPrefix = 'x'.repeat(30);
-		expect(tableCellPositionForTextChange(`${bbbPrefix}bbb`, bbbPrefix, cells)).toEqual({
+		const BBB_PREFIX = 'x'.repeat(30);
+		expect(TableCellPositionForTextChange(`${BBB_PREFIX}bbb`, BBB_PREFIX, CELLS)).toEqual({
 			// 2 行目
 			row: 2,
 			// B 列
@@ -2287,7 +2290,7 @@ describe('blockWidgets', () => {
 		});
 		// 空セルへ入れた文字を戻す位置は、幅の無いそのセル
 		expect(
-			tableCellPositionForTextChange('x'.repeat(14), `${'x'.repeat(14)}a`, [
+			TableCellPositionForTextChange('x'.repeat(14), `${'x'.repeat(14)}a`, [
 				{
 					// 1 行目
 					row: 1,
@@ -2309,59 +2312,59 @@ describe('blockWidgets', () => {
 
 	it('取り消した隣セルだけプレビューを文書へ戻す', () => {
 		// 編集中でないセルは、文書の文字が消えたとき表示を戻す
-		expect(shouldRefreshPreviewTableCell(false, 'aaa', '')).toBe(true);
+		expect(ShouldRefreshPreviewTableCell(false, 'aaa', '')).toBe(true);
 		// 編集中セルは、入力 DOM を維持する
-		expect(shouldRefreshPreviewTableCell(true, 'bbb', '')).toBe(false);
+		expect(ShouldRefreshPreviewTableCell(true, 'bbb', '')).toBe(false);
 		// 文書と表示が同じセルは、埋め直さない
-		expect(shouldRefreshPreviewTableCell(false, 'aaa', 'aaa')).toBe(false);
+		expect(ShouldRefreshPreviewTableCell(false, 'aaa', 'aaa')).toBe(false);
 	});
 
 	it('文字に挟まれた br だけをセルの改行として残す', () => {
 		// <br><br> は、クリアしたセルにブラウザが足す行高。ソースへ残さない
-		expect(tableCellSourceBreakIndexes(['break', 'break'])).toEqual([]);
+		expect(TableCellSourceBreakIndexes(['break', 'break'])).toEqual([]);
 		// 文字の前だけの br は、空セルへ入力したときに残るプレースホルダ
-		expect(tableCellSourceBreakIndexes(['break', 'text'])).toEqual([]);
+		expect(TableCellSourceBreakIndexes(['break', 'text'])).toEqual([]);
 		// 文字の後ろだけの br は、行末のプレースホルダ
-		expect(tableCellSourceBreakIndexes(['text', 'break'])).toEqual([]);
+		expect(TableCellSourceBreakIndexes(['text', 'break'])).toEqual([]);
 		// 文字に挟まれた br は、セル内改行
-		expect(tableCellSourceBreakIndexes(['text', 'break', 'text'])).toEqual([1]);
+		expect(TableCellSourceBreakIndexes(['text', 'break', 'text'])).toEqual([1]);
 		// 連続 br は1改行。2本目は行高のための br
-		expect(tableCellSourceBreakIndexes(['text', 'break', 'break', 'text'])).toEqual([1]);
+		expect(TableCellSourceBreakIndexes(['text', 'break', 'break', 'text'])).toEqual([1]);
 		// 改行だけのテキストが前後にあっても、挟まれた br は改行
-		expect(tableCellSourceBreakIndexes(['text', 'gap', 'break', 'gap', 'text'])).toEqual([2]);
+		expect(TableCellSourceBreakIndexes(['text', 'gap', 'break', 'gap', 'text'])).toEqual([2]);
 	});
 
 	it('空セルだけ行の高さを残す', () => {
 		// 文字も改行も無いセルは、行高が潰れる
-		expect(tableCellNeedsHeightBreak([])).toBe(true);
+		expect(TableCellNeedsHeightBreak([])).toBe(true);
 		// 空白だけのセルも空と同じ
-		expect(tableCellNeedsHeightBreak([{ kind: 'text', text: ' ' }])).toBe(true);
+		expect(TableCellNeedsHeightBreak([{ kind: 'text', text: ' ' }])).toBe(true);
 		// 文字があるセルは、その文字が行の高さを作る
-		expect(tableCellNeedsHeightBreak([{ kind: 'text', text: 'a' }])).toBe(false);
+		expect(TableCellNeedsHeightBreak([{ kind: 'text', text: 'a' }])).toBe(false);
 		// 改行があるセルは、改行が行の高さを作る
-		expect(tableCellNeedsHeightBreak([{ kind: 'br' }])).toBe(false);
+		expect(TableCellNeedsHeightBreak([{ kind: 'br' }])).toBe(false);
 	});
 
 	it('表の外からの取り消しではキャレットを表へ戻さない', () => {
 		// 表の外で、本文が変わった取り消し。キャレットを維持する
-		expect(shouldKeepSelectionOutsideTable(false, true, false, true)).toBe(true);
+		expect(ShouldKeepSelectionOutsideTable(false, true, false, true)).toBe(true);
 		// セル内の取り消しでは、編集中のキャレットを動かさない
-		expect(shouldKeepSelectionOutsideTable(true, true, false, true)).toBe(false);
+		expect(ShouldKeepSelectionOutsideTable(true, true, false, true)).toBe(false);
 		// もともと表の中にいたキャレットは、表の外へ追い出さない
-		expect(shouldKeepSelectionOutsideTable(false, true, true, true)).toBe(false);
+		expect(ShouldKeepSelectionOutsideTable(false, true, true, true)).toBe(false);
 		// 本文が変わらない更新では、選択を置き換えない
-		expect(shouldKeepSelectionOutsideTable(false, false, false, true)).toBe(false);
+		expect(ShouldKeepSelectionOutsideTable(false, false, false, true)).toBe(false);
 		// 取り消し以外では、キャレットを維持しない
-		expect(shouldKeepSelectionOutsideTable(false, true, false, false)).toBe(false);
+		expect(ShouldKeepSelectionOutsideTable(false, true, false, false)).toBe(false);
 	});
 
 	it('Image から alt と URL を抽出する', () => {
 		// alt と URL を持つ画像
-		const state = createState('![説明](./img.png)');
+		const STATE = CreateState('![説明](./img.png)');
 		// Image ノード。無ければ null
-		const image = findNode(state, 'Image');
-		expect(image).not.toBeNull();
-		expect(extractImageAltAndUrl(state, image!)).toEqual({
+		const IMAGE = FindNode(STATE, 'Image');
+		expect(IMAGE).not.toBeNull();
+		expect(ExtractImageAltAndUrl(STATE, IMAGE!)).toEqual({
 			// 代替テキスト
 			alt: '説明',
 			// 画像の URL
@@ -2371,116 +2374,116 @@ describe('blockWidgets', () => {
 
 	it('![[embed.png]] を WikiEmbed としてパースする', () => {
 		// 幅の無い埋め込み。Image にはならない
-		const state           = createState('![[embed.png]]');
+		const STATE           = CreateState('![[embed.png]]');
 		// 出現したノード名。空ならまだ走査していない
-		const names: string[] = [];
-		syntaxTree(state).iterate({
+		const NAMES: string[] = [];
+		syntaxTree(STATE).iterate({
 			/**
 			 * @param node - ノード
 			 */
 			enter(node) {
-				names.push(node.name);
+				NAMES.push(node.name);
 			}
 		});
-		expect(names).toContain('WikiEmbed');
-		expect(names).toContain('WikiEmbedPath');
-		expect(names).not.toContain('Image');
+		expect(NAMES).toContain('WikiEmbed');
+		expect(NAMES).toContain('WikiEmbedPath');
+		expect(NAMES).not.toContain('Image');
 
 		// 埋め込みノード。無ければ null
-		const embed = findNode(state, 'WikiEmbed');
-		expect(embed).not.toBeNull();
-		expect(extractWikiEmbedPath(state, embed!)).toBe('embed.png');
+		const EMBED = FindNode(STATE, 'WikiEmbed');
+		expect(EMBED).not.toBeNull();
+		expect(ExtractWikiEmbedPath(STATE, EMBED!)).toBe('embed.png');
 	});
 
 	it('幅付き WikiEmbed のパスからサイズを除いて widget を作る', () => {
 		// 幅 478 付き。widget の範囲はサイズを含む
-		const doc     = '先頭\n![[_添付ファイル/a.png|478]]';
+		const DOC     = '先頭\n![[_添付ファイル/a.png|478]]';
 		// カーソルは先頭。画像はプレビュー
-		const state   = createState(doc, 0);
+		const STATE   = CreateState(DOC, 0);
 		// ブロック装飾。表や HTML 表の widget を含む
-		const entries = collectBlockDecorationEntries(state);
-		expect(entries).toHaveLength(1);
-		expect(state.doc.sliceString(entries[0]!.from, entries[0]!.to)).toBe('![[_添付ファイル/a.png|478]]');
+		const ENTRIES = CollectBlockDecorationEntries(STATE);
+		expect(ENTRIES).toHaveLength(1);
+		expect(STATE.doc.sliceString(ENTRIES[0]!.from, ENTRIES[0]!.to)).toBe('![[_添付ファイル/a.png|478]]');
 	});
 
 	it('プレビュー時に画像 replace を生成する', () => {
 		// 前後に文字がある画像。replace の幅は 0 より大きい
-		const doc     = 'before\n![a](https://example.com/x.png)\nafter';
+		const DOC     = 'before\n![a](https://example.com/x.png)\nafter';
 		// カーソルは先頭。画像はプレビュー
-		const state   = createState(doc, 0);
+		const STATE   = CreateState(DOC, 0);
 		// ブロック装飾。表や HTML 表の widget を含む
-		const entries = collectBlockDecorationEntries(state);
-		expect(entries.some((entry) => entry.to > entry.from)).toBe(true);
+		const ENTRIES = CollectBlockDecorationEntries(STATE);
+		expect(ENTRIES.some((entry) => entry.to > entry.from)).toBe(true);
 	});
 
 	it('テーブルセル内の許可 HTML を AST に含める', () => {
 		// 見出しに許可タグ u。AST の html になる。カーソルは先頭
-		const state = createState('| a <u>x</u> | b |\n| --- | --- |\n| 1 | 2 |', 0);
+		const STATE = CreateState('| a <u>x</u> | b |\n| --- | --- |\n| 1 | 2 |', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
-		expect(data.headers[0]!.some((node) => node.kind === 'html' && node.tagName === 'u')).toBe(true);
-		expect(tableCellNodesToPlainText(data.headers[0]!)).toBe('a x');
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		expect(DATA.headers[0]!.some((node) => node.kind === 'html' && node.tagName === 'u')).toBe(true);
+		expect(TableCellNodesToPlainText(DATA.headers[0]!)).toBe('a x');
 	});
 
 	it('テーブルセル内の非許可 HTML はテキストとして残す', () => {
 		// 見出しに script。html ノードにはせず文字のまま。カーソルは先頭
-		const state = createState('| a <script>x</script> | b |\n| --- | --- |\n| 1 | 2 |', 0);
+		const STATE = CreateState('| a <script>x</script> | b |\n| --- | --- |\n| 1 | 2 |', 0);
 		// 最初の Table。無ければ null
-		const table = findNode(state, 'Table');
+		const TABLE = FindNode(STATE, 'Table');
 		// 表示ノードと、記法を残したソース
-		const data  = extractTableData(state, table!);
-		expect(data.headers[0]!.some((node) => node.kind === 'html')).toBe(false);
-		expect(tableCellNodesToPlainText(data.headers[0]!)).toContain('<script>');
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		expect(DATA.headers[0]!.some((node) => node.kind === 'html')).toBe(false);
+		expect(TableCellNodesToPlainText(DATA.headers[0]!)).toContain('<script>');
 	});
 
 	it('本文の <br> を改行 Decoration にする（インラインコード内は対象外）', () => {
 		// 本文の br だけ装飾する。コード内の br は対象外
-		const doc     = 'hello<br>world and `code<br>here`\n\ncursor';
+		const DOC     = 'hello<br>world and `code<br>here`\n\ncursor';
 		// カーソルは末尾の手前。本文の br はプレビュー
-		const state   = createState(doc, doc.length - 1);
+		const STATE   = CreateState(DOC, DOC.length - 1);
 		// br の装飾。コード内は含まない
-		const entries = collectHtmlDecorationEntries(state);
-		expect(entries).toHaveLength(1);
-		expect(state.doc.sliceString(entries[0]!.from, entries[0]!.to)).toBe('<br>');
+		const ENTRIES = CollectHtmlDecorationEntries(STATE);
+		expect(ENTRIES).toHaveLength(1);
+		expect(STATE.doc.sliceString(ENTRIES[0]!.from, ENTRIES[0]!.to)).toBe('<br>');
 		// 互換 export
-		expect(collectHtmlBreakDecorationEntries(state)).toHaveLength(1);
+		expect(CollectHtmlBreakDecorationEntries(STATE)).toHaveLength(1);
 	});
 
 	it('HTMLは同じ行のカーソル外ではプレビュー、内部ではソース表示にする', () => {
 		// 同じ行の u。カーソルが外ならプレビュー、中ならソース
-		const doc          = '前 <u>下線</u> 後';
+		const DOC           = '前 <u>下線</u> 後';
 		// カーソルは先頭。タグはプレビュー
-		const previewState = createState(doc, 0);
+		const PREVIEW_STATE = CreateState(DOC, 0);
 		// カーソルは下線の中。タグはソースのまま
-		const sourceState  = createState(doc, doc.indexOf('下線') + 1);
+		const SOURCE_STATE  = CreateState(DOC, DOC.indexOf('下線') + 1);
 
-		expect(collectHtmlDecorationEntries(previewState)).toHaveLength(3);
-		expect(collectHtmlDecorationEntries(sourceState)).toHaveLength(0);
+		expect(CollectHtmlDecorationEntries(PREVIEW_STATE)).toHaveLength(3);
+		expect(CollectHtmlDecorationEntries(SOURCE_STATE)).toHaveLength(0);
 	});
 
 	it('上部メニューの表操作は、覚えた文字位置より見えている表を使う', () => {
 		// 手前と後ろに表がある。手前を編集すると後ろの開始がずれる
-		const doc    = ['| a | b |', '| --- | --- |', '| 1 | 2 |', '', '| c | d |', '| --- | --- |', '| 3 | 4 |'].join('\n');
+		const DOC    = ['| a | b |', '| --- | --- |', '| 1 | 2 |', '', '| c | d |', '| --- | --- |', '| 3 | 4 |'].join('\n');
 		// カーソルは先頭。両方の表を構文木から取る
-		const state  = createState(doc, 0);
+		const STATE  = CreateState(DOC, 0);
 		// 先頭の表。無ければ null
-		const first  = findTableNodeAt(state, 0);
+		const FIRST  = FindTableNodeAt(STATE, 0);
 		// 後ろの表。隙間では次の表を拾わないので、見出しの文字位置から取る
-		const second = findTableNodeAt(state, doc.lastIndexOf('| c |'));
-		expect(first).not.toBeNull();
-		expect(second).not.toBeNull();
-		expect(second!.from).toBeGreaterThan(first!.to);
+		const SECOND = FindTableNodeAt(STATE, DOC.lastIndexOf('| c |'));
+		expect(FIRST).not.toBeNull();
+		expect(SECOND).not.toBeNull();
+		expect(SECOND!.from).toBeGreaterThan(FIRST!.to);
 
 		// posAtDOM が返す位置。最初は手前の表の開始
-		let domPos = first!.from;
+		let domPos = FIRST!.from;
 		// 選択の印が付いた枠。dataset の開始は手前の表のまま
-		const wrap = {
+		const WRAP = {
 			// クリック時の表開始と、先頭列の選択
 			dataset: {
 				// クリック時に覚えた、手前の表の開始
-				tableFrom: String(first!.from),
+				tableFrom: String(FIRST!.from),
 				// 上部メニューの操作対象
 				tableMenuActive: 'true',
 				// 先頭列を選んでいる
@@ -2488,9 +2491,9 @@ describe('blockWidgets', () => {
 			}
 		};
 		// 文書と、枠の現在位置だけを持つビュー
-		const view = {
+		const VIEW = {
 			// 二つの表がある文書
-			state,
+			state: STATE,
 			/**
 			 * 見えている枠の文書位置を返す
 			 * @returns テストが切り替える表の開始
@@ -2508,7 +2511,7 @@ describe('blockWidgets', () => {
 				querySelector(selector: string) {
 					// 選択の印が付いた枠だけを返す
 					if (selector.includes('data-table-menu-active')) {
-						return wrap;
+						return WRAP;
 					}
 
 					return null;
@@ -2517,30 +2520,30 @@ describe('blockWidgets', () => {
 		} as unknown as import('@codemirror/view').EditorView;
 
 		// クリック直後は、覚えた位置と見えている表が同じ
-		const remembered = snapshotActiveTableMenu(view);
-		expect(remembered.structure?.tableFrom).toBe(first!.from);
-		expect(remembered.structure?.axis).toBe('column');
+		const REMEMBERED = SnapshotActiveTableMenu(VIEW);
+		expect(REMEMBERED.structure?.tableFrom).toBe(FIRST!.from);
+		expect(REMEMBERED.structure?.axis).toBe('column');
 
 		// 手前の編集で後ろの表が動いたあと。枠の見た目は後ろの表にあり、dataset は古いまま
-		domPos      = second!.from;
+		domPos      = SECOND!.from;
 		// 同じ枠のまま取り直したメニュー対象
-		const moved = snapshotActiveTableMenu(view);
-		expect(moved.structure?.tableFrom).toBe(second!.from);
-		expect(moved.structure?.axis).toBe('column');
-		expect(moved.structure?.start).toBe(0);
+		const MOVED = SnapshotActiveTableMenu(VIEW);
+		expect(MOVED.structure?.tableFrom).toBe(SECOND!.from);
+		expect(MOVED.structure?.axis).toBe('column');
+		expect(MOVED.structure?.start).toBe(0);
 	});
 
 	it('手前の挿入後も、表の開始位置は元の表を指す', () => {
 		// 手前と後ろに表がある。手前へ文字を足すと後ろの開始がずれる
-		const doc         = ['| a | b |', '| --- | --- |', '| 1 | 2 |', '', '| c | d |', '| --- | --- |', '| 3 | 4 |'].join('\n');
+		const DOC          = ['| a | b |', '| --- | --- |', '| 1 | 2 |', '', '| c | d |', '| --- | --- |', '| 3 | 4 |'].join('\n');
 		// 挿入前の状態
-		const before      = createState(doc, 0);
+		const BEFORE       = CreateState(DOC, 0);
 		// 先頭の表
-		const first       = findTableNodeAt(before, 0);
+		const FIRST        = FindTableNodeAt(BEFORE, 0);
 		// 後ろの表
-		const second      = findTableNodeAt(before, doc.lastIndexOf('| c |'));
+		const SECOND       = FindTableNodeAt(BEFORE, DOC.lastIndexOf('| c |'));
 		// 文書の先頭へ 1 行足す差分。両方の表が後ろへずれる
-		const changes     = ChangeSet.of(
+		const CHANGES      = ChangeSet.of(
 			[
 				{
 					// 文書の先頭
@@ -2551,19 +2554,19 @@ describe('blockWidgets', () => {
 					insert: 'note\n'
 				}
 			],
-			before.doc.length
+			BEFORE.doc.length
 		);
 		// 差分を適用した状態
-		const after       = before.update({ changes }).state;
+		const AFTER        = BEFORE.update({ changes: CHANGES }).state;
 		// ずれたあとの先頭の表
-		const firstAfter  = findTableNodeAt(after, 'note\n'.length);
+		const FIRST_AFTER  = FindTableNodeAt(AFTER, 'note\n'.length);
 		// ずれたあとの後ろの表
-		const secondAfter = findTableNodeAt(after, after.doc.toString().lastIndexOf('| c |'));
-		expect(first).not.toBeNull();
-		expect(second).not.toBeNull();
-		expect(tableStartNamesSameTable(after, changes, first!.from, firstAfter!.from)).toBe(true);
-		expect(tableStartNamesSameTable(after, changes, second!.from, secondAfter!.from)).toBe(true);
-		expect(tableStartNamesSameTable(after, changes, first!.from, secondAfter!.from)).toBe(false);
-		expect(tableStartNamesSameTable(after, changes, second!.from, firstAfter!.from)).toBe(false);
+		const SECOND_AFTER = FindTableNodeAt(AFTER, AFTER.doc.toString().lastIndexOf('| c |'));
+		expect(FIRST).not.toBeNull();
+		expect(SECOND).not.toBeNull();
+		expect(TableStartNamesSameTable(AFTER, CHANGES, FIRST!.from, FIRST_AFTER!.from)).toBe(true);
+		expect(TableStartNamesSameTable(AFTER, CHANGES, SECOND!.from, SECOND_AFTER!.from)).toBe(true);
+		expect(TableStartNamesSameTable(AFTER, CHANGES, FIRST!.from, SECOND_AFTER!.from)).toBe(false);
+		expect(TableStartNamesSameTable(AFTER, CHANGES, SECOND!.from, FIRST_AFTER!.from)).toBe(false);
 	});
 });

@@ -43,9 +43,9 @@ export type TableHeaderPinSpan = {
  * @param structureGutter - 列選択ヘッダーの余白（px）。出ていなければ 0
  * @returns 基準位置と移動量
  */
-export function resolveTableHeaderPinSpan(scrollsInside: boolean, wrapDocTop: number, wrapClientHeight: number, headerDocTop: number, headerHeight: number, tableBottom: number, structureGutter = 0): TableHeaderPinSpan {
+export function ResolveTableHeaderPinSpan(scrollsInside: boolean, wrapDocTop: number, wrapClientHeight: number, headerDocTop: number, headerHeight: number, tableBottom: number, structureGutter = 0): TableHeaderPinSpan {
 	// 余白。負や非数は 0。列選択が無いときは固定の開始を早めない
-	const gutter = Number.isFinite(structureGutter) ? Math.max(0, structureGutter) : 0;
+	const GUTTER = Number.isFinite(structureGutter) ? Math.max(0, structureGutter) : 0;
 	// 枠自身が縦スクロールするときは、表の全高ではなく見える高さで留める
 	if (scrollsInside) {
 		// 枠の中をスクロールするときの基準と移動量。余白は枠の padding が空ける
@@ -53,16 +53,16 @@ export function resolveTableHeaderPinSpan(scrollsInside: boolean, wrapDocTop: nu
 			// 基準は枠の上端。見出し行の文書位置は使わない
 			headerDocTop: wrapDocTop,
 			// 見える高さから見出しと列選択の余白を引いた量。負なら 0
-			maxTravel: Math.max(0, wrapClientHeight - headerHeight - gutter)
+			maxTravel: Math.max(0, wrapClientHeight - headerHeight - GUTTER)
 		};
 	}
 
 	// 列選択の上端。見出しより余白分だけ前。文書先頭より前にはしない
-	const origin = Math.max(0, headerDocTop - gutter);
+	const ORIGIN = Math.max(0, headerDocTop - GUTTER);
 	// エディタ全体のスクロールで留めるときの基準と移動量
 	return {
 		// 列選択が見える位置。余白が無ければ見出し自身
-		headerDocTop: origin,
+		headerDocTop: ORIGIN,
 		// 見出し自身が表の下端まで動ける量。余白の分は移動量へ足さない
 		maxTravel: Math.max(0, tableBottom - headerDocTop - headerHeight)
 	};
@@ -104,10 +104,10 @@ type TableHeaderPinUpdate = {
  * @param wrapScrollTop - 表の枠自身のスクロール量
  * @returns 隠れているなら true
  */
-export function isTableHeaderCovering(scrollTop: number, headerDocTop: number, wrapScrollTop: number): boolean {
+export function IsTableHeaderCovering(scrollTop: number, headerDocTop: number, wrapScrollTop: number): boolean {
 	// 文書スクロールが見出しを 0.5px より超えたか。位置が数値でないときは false
-	const documentCovering = Number.isFinite(headerDocTop) && scrollTop > headerDocTop + 0.5;
-	return documentCovering || wrapScrollTop > 1;
+	const DOCUMENT_COVERING = Number.isFinite(headerDocTop) && scrollTop > headerDocTop + 0.5;
+	return DOCUMENT_COVERING || wrapScrollTop > 1;
 }
 
 /**
@@ -118,7 +118,7 @@ export function isTableHeaderCovering(scrollTop: number, headerDocTop: number, w
  * @param maxScroll - エディタの最大スクロール量
  * @returns 空なら固定しない
  */
-export function buildTableHeaderPinFrames(headerDocTop: number, maxTravel: number, maxScroll: number): TableHeaderPinFrame[] {
+export function BuildTableHeaderPinFrames(headerDocTop: number, maxTravel: number, maxScroll: number): TableHeaderPinFrame[] {
 	// 基準、移動量、最大スクロールのどれかが数値でないときは固定しない
 	if (!Number.isFinite(headerDocTop) || !Number.isFinite(maxTravel) || !Number.isFinite(maxScroll)) {
 		return [];
@@ -133,59 +133,60 @@ export function buildTableHeaderPinFrames(headerDocTop: number, maxTravel: numbe
 	 * @param scroll - エディタのスクロール量（px）
 	 * @returns 0 から maxTravel までのずらし量（px）
 	 */
-	const at                            = (scroll: number): number => Math.max(0, Math.min(maxTravel, scroll - headerDocTop));
+	const AT                            = (scroll: number): number => Math.max(0, Math.min(maxTravel, scroll - headerDocTop));
 	// スクロールの両端。途中の折れ点は後から足す
-	const frames: TableHeaderPinFrame[] = [
+	const FRAMES: TableHeaderPinFrame[] = [
 		{
 			// スクロール先頭
 			offset: 0,
 			// 先頭でのずらし。見出しより前なら 0
-			translateY: at(0)
+			translateY: AT(0)
 		},
 		{
 			// スクロール末尾
 			offset: 1,
 			// 末尾でのずらし。上限は maxTravel
-			translateY: at(maxScroll)
+			translateY: AT(maxScroll)
 		}
 	];
 	// 見出しに到達するスクロール割合。0 未満や 1 超は折れ点にしない
-	const start                         = headerDocTop / maxScroll;
+	const START                         = headerDocTop / maxScroll;
 	// 移動量を使い切るスクロール割合
-	const end                           = (headerDocTop + maxTravel) / maxScroll;
+	const END                           = (headerDocTop + maxTravel) / maxScroll;
 	// 先頭でも末尾でもない位置で見出しに着くときだけ、ずらし 0 の折れ点を足す。どちらか一方では足さない
-	if (start > 0 && start < 1) {
+	if (START > 0 && START < 1) {
 		// 見出しに到達した瞬間。まだずらさない
-		frames.push({
+		FRAMES.push({
 			// 到達位置の割合
-			offset: start,
+			offset: START,
 			// 到達までは 0
 			translateY: 0
 		});
 	}
 	// 先頭でも末尾でもない位置で移動量を使い切るときだけ、上限の折れ点を足す。どちらか一方では足さない
-	if (end > 0 && end < 1) {
+	if (END > 0 && END < 1) {
 		// 移動量を使い切った瞬間
-		frames.push({
+		FRAMES.push({
 			// 使い切り位置の割合
-			offset: end,
+			offset: END,
 			// これ以上は下げない
 			translateY: maxTravel
 		});
 	}
 
-	frames.sort((left, right) => left.offset - right.offset);
-	const unique: TableHeaderPinFrame[] = [];
-	frames.forEach((frame) => {
+	FRAMES.sort((left, right) => left.offset - right.offset);
+	// 位置の重なりを除いた枠
+	const UNIQUE: TableHeaderPinFrame[] = [];
+	FRAMES.forEach((frame) => {
 		// 直前に採用した折れ点。最初は undefined
-		const last = unique[unique.length - 1];
+		const LAST = UNIQUE[UNIQUE.length - 1];
 		// 直前と割合がほぼ同じ折れ点は捨てる。最初の 1 件は残す
-		if (last && Math.abs(last.offset - frame.offset) < 1e-4) {
+		if (LAST && Math.abs(LAST.offset - frame.offset) < 1e-4) {
 			return;
 		}
-		unique.push(frame);
+		UNIQUE.push(frame);
 	});
-	return unique;
+	return UNIQUE;
 }
 
 /**
@@ -193,7 +194,7 @@ export function buildTableHeaderPinFrames(headerDocTop: number, maxTravel: numbe
  * スクロールイベントで位置を書き直すと1フレーム遅れてちらつくため、スクロール連動アニメーションを使う
  * @returns 拡張
  */
-export function createTableHeaderPinExtension() {
+export function CreateTableHeaderPinExtension() {
 	return ViewPlugin.define((view) => new TableHeaderPinController(view));
 }
 
@@ -205,20 +206,20 @@ class TableHeaderPinController {
 	private destroyed = false;
 
 	/** 表とスクロール領域の寸法変化。コンストラクタで監視を始める */
-	private readonly observer: ResizeObserver;
+	private readonly OBSERVER: ResizeObserver;
 
 	/**
-	 * @param view - 対象エディタ
+	 * @param VIEW - 対象エディタ
 	 */
-	public constructor(private readonly view: EditorView) {
-		this.observer = new ResizeObserver(() => {
-			this.schedule();
+	public constructor(private readonly VIEW: EditorView) {
+		this.OBSERVER = new ResizeObserver(() => {
+			this.Schedule();
 		});
-		this.observer.observe(this.view.scrollDOM);
-		this.observer.observe(this.view.contentDOM);
+		this.OBSERVER.observe(this.VIEW.scrollDOM);
+		this.OBSERVER.observe(this.VIEW.contentDOM);
 		// 枠内スクロールでも仕切りを切り替える。見出しの移動はアニメーション側
-		this.view.scrollDOM.addEventListener('scroll', this.onWrapScroll, { capture: true, passive: true });
-		this.schedule();
+		this.VIEW.scrollDOM.addEventListener('scroll', this.ON_WRAP_SCROLL, { capture: true, passive: true });
+		this.Schedule();
 	}
 
 	/**
@@ -229,7 +230,7 @@ class TableHeaderPinController {
 	public update(update: ViewUpdate): void {
 		// 本文か寸法が変わったときだけ測り直す。スクロールだけでは張り直さない
 		if (update.docChanged || update.geometryChanged) {
-			this.schedule();
+			this.Schedule();
 		}
 	}
 
@@ -238,13 +239,13 @@ class TableHeaderPinController {
 	 */
 	public destroy(): void {
 		this.destroyed = true;
-		this.view.scrollDOM.removeEventListener('scroll', this.onWrapScroll, { capture: true });
-		this.observer.disconnect();
-		this.view.dom.querySelectorAll<HTMLElement>(`.${TABLE_HEADER_PIN_CLASS}`).forEach((cell) => {
-			clearTableHeaderPin(cell);
+		this.VIEW.scrollDOM.removeEventListener('scroll', this.ON_WRAP_SCROLL, { capture: true });
+		this.OBSERVER.disconnect();
+		this.VIEW.dom.querySelectorAll<HTMLElement>(`.${TABLE_HEADER_PIN_CLASS}`).forEach((cell) => {
+			ClearTableHeaderPin(cell);
 		});
-		this.view.dom.querySelectorAll<HTMLElement>(TABLE_COLUMN_STRUCTURE_PIN_SELECTOR).forEach((element) => {
-			clearScrollLinkedPin(element);
+		this.VIEW.dom.querySelectorAll<HTMLElement>(TABLE_COLUMN_STRUCTURE_PIN_SELECTOR).forEach((element) => {
+			ClearScrollLinkedPin(element);
 		});
 	}
 
@@ -253,43 +254,43 @@ class TableHeaderPinController {
 	 * 見出しの移動そのものはスクロール連動アニメーションに任せる
 	 * @param event - スクロールイベント
 	 */
-	private readonly onWrapScroll = (event: Event): void => {
+	private readonly ON_WRAP_SCROLL = (event: Event): void => {
 		// スクロールした要素。要素でないターゲットは見ない
-		const target = event.target;
+		const TARGET = event.target;
 		// 要素でないスクロールは仕切りを変えない
-		if (!(target instanceof HTMLElement)) {
+		if (!(TARGET instanceof HTMLElement)) {
 			return;
 		}
 		// エディタ全体のスクロールでは、表示中の表すべてを更新する
-		if (target === this.view.scrollDOM) {
-			target.querySelectorAll<HTMLElement>('.cm-md-table-wrap, .cm-md-html-table-wrap').forEach((wrap) => {
-				syncTableHeaderCovering(wrap, target.scrollTop);
+		if (TARGET === this.VIEW.scrollDOM) {
+			TARGET.querySelectorAll<HTMLElement>('.cm-md-table-wrap, .cm-md-html-table-wrap').forEach((wrap) => {
+				SyncTableHeaderCovering(wrap, TARGET.scrollTop);
 			});
 			return;
 		}
 		// 表の枠でも HTML 表の枠でもない要素は見ない。どちらか一方でも return
-		if (!target.classList.contains('cm-md-table-wrap') && !target.classList.contains('cm-md-html-table-wrap')) {
+		if (!TARGET.classList.contains('cm-md-table-wrap') && !TARGET.classList.contains('cm-md-html-table-wrap')) {
 			return;
 		}
 
-		syncTableHeaderCovering(target, this.view.scrollDOM.scrollTop);
+		SyncTableHeaderCovering(TARGET, this.VIEW.scrollDOM.scrollTop);
 	};
 
 	/**
 	 * 見出し位置の計測を次のレイアウトへ予約する
 	 */
-	private schedule(): void {
+	private Schedule(): void {
 		// 破棄後の計測は予約しない
 		if (this.destroyed) {
 			return;
 		}
 
 		// 次のレイアウトで読み、同じフレームの書き込みで張り替える
-		this.view.requestMeasure({
+		this.VIEW.requestMeasure({
 			// 同じキーの計測は 1 回にまとめる
 			key: TABLE_HEADER_PIN_KEY,
 			/** DOM読取フェーズで、スクロール範囲に対するずらし量を決める */
-			read: (view) => readTableHeaderPinUpdates(view),
+			read: (view) => ReadTableHeaderPinUpdates(view),
 			/** 書込フェーズでスクロール連動アニメーションを張り替える */
 			write: (updates) => {
 				// 破棄後の書き込みはアニメーションを張り替えない
@@ -297,7 +298,7 @@ class TableHeaderPinController {
 					return;
 				}
 
-				applyTableHeaderPinUpdates(updates, this.view.scrollDOM);
+				ApplyTableHeaderPinUpdates(updates, this.VIEW.scrollDOM);
 			}
 		});
 	}
@@ -308,13 +309,13 @@ class TableHeaderPinController {
  * @param view - 対象エディタ
  * @returns 表ごとの更新
  */
-function readTableHeaderPinUpdates(view: EditorView): TableHeaderPinUpdate[] {
+function ReadTableHeaderPinUpdates(view: EditorView): TableHeaderPinUpdate[] {
 	// 表ごとの更新。対象が無ければ空
-	const updates: TableHeaderPinUpdate[] = [];
+	const UPDATES: TableHeaderPinUpdate[] = [];
 	view.dom.querySelectorAll<HTMLElement>('.cm-md-table-wrap, .cm-md-html-table-wrap').forEach((wrap) => {
-		updates.push(readTableHeaderPinUpdate(wrap, view.scrollDOM));
+		UPDATES.push(ReadTableHeaderPinUpdate(wrap, view.scrollDOM));
 	});
-	return updates;
+	return UPDATES;
 }
 
 /**
@@ -323,23 +324,23 @@ function readTableHeaderPinUpdates(view: EditorView): TableHeaderPinUpdate[] {
  * @param scroller - エディタのスクロール要素
  * @returns 更新内容
  */
-function readTableHeaderPinUpdate(wrap: HTMLElement, scroller: HTMLElement): TableHeaderPinUpdate {
+function ReadTableHeaderPinUpdate(wrap: HTMLElement, scroller: HTMLElement): TableHeaderPinUpdate {
 	// 留める見出しセル。無ければ空
-	const cells = findTableHeaderPinCells(wrap);
+	const CELLS = FindTableHeaderPinCells(wrap);
 	// 今回残すセル。以前の固定でこれに無いものは外す
-	const keep  = new Set(cells);
+	const KEEP  = new Set(CELLS);
 	// もう見出しでないセル。固定クラスが残っているもの
-	const stale = [...wrap.querySelectorAll<HTMLElement>(`.${TABLE_HEADER_PIN_CLASS}`)].filter((cell) => !keep.has(cell));
+	const STALE = [...wrap.querySelectorAll<HTMLElement>(`.${TABLE_HEADER_PIN_CLASS}`)].filter((cell) => !KEEP.has(cell));
 	// 見出しが無い、またはスクロール連動が使えないときは固定を外す。どちらか一方でも外す
-	if (cells.length === 0 || !canUseScrollTimeline()) {
+	if (CELLS.length === 0 || !CanUseScrollTimeline()) {
 		// 固定を外す更新。寸法は測らない
 		return {
 			// 対象の枠
 			wrap,
 			// 見出しセル。空もあり得る
-			cells,
+			cells: CELLS,
 			// 既存の固定と、今回のセルも外す
-			stale: stale.concat(cells),
+			stale: STALE.concat(CELLS),
 			// キーフレームは作らない
 			frames: [],
 			// 基準位置は未計測
@@ -352,17 +353,17 @@ function readTableHeaderPinUpdate(wrap: HTMLElement, scroller: HTMLElement): Tab
 	}
 
 	// 枠の中の表。無ければ固定しない
-	const table = wrap.querySelector('table');
+	const TABLE = wrap.querySelector('table');
 	// 表要素が無い枠は固定を外す
-	if (!table) {
+	if (!TABLE) {
 		// 固定を外す更新。表が無いので寸法は測らない
 		return {
 			// 対象の枠
 			wrap,
 			// 見出しとして見つけたセル
-			cells,
+			cells: CELLS,
 			// 既存の固定と今回のセルも外す
-			stale: stale.concat(cells),
+			stale: STALE.concat(CELLS),
 			// キーフレームは作らない
 			frames: [],
 			// 基準位置は未計測
@@ -375,55 +376,55 @@ function readTableHeaderPinUpdate(wrap: HTMLElement, scroller: HTMLElement): Tab
 	}
 
 	// 先頭セルに既に掛かっている縦ずらし（px）。位置の計測から引く
-	const translateY       = readTranslateY(cells[0]);
+	const TRANSLATE_Y                      = ReadTranslateY(CELLS[0]);
 	// 見出しセルの画面矩形
-	const rects            = cells.map((cell) => cell.getBoundingClientRect());
+	const RECTS                            = CELLS.map((cell) => cell.getBoundingClientRect());
 	// スクロール要素の画面矩形。文書位置へ戻す基準
-	const scrollerRect     = scroller.getBoundingClientRect();
+	const SCROLLER_RECT                    = scroller.getBoundingClientRect();
 	// ずらしを除いた見出しの上端。画面座標
-	const visualTop        = Math.min(...rects.map((rect) => rect.top)) - translateY;
+	const VISUAL_TOP                       = Math.min(...RECTS.map((rect) => rect.top)) - TRANSLATE_Y;
 	// 見出しの高さ。複数セルの上下端から取る
-	const headerHeight     = Math.max(...rects.map((rect) => rect.bottom)) - Math.min(...rects.map((rect) => rect.top));
+	const HEADER_HEIGHT                    = Math.max(...RECTS.map((rect) => rect.bottom)) - Math.min(...RECTS.map((rect) => rect.top));
 	// スクロール内容の上端から見た見出し位置
-	const measuredTop      = visualTop - scrollerRect.top + scroller.scrollTop;
+	const MEASURED_TOP                     = VISUAL_TOP - SCROLLER_RECT.top + scroller.scrollTop;
 	// スクロール内容の上端から見た表の下端
-	const tableBottom      = table.getBoundingClientRect().bottom - scrollerRect.top + scroller.scrollTop;
+	const TABLE_BOTTOM                     = TABLE.getBoundingClientRect().bottom - SCROLLER_RECT.top + scroller.scrollTop;
 	// スクロール内容の上端から見た枠の上端
-	const wrapDocTop       = wrap.getBoundingClientRect().top - scrollerRect.top + scroller.scrollTop;
+	const WRAP_DOC_TOP                     = wrap.getBoundingClientRect().top - SCROLLER_RECT.top + scroller.scrollTop;
 	// 枠自身が縦スクロールするなら true。2px 以内の差は誤差
-	const scrollsInside    = wrap.scrollHeight > wrap.clientHeight + 2;
+	const SCROLLS_INSIDE                   = wrap.scrollHeight > wrap.clientHeight + 2;
 	// 列選択の余白。出ていなければ 0。文書スクロールではこの分だけ早く留める
-	const structureGutter  = wrap.classList.contains(TABLE_STRUCTURE_CONTROLS_VISIBLE_CLASS) ? TABLE_STRUCTURE_PIN_GUTTER_PX : 0;
+	const STRUCTURE_GUTTER                 = wrap.classList.contains(TABLE_STRUCTURE_CONTROLS_VISIBLE_CLASS) ? TABLE_STRUCTURE_PIN_GUTTER_PX : 0;
 	// 枠内スクロールか文書スクロールかで切り替えた基準と移動量
-	const span             = resolveTableHeaderPinSpan(scrollsInside, wrapDocTop, wrap.clientHeight, measuredTop, headerHeight, tableBottom, structureGutter);
+	const SPAN                             = ResolveTableHeaderPinSpan(SCROLLS_INSIDE, WRAP_DOC_TOP, wrap.clientHeight, MEASURED_TOP, HEADER_HEIGHT, TABLE_BOTTOM, STRUCTURE_GUTTER);
 	// 見出しの基準位置（px）
-	const { headerDocTop } = span;
+	const { headerDocTop: HEADER_DOC_TOP } = SPAN;
 	// 下へ動かせる最大量（px）
-	const { maxTravel }    = span;
+	const { maxTravel: MAX_TRAVEL }        = SPAN;
 	// エディタの最大スクロール量（px）。0 以下なら固定しない
-	const maxScroll        = scroller.scrollHeight - scroller.clientHeight;
+	const MAX_SCROLL                       = scroller.scrollHeight - scroller.clientHeight;
 	// スクロール割合に対するずらし。固定しないときは空
-	const frames           = buildTableHeaderPinFrames(headerDocTop, maxTravel, maxScroll);
+	const FRAMES                           = BuildTableHeaderPinFrames(HEADER_DOC_TOP, MAX_TRAVEL, MAX_SCROLL);
 	// 寸法が同じかを見る文字列。小数 2 桁
-	const signature        = [headerDocTop, maxTravel, maxScroll].map((value) => value.toFixed(2)).join('|');
+	const SIGNATURE                        = [HEADER_DOC_TOP, MAX_TRAVEL, MAX_SCROLL].map((value) => value.toFixed(2)).join('|');
 	// 全セルにこの固定のアニメーションが付いているか
-	const bound            = cells.every((cell) => cell.getAnimations().some((animation) => animation.id === TABLE_HEADER_PIN_KEY));
+	const BOUND                            = CELLS.every((cell) => cell.getAnimations().some((animation) => animation.id === TABLE_HEADER_PIN_KEY));
 	// 張り替え判定まで含めた更新
 	return {
 		// 対象の枠
 		wrap,
 		// 固定する見出しセル
-		cells,
+		cells: CELLS,
 		// 外すセル。今回の見出しは残す
-		stale,
+		stale: STALE,
 		// ずらしのキーフレーム
-		frames,
+		frames: FRAMES,
 		// 仕切り判定に使う基準位置
-		headerDocTop,
+		headerDocTop: HEADER_DOC_TOP,
 		// 同じ印なら張り直さない
-		signature,
+		signature: SIGNATURE,
 		// 既に同じ印で付いているときは何もしない
-		skip: bound && wrap.dataset.tmsMdeHeaderPin === signature
+		skip: BOUND && wrap.dataset.tmsMdeHeaderPin === SIGNATURE
 	};
 }
 
@@ -432,10 +433,10 @@ function readTableHeaderPinUpdate(wrap: HTMLElement, scroller: HTMLElement): Tab
  * @param updates - 表ごとの更新
  * @param scroller - エディタのスクロール要素
  */
-function applyTableHeaderPinUpdates(updates: TableHeaderPinUpdate[], scroller: HTMLElement): void {
+function ApplyTableHeaderPinUpdates(updates: TableHeaderPinUpdate[], scroller: HTMLElement): void {
 	updates.forEach((update) => {
 		update.stale.forEach((cell) => {
-			clearTableHeaderPin(cell);
+			ClearTableHeaderPin(cell);
 		});
 		// 寸法もアニメーションも同じ表は張り替えない
 		if (update.skip) {
@@ -447,17 +448,17 @@ function applyTableHeaderPinUpdates(updates: TableHeaderPinUpdate[], scroller: H
 		if (update.frames.length === 0) {
 			delete update.wrap.dataset.tmsMdeHeaderPinTop;
 			update.cells.forEach((cell) => {
-				clearTableHeaderPin(cell);
+				ClearTableHeaderPin(cell);
 			});
-			columnStructurePinTargets(update.wrap).forEach((element) => {
-				clearScrollLinkedPin(element);
+			ColumnStructurePinTargets(update.wrap).forEach((element) => {
+				ClearScrollLinkedPin(element);
 			});
 			return;
 		}
 
 		update.wrap.dataset.tmsMdeHeaderPinTop = String(update.headerDocTop);
-		bindTableHeaderPin(update.wrap, update.cells, update.frames, scroller);
-		syncTableHeaderCovering(update.wrap, scroller.scrollTop);
+		BindTableHeaderPin(update.wrap, update.cells, update.frames, scroller);
+		SyncTableHeaderCovering(update.wrap, scroller.scrollTop);
 	});
 }
 
@@ -469,22 +470,22 @@ function applyTableHeaderPinUpdates(updates: TableHeaderPinUpdate[], scroller: H
  * @param frames - ずらしキーフレーム
  * @param scroller - エディタのスクロール要素
  */
-function bindTableHeaderPin(wrap: HTMLElement, cells: HTMLElement[], frames: TableHeaderPinFrame[], scroller: HTMLElement): void {
+function BindTableHeaderPin(wrap: HTMLElement, cells: HTMLElement[], frames: TableHeaderPinFrame[], scroller: HTMLElement): void {
 	// ずらしのキーフレーム。割合と translateY
-	const keyframes: Keyframe[] = frames.map((frame) => ({
+	const KEYFRAMES: Keyframe[] = frames.map((frame) => ({
 		// スクロール割合。0 から 1
 		offset: frame.offset,
 		// その割合での縦ずらし
 		transform: `translateY(${frame.translateY}px)`
 	}));
 	// エディタの縦スクロールに紐づくタイムライン
-	const timeline              = createScrollTimeline(scroller);
+	const TIMELINE              = CreateScrollTimeline(scroller);
 	cells.forEach((cell) => {
 		cell.classList.add(TABLE_HEADER_PIN_CLASS);
-		bindScrollLinkedPin(cell, keyframes, timeline);
+		BindScrollLinkedPin(cell, KEYFRAMES, TIMELINE);
 	});
-	columnStructurePinTargets(wrap).forEach((element) => {
-		bindScrollLinkedPin(element, keyframes, timeline);
+	ColumnStructurePinTargets(wrap).forEach((element) => {
+		BindScrollLinkedPin(element, KEYFRAMES, TIMELINE);
 	});
 }
 
@@ -494,7 +495,7 @@ function bindTableHeaderPin(wrap: HTMLElement, cells: HTMLElement[], frames: Tab
  * @param wrap - 表ラッパー
  * @returns 見出しと同じずらしを付ける要素
  */
-function columnStructurePinTargets(wrap: HTMLElement): HTMLElement[] {
+function ColumnStructurePinTargets(wrap: HTMLElement): HTMLElement[] {
 	return [...wrap.querySelectorAll<HTMLElement>(TABLE_COLUMN_STRUCTURE_PIN_SELECTOR)];
 }
 
@@ -505,10 +506,10 @@ function columnStructurePinTargets(wrap: HTMLElement): HTMLElement[] {
  * @param keyframes - ずらしキーフレーム
  * @param timeline - エディタの縦スクロール
  */
-function bindScrollLinkedPin(element: HTMLElement, keyframes: Keyframe[], timeline: AnimationTimeline): void {
-	clearScrollLinkedPin(element);
+function BindScrollLinkedPin(element: HTMLElement, keyframes: Keyframe[], timeline: AnimationTimeline): void {
+	ClearScrollLinkedPin(element);
 	// 要素をスクロールへ連動させるアニメーション
-	const animation = element.animate(keyframes, {
+	const ANIMATION = element.animate(keyframes, {
 		// 範囲外でも両端の値を保つ
 		fill: 'both',
 		// 張り替え判定に使う id
@@ -516,15 +517,15 @@ function bindScrollLinkedPin(element: HTMLElement, keyframes: Keyframe[], timeli
 		// スクロール連動。時間では進めない
 		timeline
 	});
-	animation.id    = TABLE_HEADER_PIN_KEY;
+	ANIMATION.id    = TABLE_HEADER_PIN_KEY;
 }
 
 /**
  * 見出しの固定アニメーションと印を外す
  * @param cell - セル
  */
-function clearTableHeaderPin(cell: HTMLElement): void {
-	clearScrollLinkedPin(cell);
+function ClearTableHeaderPin(cell: HTMLElement): void {
+	ClearScrollLinkedPin(cell);
 	cell.classList.remove(TABLE_HEADER_PIN_CLASS, TABLE_HEADER_COVERING_CLASS);
 }
 
@@ -533,7 +534,7 @@ function clearTableHeaderPin(cell: HTMLElement): void {
  * 列選択には固定クラスを付けないので、クラスは触らない
  * @param element - 見出しセルか列選択
  */
-function clearScrollLinkedPin(element: HTMLElement): void {
+function ClearScrollLinkedPin(element: HTMLElement): void {
 	element.getAnimations().forEach((animation) => {
 		// この固定のアニメーションだけ止める。ほかのアニメーションは残す
 		if (animation.id === TABLE_HEADER_PIN_KEY) {
@@ -546,16 +547,17 @@ function clearScrollLinkedPin(element: HTMLElement): void {
 /**
  * 表の枠内スクロールでデータ行が隠れているあいだ、仕切りを出す
  * @param wrap - 表ラッパー
+ * @param scrollTop - 枠の中の縦のスクロール量
  */
-function syncTableHeaderCovering(wrap: HTMLElement, scrollTop: number): void {
+function SyncTableHeaderCovering(wrap: HTMLElement, scrollTop: number): void {
 	// 枠に覚えた基準位置。未設定や不正なら NaN
-	const headerDocTop = Number(wrap.dataset.tmsMdeHeaderPinTop);
+	const HEADER_DOC_TOP = Number(wrap.dataset.tmsMdeHeaderPinTop);
 	// データ行が見出しの裏に入っているか
-	const covering     = isTableHeaderCovering(scrollTop, headerDocTop, wrap.scrollTop);
+	const COVERING       = IsTableHeaderCovering(scrollTop, HEADER_DOC_TOP, wrap.scrollTop);
 	wrap.querySelectorAll<HTMLElement>(`.${TABLE_HEADER_PIN_CLASS}`).forEach((cell) => {
 		// 仕切りの有無が変わるセルだけクラスを切り替える
-		if (cell.classList.contains(TABLE_HEADER_COVERING_CLASS) !== covering) {
-			cell.classList.toggle(TABLE_HEADER_COVERING_CLASS, covering);
+		if (cell.classList.contains(TABLE_HEADER_COVERING_CLASS) !== COVERING) {
+			cell.classList.toggle(TABLE_HEADER_COVERING_CLASS, COVERING);
 		}
 	});
 }
@@ -564,8 +566,8 @@ function syncTableHeaderCovering(wrap: HTMLElement, scrollTop: number): void {
  * スクロール連動アニメーションが使えるか
  * @returns 使えるなら true
  */
-function canUseScrollTimeline(): boolean {
-	return scrollTimelineConstructor() !== null;
+function CanUseScrollTimeline(): boolean {
+	return GetScrollTimelineConstructor() !== null;
 }
 
 /**
@@ -573,16 +575,16 @@ function canUseScrollTimeline(): boolean {
  * @param scroller - エディタのスクロール要素
  * @returns タイムライン
  */
-function createScrollTimeline(scroller: HTMLElement): AnimationTimeline {
+function CreateScrollTimeline(scroller: HTMLElement): AnimationTimeline {
 	// 実行環境のコンストラクタ。未対応なら null
-	const ScrollTimeline = scrollTimelineConstructor();
+	const SCROLL_TIMELINE = GetScrollTimelineConstructor();
 	// 未対応のまま呼ばれたときは固定を作らない
-	if (!ScrollTimeline) {
+	if (!SCROLL_TIMELINE) {
 		throw new Error('ScrollTimeline がありません。');
 	}
 
 	// エディタの縦スクロールに紐づくタイムライン
-	return new ScrollTimeline({
+	return new SCROLL_TIMELINE({
 		// スクロール元。エディタのスクロール要素
 		source: scroller,
 		// 縦方向。横スクロールには連動しない
@@ -594,10 +596,10 @@ function createScrollTimeline(scroller: HTMLElement): AnimationTimeline {
  * 実行環境の ScrollTimeline コンストラクタを返す
  * @returns 未対応なら null
  */
-function scrollTimelineConstructor(): ScrollTimelineConstructor | null {
+function GetScrollTimelineConstructor(): ScrollTimelineConstructor | null {
 	// globalThis 上のコンストラクタ。未対応なら undefined
-	const host = globalThis as { ScrollTimeline?: ScrollTimelineConstructor };
-	return host.ScrollTimeline ?? null;
+	const HOST = globalThis as { ScrollTimeline?: ScrollTimelineConstructor };
+	return HOST.ScrollTimeline ?? null;
 }
 
 /**
@@ -606,31 +608,31 @@ function scrollTimelineConstructor(): ScrollTimelineConstructor | null {
  * @param wrap - 表ラッパー
  * @returns 見出しセル
  */
-export function findTableHeaderPinCells(wrap: HTMLElement): HTMLElement[] {
+export function FindTableHeaderPinCells(wrap: HTMLElement): HTMLElement[] {
 	// 枠の中の表。無ければ固定対象も無い
-	const table = wrap.querySelector('table');
+	const TABLE = wrap.querySelector('table');
 	// 表が無い枠は空を返す
-	if (!table) {
+	if (!TABLE) {
 		return [];
 	}
 
 	// 見出し行の親。HTML 表に無ければ null
-	const thead = table.querySelector('thead');
+	const THEAD = TABLE.querySelector('thead');
 	// thead がある表は、その先頭行のセルだけを留める
-	if (thead) {
+	if (THEAD) {
 		// thead 直下の先頭行。無ければ null
-		const row = thead.querySelector(':scope > tr');
-		return row ? rowCells(row) : [];
+		const ROW = THEAD.querySelector(':scope > tr');
+		return ROW ? RowCells(ROW) : [];
 	}
 
 	// thead が無いときの先頭行。表直下か tbody の先頭
-	const firstRow = table.querySelector(':scope > tr') ?? table.querySelector(':scope > tbody > tr');
+	const FIRST_ROW = TABLE.querySelector(':scope > tr') ?? TABLE.querySelector(':scope > tbody > tr');
 	// 先頭行が無い、または th を含まない行は見出しにしない。どちらか一方でも空
-	if (!firstRow?.querySelector(':scope > th')) {
+	if (!FIRST_ROW?.querySelector(':scope > th')) {
 		return [];
 	}
 
-	return rowCells(firstRow);
+	return RowCells(FIRST_ROW);
 }
 
 /**
@@ -638,7 +640,7 @@ export function findTableHeaderPinCells(wrap: HTMLElement): HTMLElement[] {
  * @param row - 行
  * @returns th / td
  */
-function rowCells(row: Element): HTMLElement[] {
+function RowCells(row: Element): HTMLElement[] {
 	return [...row.children].filter((child): child is HTMLElement => child instanceof HTMLElement && (child.tagName === 'TH' || child.tagName === 'TD'));
 }
 
@@ -647,13 +649,13 @@ function rowCells(row: Element): HTMLElement[] {
  * @param cell - 見出しセル
  * @returns px
  */
-function readTranslateY(cell: HTMLElement): number {
+function ReadTranslateY(cell: HTMLElement): number {
 	// 適用中の transform。アニメーションの値を含む。無ければ none
-	const transform = getComputedStyle(cell).transform;
+	const TRANSFORM = getComputedStyle(cell).transform;
 	// 変換が無いセルのずらしは 0
-	if (!transform || transform === 'none') {
+	if (!TRANSFORM || TRANSFORM === 'none') {
 		return 0;
 	}
 
-	return new DOMMatrix(transform).m42;
+	return new DOMMatrix(TRANSFORM).m42;
 }

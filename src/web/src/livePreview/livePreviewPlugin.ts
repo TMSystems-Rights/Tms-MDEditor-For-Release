@@ -8,24 +8,24 @@ import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { type EditorState, type Extension, StateEffect, StateField } from '@codemirror/state';
 import type { ListNumberingSettings, ViewMode } from '../types/app';
-import { BRIDGE_METHOD, invokeBridge } from '../bridge';
-import { buildToggleTaskMarkerTransaction } from '../editor/checkboxToggle';
-import { normalizeCaretSelection } from '../editor/caretNormalize';
-import { codeLanguageReadyEffect } from '../editor/inlineCodeHighlight';
-import { collectBlockDecorationEntries } from './blockWidgets';
-import { calloutFoldField, setCalloutFoldEffect } from './calloutFold';
-import { filterEntriesOutsideCollapseRanges } from './calloutFoldWidget';
-import { collectSourceLineNumbers, isPreviewLineNumber } from './cursorLine';
-import { createDocumentContextExtensions, setDocumentContextEffect, type DocumentContext } from './documentContext';
-import { collectCustomDecorationEntries, createCustomDecorationsExtensions, setCustomDecorationsEffect, type CompiledCustomDecorationRule } from './customDecorations';
-import { collectHtmlDecorationEntries } from './htmlInline';
-import { buildDecorationSet, collectInlineDecorationEntries, collectLinkLabelRanges, extractLinkUrl } from './inlineDecorations';
-import { collectLineDecorationEntries } from './lineDecorations';
-import { listNumberingFacet } from './orderedListLabels';
-import { collectTagDecorationEntries } from './tagDecorations';
-import { tableHistoryFocusExtension } from './tableWidget';
+import { BRIDGE_METHOD, InvokeBridge } from '../bridge';
+import { BuildToggleTaskMarkerTransaction } from '../editor/checkboxToggle';
+import { NormalizeCaretSelection } from '../editor/caretNormalize';
+import { CODE_LANGUAGE_READY_EFFECT } from '../editor/inlineCodeHighlight';
+import { CollectBlockDecorationEntries } from './blockWidgets';
+import { CALLOUT_FOLD_FIELD, SET_CALLOUT_FOLD_EFFECT } from './calloutFold';
+import { FilterEntriesOutsideCollapseRanges } from './calloutFoldWidget';
+import { CollectSourceLineNumbers, IsPreviewLineNumber } from './cursorLine';
+import { CreateDocumentContextExtensions, SET_DOCUMENT_CONTEXT_EFFECT, type DocumentContext } from './documentContext';
+import { CollectCustomDecorationEntries, CreateCustomDecorationsExtensions, SET_CUSTOM_DECORATIONS_EFFECT, type CompiledCustomDecorationRule } from './customDecorations';
+import { CollectHtmlDecorationEntries } from './htmlInline';
+import { BuildDecorationSet, CollectInlineDecorationEntries, CollectLinkLabelRanges, ExtractLinkUrl } from './inlineDecorations';
+import { CollectLineDecorationEntries } from './lineDecorations';
+import { LIST_NUMBERING_FACET } from './orderedListLabels';
+import { CollectTagDecorationEntries } from './tagDecorations';
+import { TABLE_HISTORY_FOCUS_EXTENSION } from './tableWidget';
 
-export { setDocumentContextEffect, setCustomDecorationsEffect, type DocumentContext };
+export { SET_DOCUMENT_CONTEXT_EFFECT, SET_CUSTOM_DECORATIONS_EFFECT, type DocumentContext };
 export type { CompiledCustomDecorationRule };
 
 // ----------------------------------------------
@@ -43,13 +43,13 @@ type HoveredExternalLinkRange = {
 /**
  * 表示モードをエディタ状態へ反映する Effect
  */
-export const setViewModeEffect = StateEffect.define<ViewMode>();
+export const SET_VIEW_MODE_EFFECT = StateEffect.define<ViewMode>();
 
 /** ホバー中の外部リンク範囲を置き換える Effect。null で消す */
-const setHoveredExternalLinkRangeEffect = StateEffect.define<HoveredExternalLinkRange>();
+const SET_HOVERED_EXTERNAL_LINK_RANGE_EFFECT = StateEffect.define<HoveredExternalLinkRange>();
 
 /** ホバー中リンクの mark を保持する StateField。文書変更で消える */
-const hoveredExternalLinkDecorationsField = StateField.define<DecorationSet>({
+const HOVERED_EXTERNAL_LINK_DECORATIONS_FIELD = StateField.define<DecorationSet>({
 	/**
 	 * 初期 Decoration を生成する
 	 * @returns 初期 Decoration
@@ -64,17 +64,17 @@ const hoveredExternalLinkDecorationsField = StateField.define<DecorationSet>({
 	 * @returns hover範囲変更をDecorationへ反映する
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// ホバー範囲の Effect だけ mark を組み直す
-			if (effect.is(setHoveredExternalLinkRangeEffect)) {
+			if (EFFECT.is(SET_HOVERED_EXTERNAL_LINK_RANGE_EFFECT)) {
 				// ホバー中の範囲。ホバーが無ければ null
-				const range = effect.value;
+				const RANGE = EFFECT.value;
 				// 範囲が無い、または空のときは mark を消す。どちらか一方でも none
-				if (!range || range.from >= range.to) {
+				if (!RANGE || RANGE.from >= RANGE.to) {
 					return Decoration.none;
 				}
 
-				return Decoration.set([Decoration.mark({ class: 'cm-md-link cm-md-link-hovered' }).range(range.from, range.to)]);
+				return Decoration.set([Decoration.mark({ class: 'cm-md-link cm-md-link-hovered' }).range(RANGE.from, RANGE.to)]);
 			}
 		}
 
@@ -96,7 +96,7 @@ const hoveredExternalLinkDecorationsField = StateField.define<DecorationSet>({
 /**
  * エディタ状態に保持する表示モード
  */
-export const viewModeField = StateField.define<ViewMode>({
+export const VIEW_MODE_FIELD = StateField.define<ViewMode>({
 	/**
 	 * 初期値を生成する
 	 * @returns 初期値
@@ -111,10 +111,10 @@ export const viewModeField = StateField.define<ViewMode>({
 	 * @returns Effect に応じて更新する
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 表示モード Effect があるときだけ、その値へ切り替える
-			if (effect.is(setViewModeEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_VIEW_MODE_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -128,40 +128,40 @@ export const viewModeField = StateField.define<ViewMode>({
  * @param state - エディタ状態
  * @returns ライブプレビュー用 Decoration
  */
-function buildLivePreviewDecorations(state: EditorState): DecorationSet {
+function BuildLivePreviewDecorations(state: EditorState): DecorationSet {
 	// 現在の表示モード。フィールドが無ければソース表示
-	const viewMode = state.field(viewModeField, false) ?? 'source';
+	const VIEW_MODE = state.field(VIEW_MODE_FIELD, false) ?? 'source';
 	// ライブプレビュー以外では行装飾を作らない
-	if (viewMode !== 'live-preview') {
+	if (VIEW_MODE !== 'live-preview') {
 		return Decoration.none;
 	}
 
 	try {
 		// ソース表示のまま残す行。プレビュー行だけ記法を隠す
-		const sourceLines = collectSourceLineNumbers(state);
+		const SOURCE_LINES = CollectSourceLineNumbers(state);
 		// 各コレクタの装飾。プレビュー行クラスは後から足す
-		const entries     = [...collectInlineDecorationEntries(state), ...collectTagDecorationEntries(state, new Set()), ...collectHtmlDecorationEntries(state), ...collectCustomDecorationEntries(state, sourceLines), ...collectLineDecorationEntries(state, sourceLines), ...collectBlockDecorationEntries(state, sourceLines)];
+		const ENTRIES      = [...CollectInlineDecorationEntries(state), ...CollectTagDecorationEntries(state, new Set()), ...CollectHtmlDecorationEntries(state), ...CollectCustomDecorationEntries(state, SOURCE_LINES), ...CollectLineDecorationEntries(state, SOURCE_LINES), ...CollectBlockDecorationEntries(state, SOURCE_LINES)];
 
 		for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber += 1) {
 			// ソース行にはプレビュー用の行クラスを付けない
-			if (!isPreviewLineNumber(lineNumber, sourceLines)) {
+			if (!IsPreviewLineNumber(lineNumber, SOURCE_LINES)) {
 				continue;
 			}
 
 			// クラスを付ける行。ポイント装飾なので位置は行頭
-			const line = state.doc.line(lineNumber);
+			const LINE = state.doc.line(lineNumber);
 			// プレビュー行の行クラス
-			entries.push({
+			ENTRIES.push({
 				// 行頭。ポイント装飾なので to と同じ
-				from: line.from,
+				from: LINE.from,
 				// 行頭。ポイント装飾なので from と同じ
-				to: line.from,
+				to: LINE.from,
 				// プレビュー行の見た目
 				decoration: Decoration.line({ class: 'cm-live-preview-line' })
 			});
 		}
 
-		return buildDecorationSet(filterEntriesOutsideCollapseRanges(entries));
+		return BuildDecorationSet(FilterEntriesOutsideCollapseRanges(ENTRIES));
 	} catch {
 		// 装飾構築失敗でトランザクション全体を落とさない
 		return Decoration.none;
@@ -171,14 +171,14 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
 /**
  * ライブプレビュー装飾を保持する StateField
  */
-const livePreviewDecorationsField = StateField.define<DecorationSet>({
+const LIVE_PREVIEW_DECORATIONS_FIELD = StateField.define<DecorationSet>({
 	/**
 	 * 初期 Decoration を生成する
 	 * @param state - エディタ状態
 	 * @returns 初期 Decoration
 	 */
 	create(state) {
-		return buildLivePreviewDecorations(state);
+		return BuildLivePreviewDecorations(state);
 	},
 	/**
 	 * ドキュメント・選択・モード・折りたたみ変更時に再構築する
@@ -188,18 +188,18 @@ const livePreviewDecorationsField = StateField.define<DecorationSet>({
 	 */
 	update(value, transaction) {
 		// 表示モードが切り替わったか
-		const viewModeChanged  = transaction.effects.some((effect) => effect.is(setViewModeEffect));
+		const VIEW_MODE_CHANGED = transaction.effects.some((effect) => effect.is(SET_VIEW_MODE_EFFECT));
 		// コールアウトの折りたたみが変わったか
-		const foldChanged      = transaction.effects.some((effect) => effect.is(setCalloutFoldEffect));
+		const FOLD_CHANGED      = transaction.effects.some((effect) => effect.is(SET_CALLOUT_FOLD_EFFECT));
 		// 文書パスや画像読み込みの文脈が変わったか
-		const contextChanged   = transaction.effects.some((effect) => effect.is(setDocumentContextEffect));
+		const CONTEXT_CHANGED   = transaction.effects.some((effect) => effect.is(SET_DOCUMENT_CONTEXT_EFFECT));
 		// カスタム装飾ルールが変わったか
-		const customChanged    = transaction.effects.some((effect) => effect.is(setCustomDecorationsEffect));
+		const CUSTOM_CHANGED    = transaction.effects.some((effect) => effect.is(SET_CUSTOM_DECORATIONS_EFFECT));
 		// 採番ルールが変わったか。設定の再構成で内容が同じなら、Facet は前と同じ値を返すので false
-		const numberingChanged = transaction.startState.facet(listNumberingFacet) !== transaction.state.facet(listNumberingFacet);
+		const NUMBERING_CHANGED = transaction.startState.facet(LIST_NUMBERING_FACET) !== transaction.state.facet(LIST_NUMBERING_FACET);
 		// 本文、選択、モード、折りたたみ、文脈、装飾、採番、言語のどれかが変わったとき再構築する
-		if (transaction.docChanged || transaction.selection || viewModeChanged || foldChanged || contextChanged || customChanged || numberingChanged || transaction.effects.some((effect) => effect.is(codeLanguageReadyEffect))) {
-			return buildLivePreviewDecorations(transaction.state);
+		if (transaction.docChanged || transaction.selection || VIEW_MODE_CHANGED || FOLD_CHANGED || CONTEXT_CHANGED || CUSTOM_CHANGED || NUMBERING_CHANGED || transaction.effects.some((effect) => effect.is(CODE_LANGUAGE_READY_EFFECT))) {
+			return BuildLivePreviewDecorations(transaction.state);
 		}
 
 		return value;
@@ -219,18 +219,18 @@ const livePreviewDecorationsField = StateField.define<DecorationSet>({
  * @param compositionStarted - IME composition 開始中か
  * @returns 補正可能な場合 true
  */
-export function shouldNormalizeCaretAfterUpdate(docChanged: boolean, selectionSet: boolean, compositionStarted: boolean): boolean {
+export function ShouldNormalizeCaretAfterUpdate(docChanged: boolean, selectionSet: boolean, compositionStarted: boolean): boolean {
 	return !docChanged && selectionSet && !compositionStarted;
 }
 
 /**
  * 行末はみ出しキャレットを正規化するリスナー
  */
-const caretNormalizeListener = EditorView.updateListener.of((update) => {
+const CARET_NORMALIZE_LISTENER = EditorView.updateListener.of((update) => {
 	// 文字入力直後は compositionstart より先に docChanged が届く場合がある
 	// この時点で selection を再設定すると先頭のローマ字が確定・重複するため、
 	// 本文変更を含む更新では補正しない
-	if (!shouldNormalizeCaretAfterUpdate(update.docChanged, update.selectionSet, update.view.compositionStarted)) {
+	if (!ShouldNormalizeCaretAfterUpdate(update.docChanged, update.selectionSet, update.view.compositionStarted)) {
 		return;
 	}
 
@@ -241,16 +241,16 @@ const caretNormalizeListener = EditorView.updateListener.of((update) => {
 
 	// composition DOM の途中で選択を再設定すると、行頭の最初のローマ字が重複する
 	// 行末はみ出しを直した選択。直す必要が無ければ null
-	const normalized = normalizeCaretSelection(update.state);
+	const NORMALIZED = NormalizeCaretSelection(update.state);
 	// 補正が無い更新では選択を再設定しない
-	if (!normalized) {
+	if (!NORMALIZED) {
 		return;
 	}
 
 	// 補正した選択だけを置き換える。本文は変えない
 	update.view.dispatch({
 		// 行末へ収めた選択
-		selection: normalized,
+		selection: NORMALIZED,
 		// この正規化自身では再入しないための印
 		userEvent: 'select.normalize'
 	});
@@ -261,7 +261,7 @@ const caretNormalizeListener = EditorView.updateListener.of((update) => {
  * @param target - イベントターゲット
  * @returns イベントターゲットから最寄りの HTMLElement 。無ければ null
  */
-export function getElementFromEventTarget(target: EventTarget | null): HTMLElement | null {
+export function GetElementFromEventTarget(target: EventTarget | null): HTMLElement | null {
 	// 実行環境に HTMLElement があり、かつターゲット自身が要素のときだけそれを返す。どちらか一方では次の判定へ進む
 	if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) {
 		return target;
@@ -273,10 +273,10 @@ export function getElementFromEventTarget(target: EventTarget | null): HTMLEleme
 	}
 
 	// 要素でないターゲットが持つ親。無ければ undefined
-	const parentElement = (target as { parentElement?: unknown } | null)?.parentElement;
+	const PARENT_ELEMENT = (target as { parentElement?: unknown } | null)?.parentElement;
 	// 親があり、かつ HTMLElement が無い環境か親が要素のとき返す。親が無いときは返さない
-	if (parentElement && (typeof HTMLElement === 'undefined' || parentElement instanceof HTMLElement)) {
-		return parentElement as HTMLElement;
+	if (PARENT_ELEMENT && (typeof HTMLElement === 'undefined' || PARENT_ELEMENT instanceof HTMLElement)) {
+		return PARENT_ELEMENT as HTMLElement;
 	}
 
 	return null;
@@ -287,19 +287,19 @@ export function getElementFromEventTarget(target: EventTarget | null): HTMLEleme
  * @param target - イベントターゲット
  * @returns イベントターゲットから標準 Markdown リンク要素。無ければ null
  */
-export function findMarkdownLinkElement(target: EventTarget | null): HTMLElement | null {
+export function FindMarkdownLinkElement(target: EventTarget | null): HTMLElement | null {
 	// イベントから辿った要素。取れなければ以降は null
-	const element = getElementFromEventTarget(target);
+	const ELEMENT = GetElementFromEventTarget(target);
 	// 最寄りの標準リンク要素。closest が無ければ undefined
-	const link    = element?.closest?.('.cm-md-link');
+	const LINK    = ELEMENT?.closest?.('.cm-md-link');
 	// リンク要素まで辿れなければ null
-	if (!link) {
+	if (!LINK) {
 		return null;
 	}
 
 	// HTMLElement が無い環境か、リンクが要素ならそれを返す。どちらでもなければ null
-	if (typeof HTMLElement === 'undefined' || link instanceof HTMLElement) {
-		return link as HTMLElement;
+	if (typeof HTMLElement === 'undefined' || LINK instanceof HTMLElement) {
+		return LINK as HTMLElement;
 	}
 
 	return null;
@@ -310,11 +310,11 @@ export function findMarkdownLinkElement(target: EventTarget | null): HTMLElement
  * @param href - URL
  * @returns 外部起動対象の URL なら true
  */
-export function isSupportedExternalLinkUrl(href: string): boolean {
+export function IsSupportedExternalLinkUrl(href: string): boolean {
 	try {
 		// パースできた URL。相対パスや不正な文字列は catch へ落ちる
-		const url = new URL(href);
-		return url.protocol === 'http:' || url.protocol === 'https:';
+		const PARSED_URL = new URL(href);
+		return PARSED_URL.protocol === 'http:' || PARSED_URL.protocol === 'https:';
 	} catch {
 		return false;
 	}
@@ -326,8 +326,8 @@ export function isSupportedExternalLinkUrl(href: string): boolean {
  * @param pos - 文書位置
  * @returns 文書位置から標準 Markdown リンクの URL 。無ければ null
  */
-export function findMarkdownLinkUrlAtPosition(state: EditorState, pos: number): string | null {
-	return findMarkdownLinkAtPosition(state, pos)?.href ?? null;
+export function FindMarkdownLinkUrlAtPosition(state: EditorState, pos: number): string | null {
+	return FindMarkdownLinkAtPosition(state, pos)?.href ?? null;
 }
 
 /**
@@ -336,34 +336,34 @@ export function findMarkdownLinkUrlAtPosition(state: EditorState, pos: number): 
  * @param pos - 文書位置
  * @returns 文書位置から標準 Markdown リンク情報。無ければ null
  */
-export function findMarkdownLinkAtPosition(state: EditorState, pos: number): { href: string; from: number; to: number } | null {
+export function FindMarkdownLinkAtPosition(state: EditorState, pos: number): { href: string; from: number; to: number } | null {
 	// 位置の内側のノード。リンクまで辿れなければ null
 	let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
 	while (node) {
 		// リンクノードに当たったときだけ URL と表示範囲を返す
 		if (node.name === 'Link') {
 			// リンク先。URL ノードが無ければ空文字
-			const href = extractLinkUrl(state, node);
+			const HREF = ExtractLinkUrl(state, node);
 			// リンク先が空なら、位置がリンクの中でも情報は返さない
-			if (!href) {
+			if (!HREF) {
 				return null;
 			}
 
 			// 位置を含む表示範囲。無ければ最初のラベル。ラベル自体が無ければ undefined
-			const labelRange = collectLinkLabelRanges(node).find((range) => pos >= range.from && pos <= range.to) ?? collectLinkLabelRanges(node)[0];
+			const LABEL_RANGE = CollectLinkLabelRanges(node).find((range) => pos >= range.from && pos <= range.to) ?? CollectLinkLabelRanges(node)[0];
 			// 表示範囲が取れなければリンク情報にしない
-			if (!labelRange) {
+			if (!LABEL_RANGE) {
 				return null;
 			}
 
 			// 外部起動とホバーに使うリンク
 			return {
 				// リンク先。空ではここに来ない
-				href,
+				href: HREF,
 				// 表示ラベルの開始
-				from: labelRange.from,
+				from: LABEL_RANGE.from,
 				// 表示ラベルの終端
-				to: labelRange.to
+				to: LABEL_RANGE.to
 			};
 		}
 
@@ -379,27 +379,27 @@ export function findMarkdownLinkAtPosition(state: EditorState, pos: number): { h
  * @param event - マウスイベント
  * @returns マウスイベントから標準 Markdown リンクの URL 。無ければ null
  */
-export function findMarkdownLinkUrlFromMouseEvent(view: EditorView, event: MouseEvent): string | null {
+export function FindMarkdownLinkUrlFromMouseEvent(view: EditorView, event: MouseEvent): string | null {
 	// クリック位置のリンク要素。無ければ undefined
-	const linkElement = findMarkdownLinkElement(event.target);
+	const LINK_ELEMENT = FindMarkdownLinkElement(event.target);
 	// 要素に data-href があるときは構文木を見ない
-	if (linkElement?.dataset.href) {
-		return linkElement.dataset.href;
+	if (LINK_ELEMENT?.dataset.href) {
+		return LINK_ELEMENT.dataset.href;
 	}
 
 	// 座標から求めた文書位置。座標がエディタ外なら null
-	const pos = view.posAtCoords({
+	const POS = view.posAtCoords({
 		// 画面上の横位置
 		x: event.clientX,
 		// 画面上の縦位置
 		y: event.clientY
 	});
 	// 文書位置が取れなければ URL も取れない
-	if (pos === null) {
+	if (POS === null) {
 		return null;
 	}
 
-	return findMarkdownLinkUrlAtPosition(view.state, pos);
+	return FindMarkdownLinkUrlAtPosition(view.state, POS);
 }
 
 /**
@@ -408,20 +408,20 @@ export function findMarkdownLinkUrlFromMouseEvent(view: EditorView, event: Mouse
  * @param event - マウスイベント
  * @returns マウスイベントから標準 Markdown リンク情報。無ければ null
  */
-export function findMarkdownLinkFromMouseEvent(view: EditorView, event: MouseEvent): { href: string; from: number; to: number } | null {
+export function FindMarkdownLinkFromMouseEvent(view: EditorView, event: MouseEvent): { href: string; from: number; to: number } | null {
 	// 座標から求めた文書位置。座標がエディタ外なら null
-	const pos = view.posAtCoords({
+	const POS = view.posAtCoords({
 		// 画面上の横位置
 		x: event.clientX,
 		// 画面上の縦位置
 		y: event.clientY
 	});
 	// 文書位置が取れなければリンク情報も取れない
-	if (pos === null) {
+	if (POS === null) {
 		return null;
 	}
 
-	return findMarkdownLinkAtPosition(view.state, pos);
+	return FindMarkdownLinkAtPosition(view.state, POS);
 }
 
 /**
@@ -430,22 +430,22 @@ export function findMarkdownLinkFromMouseEvent(view: EditorView, event: MouseEve
  * @param event - マウスイベント
  * @returns Ctrl+クリックで外部リンクを開き、CodeMirrorの選択移動より先にイベントを止めるなら true
  */
-export function handleExternalLinkMouseDown(view: EditorView, event: MouseEvent): boolean {
+export function HandleExternalLinkMouseDown(view: EditorView, event: MouseEvent): boolean {
 	// 左ボタンでない、または Ctrl が無いときは開かない。どちらか一方でも false
 	if (event.button !== 0 || !event.ctrlKey) {
 		return false;
 	}
 
 	// クリック位置のリンク先。リンクでなければ null
-	const href = findMarkdownLinkUrlFromMouseEvent(view, event);
+	const HREF = FindMarkdownLinkUrlFromMouseEvent(view, event);
 	// リンク先が無い、または http(s) でないときは開かない。どちらか一方でも false
-	if (!href || !isSupportedExternalLinkUrl(href)) {
+	if (!HREF || !IsSupportedExternalLinkUrl(HREF)) {
 		return false;
 	}
 
 	event.preventDefault();
 	event.stopPropagation();
-	void invokeBridge(BRIDGE_METHOD.shellOpenExternal, { url: href });
+	void InvokeBridge(BRIDGE_METHOD.shellOpenExternal, { url: HREF });
 	return true;
 }
 
@@ -455,70 +455,70 @@ export function handleExternalLinkMouseDown(view: EditorView, event: MouseEvent)
  * @param event - マウスイベント
  * @returns マウス位置が外部リンク上なら pointer 用クラスなら true
  */
-export function updateExternalLinkHoverCursor(view: EditorView, event: MouseEvent): boolean {
+export function UpdateExternalLinkHoverCursor(view: EditorView, event: MouseEvent): boolean {
 	// マウス位置のリンク。無ければ null
-	const link       = findMarkdownLinkFromMouseEvent(view, event);
+	const LINK        = FindMarkdownLinkFromMouseEvent(view, event);
 	// リンクがあり、かつ http(s) のときだけホバーを付ける。どちらか一方が欠けても false
-	const linkActive = link !== null && isSupportedExternalLinkUrl(link.href);
-	view.dom.classList.toggle(EXTERNAL_LINK_HOVER_CLASS, linkActive);
+	const LINK_ACTIVE = LINK !== null && IsSupportedExternalLinkUrl(LINK.href);
+	view.dom.classList.toggle(EXTERNAL_LINK_HOVER_CLASS, LINK_ACTIVE);
 	// ホバー範囲を置き換える。外部リンクでなければ null で消す
 	view.dispatch({
 		// ホバー mark 用の Effect。リンクでなければ範囲を消す
-		effects: setHoveredExternalLinkRangeEffect.of(
-			linkActive
+		effects: SET_HOVERED_EXTERNAL_LINK_RANGE_EFFECT.of(
+			LINK_ACTIVE
 				? {
 					// 表示ラベルの開始
-					from: link.from,
+					from: LINK.from,
 					// 表示ラベルの終端
-					to: link.to
+					to: LINK.to
 				}
 				: null
 		)
 	});
-	return linkActive;
+	return LINK_ACTIVE;
 }
 
 /** 外部リンクの押下、移動、離脱を capture で受ける ViewPlugin */
-const externalLinkMouseDownPlugin = ViewPlugin.define((view) => {
+const EXTERNAL_LINK_MOUSE_DOWN_PLUGIN = ViewPlugin.define((view) => {
 	/**
 	 * capture段階で外部リンクを処理する
 	 * @param event - マウスイベント
 	 */
-	const onMouseDown = (event: MouseEvent): void => {
-		handleExternalLinkMouseDown(view, event);
+	const ON_MOUSE_DOWN = (event: MouseEvent): void => {
+		HandleExternalLinkMouseDown(view, event);
 	};
 
 	/**
 	 * 外部リンク上のカーソル形状を切り替える
 	 * @param event - マウスイベント
 	 */
-	const onMouseMove = (event: MouseEvent): void => {
-		updateExternalLinkHoverCursor(view, event);
+	const ON_MOUSE_MOVE = (event: MouseEvent): void => {
+		UpdateExternalLinkHoverCursor(view, event);
 	};
 
 	/**
 	 * エディタ外へ出たらカーソル形状を戻す
 	 */
-	const onMouseLeave = (): void => {
+	const ON_MOUSE_LEAVE = (): void => {
 		view.dom.classList.remove(EXTERNAL_LINK_HOVER_CLASS);
-		view.dispatch({ effects: setHoveredExternalLinkRangeEffect.of(null) });
+		view.dispatch({ effects: SET_HOVERED_EXTERNAL_LINK_RANGE_EFFECT.of(null) });
 	};
 
 	// 左ボタンの Ctrl+クリックで外部リンクを開く。capture なので選択移動より先に止める
-	view.dom.addEventListener('mousedown', onMouseDown, true);
+	view.dom.addEventListener('mousedown', ON_MOUSE_DOWN, true);
 	// 移動のたびに、外部リンク上ならポインタ用クラスを切り替える
-	view.dom.addEventListener('mousemove', onMouseMove);
+	view.dom.addEventListener('mousemove', ON_MOUSE_MOVE);
 	// エディタから出たらホバークラスと範囲を消す
-	view.dom.addEventListener('mouseleave', onMouseLeave);
+	view.dom.addEventListener('mouseleave', ON_MOUSE_LEAVE);
 
 	return {
 		/**
 		 * capture listener を解除する
 		 */
 		destroy(): void {
-			view.dom.removeEventListener('mousedown', onMouseDown, true);
-			view.dom.removeEventListener('mousemove', onMouseMove);
-			view.dom.removeEventListener('mouseleave', onMouseLeave);
+			view.dom.removeEventListener('mousedown', ON_MOUSE_DOWN, true);
+			view.dom.removeEventListener('mousemove', ON_MOUSE_MOVE);
+			view.dom.removeEventListener('mouseleave', ON_MOUSE_LEAVE);
 			view.dom.classList.remove(EXTERNAL_LINK_HOVER_CLASS);
 		}
 	};
@@ -535,12 +535,12 @@ const externalLinkMouseDownPlugin = ViewPlugin.define((view) => {
  * @param listNumbering - 番号付きリストの階層ごとの採番ルール。省略時は Facet の既定
  * @returns ライブプレビュー拡張
  */
-export function createLivePreviewExtensions(initialViewMode: ViewMode, documentContext?: DocumentContext, customDecorations: CompiledCustomDecorationRule[] = [], listNumbering?: ListNumberingSettings): Extension[] {
+export function CreateLivePreviewExtensions(initialViewMode: ViewMode, documentContext?: DocumentContext, customDecorations: CompiledCustomDecorationRule[] = [], listNumbering?: ListNumberingSettings): Extension[] {
 	return [
-		viewModeField.init(() => initialViewMode),
-		...(listNumbering ? [listNumberingFacet.of(listNumbering)] : []),
-		hoveredExternalLinkDecorationsField,
-		...createDocumentContextExtensions(
+		VIEW_MODE_FIELD.init(() => initialViewMode),
+		...(listNumbering ? [LIST_NUMBERING_FACET.of(listNumbering)] : []),
+		HOVERED_EXTERNAL_LINK_DECORATIONS_FIELD,
+		...CreateDocumentContextExtensions(
 			documentContext ?? {
 				// 文脈が渡されないときのパス。未保存と同じ
 				filePath: null,
@@ -548,22 +548,22 @@ export function createLivePreviewExtensions(initialViewMode: ViewMode, documentC
 				loadRemoteImages: true
 			}
 		),
-		...createCustomDecorationsExtensions(customDecorations),
-		calloutFoldField,
-		EditorView.editorAttributes.compute([viewModeField], (state): Record<string, string> => {
+		...CreateCustomDecorationsExtensions(customDecorations),
+		CALLOUT_FOLD_FIELD,
+		EditorView.editorAttributes.compute([VIEW_MODE_FIELD], (state): Record<string, string> => {
 			// 現在の表示モード。フィールドが無ければソース表示
-			const mode = state.field(viewModeField, false) ?? 'source';
+			const MODE = state.field(VIEW_MODE_FIELD, false) ?? 'source';
 			// ライブプレビュー以外ではエディタ根にクラスを付けない
-			if (mode !== 'live-preview') {
+			if (MODE !== 'live-preview') {
 				return {};
 			}
 
 			return { class: 'tms-mde-cm-live-preview' };
 		}),
-		livePreviewDecorationsField,
-		tableHistoryFocusExtension,
-		caretNormalizeListener,
-		externalLinkMouseDownPlugin,
+		LIVE_PREVIEW_DECORATIONS_FIELD,
+		TABLE_HISTORY_FOCUS_EXTENSION,
+		CARET_NORMALIZE_LISTENER,
+		EXTERNAL_LINK_MOUSE_DOWN_PLUGIN,
 		EditorView.domEventHandlers({
 			/**
 			 * チェックボックストグル / コールアウト折りたたみ
@@ -571,67 +571,67 @@ export function createLivePreviewExtensions(initialViewMode: ViewMode, documentC
 			 * @param view - エディタビュー
 			 * @returns チェックボックストグル / コールアウト折りたたみなら true
 			 */
-			mousedown(event, view) {
+			Mousedown(event, view) {
 				// 左ボタン以外の押下は、折りたたみもチェックも扱わない
 				if (event.button !== 0) {
 					return false;
 				}
 
 				// 押下位置の要素。取れなければ何もしない
-				const target = getElementFromEventTarget(event.target);
+				const TARGET = GetElementFromEventTarget(event.target);
 				// 要素が無ければエディタの選択へ返す
-				if (!target) {
+				if (!TARGET) {
 					return false;
 				}
 
 				// 最寄りの折りたたみボタン。無ければ null
-				const foldButton = target.closest('.cm-md-callout-fold');
+				const FOLD_BUTTON = TARGET.closest('.cm-md-callout-fold');
 				// 折りたたみボタンのときだけ、上書きを反転する
-				if (foldButton instanceof HTMLElement) {
+				if (FOLD_BUTTON instanceof HTMLElement) {
 					// dataset の開始位置。未設定なら undefined
-					const fromText = foldButton.dataset.calloutFrom;
+					const FROM_TEXT = FOLD_BUTTON.dataset.calloutFrom;
 					// 開始位置。文字列が無ければ NaN で、有限チェックに落ちる
-					const from     = fromText ? Number(fromText) : Number.NaN;
+					const FROM      = FROM_TEXT ? Number(FROM_TEXT) : Number.NaN;
 					// 開始位置が数値でないボタンは折りたたみを変えない
-					if (!Number.isFinite(from)) {
+					if (!Number.isFinite(FROM)) {
 						return false;
 					}
 
 					// 開始位置から折りたたみ上書き。フィールドが無ければ空
-					const overrides = view.state.field(calloutFoldField, false) ?? new Map();
+					const OVERRIDES = view.state.field(CALLOUT_FOLD_FIELD, false) ?? new Map();
 					// この位置の上書き。無ければ undefined で、ボタンの aria を見る
-					const current   = overrides.get(from);
+					const CURRENT   = OVERRIDES.get(FROM);
 					// 次に書く折りたたみ。上書きが無ければ、いま折りたたみ中なら true
-					const collapsed = current === undefined ? foldButton.getAttribute('aria-expanded') === 'false' : current;
+					const COLLAPSED = CURRENT === undefined ? FOLD_BUTTON.getAttribute('aria-expanded') === 'false' : CURRENT;
 					event.preventDefault();
 					// このコールアウトの折りたたみを反転する
 					view.dispatch({
 						// 折りたたみ上書き。位置と次の状態
-						effects: setCalloutFoldEffect.of({
+						effects: SET_CALLOUT_FOLD_EFFECT.of({
 							// blockquote の開始位置
-							from,
+							from: FROM,
 							// いまの状態の反転。上書きが無いときは aria の反転
-							collapsed: !collapsed
+							collapsed: !COLLAPSED
 						})
 					});
 					return true;
 				}
 
 				// 最寄りのチェックボックス。無ければ null
-				const checkbox = target.closest('.cm-md-checkbox');
+				const CHECKBOX = TARGET.closest('.cm-md-checkbox');
 				// チェックボックスのときだけタスク記法を反転する
-				if (checkbox instanceof HTMLElement) {
+				if (CHECKBOX instanceof HTMLElement) {
 					// チェックボックスに対応する文書位置
-					const pos  = view.posAtDOM(checkbox);
+					const POS  = view.posAtDOM(CHECKBOX);
 					// タスク記法を反転する変更。記法が無ければ null
-					const spec = buildToggleTaskMarkerTransaction(view.state, pos);
+					const SPEC = BuildToggleTaskMarkerTransaction(view.state, POS);
 					// 反転する記法が無ければ選択へ返す
-					if (!spec) {
+					if (!SPEC) {
 						return false;
 					}
 
 					event.preventDefault();
-					view.dispatch(spec);
+					view.dispatch(SPEC);
 					return true;
 				}
 

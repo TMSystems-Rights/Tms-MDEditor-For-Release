@@ -7,29 +7,29 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { highlightTree, tags, tagHighlighter } from '@lezer/highlight';
-import { isTaskMarkerChecked } from '../editor/checkboxToggle';
-import { collectCodeHighlightRanges, splitInlineCodeLanguageContent } from '../editor/codeHighlight';
-import { extractCodeLanguageName, getLoadedCodeLanguage, requestCodeLanguage } from '../editor/codeLanguage';
-import { createTmsMarkdownSupport } from '../editor/createTmsMarkdown';
-import { buildOutlineTree, collectOutlineItems, type OutlineItem, type OutlineTreeNode } from '../outline/outline';
+import { IsTaskMarkerChecked } from '../editor/checkboxToggle';
+import { CollectCodeHighlightRanges, SplitInlineCodeLanguageContent } from '../editor/codeHighlight';
+import { ExtractCodeLanguageName, GetLoadedCodeLanguage, RequestCodeLanguage } from '../editor/codeLanguage';
+import { CreateTmsMarkdownSupport } from '../editor/createTmsMarkdown';
+import { BuildOutlineTree, CollectOutlineItems, type OutlineItem, type OutlineTreeNode } from '../outline/outline';
 import type { CustomDecorationRule, ExportOutlineSettings, ImageBorderSettings, ListNumberingSettings } from '../types/app';
-import { buildCodeFontCss, sanitizeCssFontFamily } from '../app/codeFont';
-import { buildImageBorderCss } from '../app/imageBorder';
-import { extractImageAltAndUrl, extractWikiEmbedPath } from '../livePreview/blockWidgets';
-import { collectCustomDecorationRangesFromDoc, collectCustomDecorationRangesFromText, compileCustomDecorationRules, type CompiledCustomDecorationRule, type CustomDecorationRange } from '../livePreview/customDecorations';
-import { isAllowedHtmlTagName, parseHtmlTag, sanitizeHtmlAttributes, VOID_HTML_TAGS } from '../livePreview/htmlSanitizer';
-import { classifyImageSource, type ImageSourceKind, type ImageSpec } from '../livePreview/imageWidget';
-import { splitImageAlt, splitWikiEmbedTarget } from '../livePreview/imageSize';
-import { splitWikiLinkAlias } from '../livePreview/wikiLink';
-import { findCalloutInfo } from '../livePreview/lineDecorations';
-import { findWidestOrderedListLabel, formatOrderedListItemLabel, resolveListNumbering } from '../livePreview/orderedListLabels';
-import { extractFencedCodeInfo, extractFencedCodeText, isMermaidFencedCode, renderMermaidSource, type MermaidRenderFont } from '../livePreview/mermaidWidget';
-import { extractTableData, type TableCellNode } from '../livePreview/tableWidget';
-import { buildTableOccupancy, cellAlignmentClassNames, isCoveredTableCell, parseCellSpan, readTableLayout } from '../livePreview/tableMerge';
-import { clampColumnWidth, clampRowHeight } from '../livePreview/tableResize';
-import { isHtmlTableBlock, sanitizeHtmlTable } from '../livePreview/htmlTable';
+import { BuildCodeFontCss, SanitizeCssFontFamily } from '../app/codeFont';
+import { BuildImageBorderCss } from '../app/imageBorder';
+import { ExtractImageAltAndUrl, ExtractWikiEmbedPath } from '../livePreview/blockWidgets';
+import { CollectCustomDecorationRangesFromDoc, CollectCustomDecorationRangesFromText, CompileCustomDecorationRules, type CompiledCustomDecorationRule, type CustomDecorationRange } from '../livePreview/customDecorations';
+import { IsAllowedHtmlTagName, ParseHtmlTag, SanitizeHtmlAttributes, VOID_HTML_TAGS } from '../livePreview/htmlSanitizer';
+import { ClassifyImageSource, type ImageSourceKind, type ImageSpec } from '../livePreview/imageWidget';
+import { SplitImageAlt, SplitWikiEmbedTarget } from '../livePreview/imageSize';
+import { SplitWikiLinkAlias } from '../livePreview/wikiLink';
+import { FindCalloutInfo } from '../livePreview/lineDecorations';
+import { FindWidestOrderedListLabel, FormatOrderedListItemLabel, ResolveListNumbering } from '../livePreview/orderedListLabels';
+import { ExtractFencedCodeInfo, ExtractFencedCodeText, IsMermaidFencedCode, RenderMermaidSource, type MermaidRenderFont } from '../livePreview/mermaidWidget';
+import { ExtractTableData, type TableCellNode } from '../livePreview/tableWidget';
+import { BuildTableOccupancy, CellAlignmentClassNames, IsCoveredTableCell, ParseCellSpan, ReadTableLayout } from '../livePreview/tableMerge';
+import { ClampColumnWidth, ClampRowHeight } from '../livePreview/tableResize';
+import { IsHtmlTableBlock, SanitizeHtmlTable } from '../livePreview/htmlTable';
 import { EXPORT_OUTLINE_CSS, EXPORT_PREVIEW_CSS, EXPORT_PRINT_CSS, EXPORT_THEME_DARK_CSS, EXPORT_THEME_LIGHT_CSS } from './exportCss';
-import { escapeAttribute, escapeHtml, escapeInlineHtml } from './htmlEscape';
+import { EscapeAttribute, EscapeHtml, EscapeInlineHtml } from './htmlEscape';
 
 /** 構文木を末尾まで作る待ち時間（ミリ秒）。大きい文書でもここで打ち切る */
 const FULL_PARSE_TIMEOUT_MS = 20_000;
@@ -95,9 +95,9 @@ export type RenderExportHtmlOptions = {
 	/** 書き出しのアウトライン設定。未指定の項目は既定 */
 	outline?: Partial<ExportOutlineSettings>;
 	/** 画像を Data URL などへ解決する。null は未解決。PDF では media 相対パスも返す。省略時は代替表示 */
-	resolveImage?: (request: ExportImageRequest) => Promise<string | null>;
+	ResolveImage?: (request: ExportImageRequest) => Promise<string | null>;
 	/** Mermaid を SVG にする。省略時は同梱の Pele で描く。色は書き出し CSS の --pele-* 変数が決める */
-	renderMermaid?: (source: string, font: MermaidRenderFont) => Promise<ExportMermaidResult>;
+	RenderMermaid?: (source: string, font: MermaidRenderFont) => Promise<ExportMermaidResult>;
 };
 
 /**
@@ -144,7 +144,7 @@ const HEADING_LEVELS: Record<string, number> = {
 };
 
 /** フェンスコードへ付けるハイライトのクラス */
-const exportCodeHighlighter = tagHighlighter([
+const EXPORT_CODE_HIGHLIGHTER = tagHighlighter([
 	{ tag: tags.keyword, class: 'cm-md-syntax-keyword' },
 	{ tag: [tags.atom, tags.bool, tags.labelName], class: 'cm-md-syntax-atom' },
 	{ tag: [tags.number, tags.literal], class: 'cm-md-syntax-number' },
@@ -163,60 +163,77 @@ const exportCodeHighlighter = tagHighlighter([
  * @param options - 本文、テーマ、フォント、画像解決
  * @returns スタイルとスクリプトを含む HTML 文書
  */
-export async function renderExportHtml(options: RenderExportHtmlOptions): Promise<string> {
-	const state                  = EditorState.create({
+export async function RenderExportHtml(options: RenderExportHtmlOptions): Promise<string> {
+	// Markdown を解析するための状態
+	const STATE                  = EditorState.create({
 		doc: options.markdown,
-		extensions: [createTmsMarkdownSupport()]
+		extensions: [CreateTmsMarkdownSupport()]
 	});
-	const compiled               = compileCustomDecorationRules(options.customDecorations);
-	const tree                   = ensureSyntaxTree(state, state.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(state);
-	const outline                = resolveExportOutline(options.outline);
-	const outlineItems           = outline.enabled ? collectOutlineItems(state, tree) : [];
-	const headingIds             = createExportHeadingIdMap(outlineItems);
-	const context: ExportContext = {
-		state,
+	// 組み立てたカスタム装飾のルール
+	const COMPILED               = CompileCustomDecorationRules(options.customDecorations);
+	// 構文木。時間内に解析し終えなければ、そこまでの木
+	const TREE                   = ensureSyntaxTree(STATE, STATE.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(STATE);
+	// アウトラインの出し方
+	const OUTLINE                = ResolveExportOutline(options.outline);
+	// アウトラインの項目。出さないときは空
+	const OUTLINE_ITEMS          = OUTLINE.enabled ? CollectOutlineItems(STATE, TREE) : [];
+	// 見出しの位置ごとの id
+	const HEADING_IDS            = CreateExportHeadingIdMap(OUTLINE_ITEMS);
+	// ブロックを HTML にするときに使う情報
+	const CONTEXT: ExportContext = {
+		state: STATE,
 		theme: options.theme,
-		rules: compiled.rules,
-		decorationRanges: collectCustomDecorationRangesFromDoc(state.doc, compiled.rules),
+		rules: COMPILED.rules,
+		decorationRanges: CollectCustomDecorationRangesFromDoc(STATE.doc, COMPILED.rules),
 		loadRemoteImages: options.loadRemoteImages !== false,
 		filePath: options.filePath ?? null,
-		headingIds,
+		headingIds: HEADING_IDS,
 		// 番号付きリストの採番ルール。欠けた階層と未知の値は既定で埋める
-		listNumbering: resolveListNumbering(options.listNumbering),
-		resolveImage: options.resolveImage ?? unresolvedExportImage,
-		renderMermaid: options.renderMermaid ?? defaultRenderMermaid,
+		listNumbering: ResolveListNumbering(options.listNumbering),
+		resolveImage: options.ResolveImage ?? UnresolvedExportImage,
+		renderMermaid: options.RenderMermaid ?? DefaultRenderMermaid,
 		// 図のラベルを測るフォント。書き出し CSS の本文フォントと大きさにそろえる
-		mermaidFont: resolveExportMermaidFont(options.editorFontFamily, options.editorFontSize)
+		mermaidFont: ResolveExportMermaidFont(options.editorFontFamily, options.editorFontSize)
 	};
 
-	const body              = await renderBlocks(context, tree.topNode);
-	const title             = escapeHtml(options.title?.trim() || '無題');
-	const css               = buildExportCss(options);
-	const isDark            = context.theme === 'dark';
-	const htmlClass         = isDark ? 'tms-mde-export-root tms-mde-theme-dark' : 'tms-mde-export-root';
-	const osThemeAttr       = isDark ? ' data-os-theme="dark"' : '';
-	const bodyClass         = isDark ? 'tms-mde-body tms-mde-theme-dark' : 'tms-mde-body tms-mde-theme-light';
-	const article           = `<article class="tms-mde-editor-host tms-mde-export">
+	// 本文の HTML
+	const BODY                = await RenderBlocks(CONTEXT, TREE.topNode);
+	// 文書の題名。空なら「無題」
+	const TITLE               = EscapeHtml(options.title?.trim() || '無題');
+	// 埋め込む CSS
+	const EXPORT_CSS          = BuildExportCss(options);
+	// ダークのテーマか
+	const IS_DARK             = CONTEXT.theme === 'dark';
+	// html 要素のクラス
+	const HTML_CLASS          = IS_DARK ? 'tms-mde-export-root tms-mde-theme-dark' : 'tms-mde-export-root';
+	// html 要素に付ける OS のテーマの属性
+	const OS_THEME_ATTR       = IS_DARK ? ' data-os-theme="dark"' : '';
+	// body 要素のクラス
+	const BODY_CLASS          = IS_DARK ? 'tms-mde-body tms-mde-theme-dark' : 'tms-mde-body tms-mde-theme-light';
+	// 本文を包む記事の HTML
+	const ARTICLE             = `<article class="tms-mde-editor-host tms-mde-export">
 <div class="cm-editor tms-mde-cm-live-preview">
-${body}
+${BODY}
 </div>
 </article>`;
-	const main              = outline.enabled ? wrapExportWithOutline(article, outlineItems) : article;
-	const headingFoldScript = `<script>${EXPORT_HEADING_FOLD_SCRIPT}</script>`;
+	// 主な内容。アウトラインを出すときは横に並べる
+	const MAIN                = OUTLINE.enabled ? WrapExportWithOutline(ARTICLE, OUTLINE_ITEMS) : ARTICLE;
+	// 見出しの折りたたみの script
+	const HEADING_FOLD_SCRIPT = `<script>${EXPORT_HEADING_FOLD_SCRIPT}</script>`;
 
 	return `<!DOCTYPE html>
-<html lang="ja" class="${htmlClass}"${osThemeAttr}>
+<html lang="ja" class="${HTML_CLASS}"${OS_THEME_ATTR}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
+<title>${TITLE}</title>
 <style>
-${css}
+${EXPORT_CSS}
 </style>
 </head>
-<body class="${bodyClass}">
-${main}
-${headingFoldScript}
+<body class="${BODY_CLASS}">
+${MAIN}
+${HEADING_FOLD_SCRIPT}
 </body>
 </html>
 `;
@@ -227,10 +244,10 @@ ${headingFoldScript}
  * @param options - オプション
  * @returns テーマ、フォント、枠線、スニペットを連結した CSS
  */
-export function buildExportCss(options: Pick<RenderExportHtmlOptions, 'theme' | 'snippetsCss' | 'editorFontFamily' | 'editorFontSize' | 'codeFontFamily' | 'imageBorder'>): string {
+export function BuildExportCss(options: Pick<RenderExportHtmlOptions, 'theme' | 'snippetsCss' | 'editorFontFamily' | 'editorFontSize' | 'codeFontFamily' | 'imageBorder'>): string {
 	// 空でないスニペットだけ。未指定は空配列として何も足さない
-	const snippets = (options.snippetsCss ?? []).filter((item) => item.trim().length > 0);
-	return [EXPORT_THEME_LIGHT_CSS, options.theme === 'dark' ? EXPORT_THEME_DARK_CSS : '', EXPORT_PREVIEW_CSS, buildExportEditorTypographyCss(options.editorFontFamily, options.editorFontSize), buildCodeFontCss(options.codeFontFamily, '.tms-mde-export-root'), buildImageBorderCss(options.imageBorder, '.tms-mde-export-root'), ...snippets, EXPORT_OUTLINE_CSS, EXPORT_PRINT_CSS].filter(Boolean).join('\n');
+	const SNIPPETS = (options.snippetsCss ?? []).filter((item) => item.trim().length > 0);
+	return [EXPORT_THEME_LIGHT_CSS, options.theme === 'dark' ? EXPORT_THEME_DARK_CSS : '', EXPORT_PREVIEW_CSS, BuildExportEditorTypographyCss(options.editorFontFamily, options.editorFontSize), BuildCodeFontCss(options.codeFontFamily, '.tms-mde-export-root'), BuildImageBorderCss(options.imageBorder, '.tms-mde-export-root'), ...SNIPPETS, EXPORT_OUTLINE_CSS, EXPORT_PRINT_CSS].filter(Boolean).join('\n');
 }
 
 /**
@@ -239,24 +256,24 @@ export function buildExportCss(options: Pick<RenderExportHtmlOptions, 'theme' | 
  * @param fontSize - エディタフォントサイズ
  * @returns 本文とコードのフォント指定。空なら空文字
  */
-function buildExportEditorTypographyCss(fontFamily: string | undefined, fontSize: number | undefined): string {
+function BuildExportEditorTypographyCss(fontFamily: string | undefined, fontSize: number | undefined): string {
 	// フォント指定の CSS 規則。両方空なら空文字になる
-	const rules           = [];
+	const RULES             = [];
 	// 数値として見るサイズ。未指定は NaN でサイズ規則を出さない
-	const numericFontSize = fontSize ?? Number.NaN;
+	const NUMERIC_FONT_SIZE = fontSize ?? Number.NaN;
 	// 空白以外のフォント名があるときだけ、本文のフォント変数を上書きする
 	if (fontFamily?.trim()) {
-		rules.push(`.tms-mde-export-root { --tms-mde-font-family: ${sanitizeCssFontFamily(fontFamily)}; }`);
+		RULES.push(`.tms-mde-export-root { --tms-mde-font-family: ${SanitizeCssFontFamily(fontFamily)}; }`);
 	}
 
 	// 有限のサイズのときだけ px 指定を出す。NaN や Infinity では出さない
-	if (Number.isFinite(numericFontSize)) {
+	if (Number.isFinite(NUMERIC_FONT_SIZE)) {
 		// 8〜72 に丸めた整数。単位は px
-		const normalized = Math.min(72, Math.max(8, Math.round(numericFontSize)));
-		rules.push(`.tms-mde-export .cm-editor { font-size: ${normalized}px; }`);
+		const NORMALIZED = Math.min(72, Math.max(8, Math.round(NUMERIC_FONT_SIZE)));
+		RULES.push(`.tms-mde-export .cm-editor { font-size: ${NORMALIZED}px; }`);
 	}
 
-	return rules.join('\n');
+	return RULES.join('\n');
 }
 
 /**
@@ -264,7 +281,7 @@ function buildExportEditorTypographyCss(fontFamily: string | undefined, fontSize
  * @param outline - 指定値
  * @returns 有効フラグ。未指定は有効
  */
-function resolveExportOutline(outline: Partial<ExportOutlineSettings> | undefined): { enabled: boolean } {
+function ResolveExportOutline(outline: Partial<ExportOutlineSettings> | undefined): { enabled: boolean } {
 	// 未指定は有効。false のときだけアウトラインを出さない
 	return {
 		// アウトラインを出すか。明示の false 以外は出す
@@ -277,7 +294,7 @@ function resolveExportOutline(outline: Partial<ExportOutlineSettings> | undefine
  * @param index - 文書順の見出し番号。0 始まり
  * @returns `tms-mde-h-` に番号を付けた id
  */
-function createExportHeadingId(index: number): string {
+function CreateExportHeadingId(index: number): string {
 	return `tms-mde-h-${index}`;
 }
 
@@ -347,8 +364,8 @@ const EXPORT_HEADING_FOLD_SCRIPT = [
  * @param items - アウトライン項目
  * @returns 見出しの開始位置から HTML id
  */
-function createExportHeadingIdMap(items: OutlineItem[]): Map<number, string> {
-	return new Map(items.map((item, index) => [item.from, createExportHeadingId(index)]));
+function CreateExportHeadingIdMap(items: OutlineItem[]): Map<number, string> {
+	return new Map(items.map((item, index) => [item.from, CreateExportHeadingId(index)]));
 }
 
 /**
@@ -357,10 +374,10 @@ function createExportHeadingIdMap(items: OutlineItem[]): Map<number, string> {
  * @param items - 見出し
  * @returns 本文とアウトラインを並べた HTML
  */
-function wrapExportWithOutline(article: string, items: OutlineItem[]): string {
+function WrapExportWithOutline(article: string, items: OutlineItem[]): string {
 	return `<div class="tms-mde-export-shell">
 ${article}
-${renderExportOutlineNav(items)}
+${RenderExportOutlineNav(items)}
 </div>`;
 }
 
@@ -496,7 +513,7 @@ const EXPORT_OUTLINE_SCRIPT = [
  * 閲覧者が左右を切り替えられるアウトライン見出しを描画する
  * @returns 左右の切り替えと見出しを含む断片
  */
-function renderExportOutlineHeader(): string {
+function RenderExportOutlineHeader(): string {
 	return `<header class="tms-mde-export-outline-header">
 <h2 class="tms-mde-export-outline-title">アウトライン</h2>
 <div class="tms-mde-export-outline-toolbar">
@@ -518,34 +535,34 @@ function renderExportOutlineHeader(): string {
  * @param items - 見出し
  * @returns 見出し一覧の nav
  */
-function renderExportOutlineNav(items: OutlineItem[]): string {
+function RenderExportOutlineNav(items: OutlineItem[]): string {
 	// 左右の切り替えと見出し。項目が無くても出す
-	const header = renderExportOutlineHeader();
+	const HEADER = RenderExportOutlineHeader();
 	// 幅変更と現在見出しの追従。本文の文字列は含まない
-	const script = `<script>${EXPORT_OUTLINE_SCRIPT}</script>`;
+	const SCRIPT = `<script>${EXPORT_OUTLINE_SCRIPT}</script>`;
 	// 格納チェック、幅のつまみ、表示切り替え。見出しが無くても残す
-	const toggle = `<input type="checkbox" id="tms-mde-export-outline-dock" class="tms-mde-export-outline-dock" checked>
+	const TOGGLE = `<input type="checkbox" id="tms-mde-export-outline-dock" class="tms-mde-export-outline-dock" checked>
 <div class="tms-mde-export-outline-resizer" role="separator" aria-label="アウトラインの幅を変更" aria-orientation="vertical" tabindex="0"></div>
 <label for="tms-mde-export-outline-dock" class="tms-mde-export-outline-toggle" title="アウトラインの表示を切り替える" aria-label="アウトラインの表示を切り替える"></label>`;
 	// 見出しが無い。一覧の代わりに空である旨を出す
 	if (items.length === 0) {
 		return `<nav id="tms-mde-export-outline" class="tms-mde-export-outline" aria-label="アウトライン">
-${toggle}
+${TOGGLE}
 <div class="tms-mde-export-outline-panel">
-${header}
+${HEADER}
 <p class="tms-mde-export-outline-empty">見出しはありません</p>
 </div>
-${script}
+${SCRIPT}
 </nav>`;
 	}
 
 	return `<nav id="tms-mde-export-outline" class="tms-mde-export-outline" aria-label="アウトライン">
-${toggle}
+${TOGGLE}
 <div class="tms-mde-export-outline-panel">
-${header}
-${renderExportOutlineTree(buildOutlineTree(items), 'tms-mde-export-outline-list')}
+${HEADER}
+${RenderExportOutlineTree(BuildOutlineTree(items), 'tms-mde-export-outline-list')}
 </div>
-${script}
+${SCRIPT}
 </nav>`;
 }
 
@@ -555,12 +572,12 @@ ${script}
  * @param listClass - ラッパの class
  * @returns 入れ子のリスト HTML
  */
-function renderExportOutlineTree(nodes: readonly OutlineTreeNode[], listClass: string): string {
+function RenderExportOutlineTree(nodes: readonly OutlineTreeNode[], listClass: string): string {
 	// この階層に見出しが無い。空の入れ子は出さない
 	if (nodes.length === 0) return '';
 	// 同じ階層の見出し HTML。子は各ノード側で続ける
-	const items = nodes.map((node) => renderExportOutlineNode(node)).join('\n');
-	return `<div class="${listClass}">\n${items}\n</div>`;
+	const ITEMS = nodes.map((node) => RenderExportOutlineNode(node)).join('\n');
+	return `<div class="${listClass}">\n${ITEMS}\n</div>`;
 }
 
 /**
@@ -568,14 +585,14 @@ function renderExportOutlineTree(nodes: readonly OutlineTreeNode[], listClass: s
  * @param level - 見出しレベル
  * @returns レベルの深さに応じたガイド HTML
  */
-function renderExportOutlineGuides(level: number): string {
+function RenderExportOutlineGuides(level: number): string {
 	// 縦線の本数。レベル 1 は 0 で、線は出さない
-	const count = Math.max(0, level - 1);
+	const COUNT = Math.max(0, level - 1);
 	// 最上位。インデント線は要らない
-	if (count === 0) return '';
+	if (COUNT === 0) return '';
 	// 深さの分だけ並べた縦線
-	const marks = Array.from({ length: count }, () => '<span class="tms-mde-export-outline-guide"></span>').join('');
-	return `<span class="tms-mde-export-outline-guides" aria-hidden="true">${marks}</span>`;
+	const MARKS = Array.from({ length: COUNT }, () => '<span class="tms-mde-export-outline-guide"></span>').join('');
+	return `<span class="tms-mde-export-outline-guides" aria-hidden="true">${MARKS}</span>`;
 }
 
 /**
@@ -583,30 +600,30 @@ function renderExportOutlineGuides(level: number): string {
  * @param node - ノード
  * @returns 1 見出しと、その子の HTML
  */
-function renderExportOutlineNode(node: OutlineTreeNode): string {
+function RenderExportOutlineNode(node: OutlineTreeNode): string {
 	// 本文の見出しへ飛ぶ id。文書順の番号
-	const headingId = createExportHeadingId(node.index);
+	const HEADING_ID = CreateExportHeadingId(node.index);
 	// 表示する見出し文字列。HTML として解釈させない
-	const title     = escapeHtml(node.item.title);
+	const TITLE      = EscapeHtml(node.item.title);
 	// 行の開始。レベルはインデント用の CSS 変数
-	const rowStart  = `<div class="tms-mde-export-outline-row" style="--tms-mde-outline-level: ${node.item.level}">${renderExportOutlineGuides(node.item.level)}`;
+	const ROW_START  = `<div class="tms-mde-export-outline-row" style="--tms-mde-outline-level: ${node.item.level}">${RenderExportOutlineGuides(node.item.level)}`;
 	// 本文の該当見出しへのリンク
-	const link      = `<a class="tms-mde-export-outline-item" href="#${headingId}">${title}</a>`;
+	const LINK       = `<a class="tms-mde-export-outline-item" href="#${HEADING_ID}">${TITLE}</a>`;
 	// 子見出しが無い。開閉チェックは出さず、葉の印だけ置く
 	if (node.children.length === 0) {
-		return `<div class="tms-mde-export-outline-node">${rowStart}<span class="tms-mde-export-outline-twist is-leaf" aria-hidden="true"></span>${link}</div></div>`;
+		return `<div class="tms-mde-export-outline-node">${ROW_START}<span class="tms-mde-export-outline-twist is-leaf" aria-hidden="true"></span>${LINK}</div></div>`;
 	}
 
 	// 子を開閉するチェックの id。見出しごとに一意
-	const foldId = `tms-mde-export-outline-fold-${node.index}`;
-	return `<div class="tms-mde-export-outline-node"><input type="checkbox" class="tms-mde-export-outline-fold" id="${foldId}" checked>${rowStart}<label class="tms-mde-export-outline-twist" for="${foldId}" aria-label="見出しの開閉"></label>${link}</div>${renderExportOutlineTree(node.children, 'tms-mde-export-outline-children')}</div>`;
+	const FOLD_ID = `tms-mde-export-outline-fold-${node.index}`;
+	return `<div class="tms-mde-export-outline-node"><input type="checkbox" class="tms-mde-export-outline-fold" id="${FOLD_ID}" checked>${ROW_START}<label class="tms-mde-export-outline-twist" for="${FOLD_ID}" aria-label="見出しの開閉"></label>${LINK}</div>${RenderExportOutlineTree(node.children, 'tms-mde-export-outline-children')}</div>`;
 }
 
 /**
  * 画像を解決できないときの既定実装
  * @returns 常に null。呼び出し側が代替表示にする
  */
-async function unresolvedExportImage(): Promise<null> {
+async function UnresolvedExportImage(): Promise<null> {
 	return null;
 }
 
@@ -623,15 +640,15 @@ const DEFAULT_EXPORT_MERMAID_FONT_SIZE = 16;
  * @param fontSize - 本文の大きさ（px）。有限でないときは 16。8〜72 に丸めるのは本文の CSS と同じ
  * @returns Pele へ渡すフォントと大きさ
  */
-export function resolveExportMermaidFont(fontFamily: string | undefined, fontSize: number | undefined): MermaidRenderFont {
+export function ResolveExportMermaidFont(fontFamily: string | undefined, fontSize: number | undefined): MermaidRenderFont {
 	// 数値として見るサイズ。未指定は NaN で既定を使う
-	const numericFontSize = fontSize ?? Number.NaN;
+	const NUMERIC_FONT_SIZE = fontSize ?? Number.NaN;
 	// 図のラベルを測るフォント
 	return {
 		// 本文と同じフォント。空なら書き出し CSS の既定
-		fontFamily: fontFamily?.trim() ? sanitizeCssFontFamily(fontFamily) : DEFAULT_EXPORT_MERMAID_FONT_FAMILY,
+		fontFamily: fontFamily?.trim() ? SanitizeCssFontFamily(fontFamily) : DEFAULT_EXPORT_MERMAID_FONT_FAMILY,
 		// 本文と同じ大きさ（px）。有限でなければ既定
-		fontSize: Number.isFinite(numericFontSize) ? Math.min(72, Math.max(8, Math.round(numericFontSize))) : DEFAULT_EXPORT_MERMAID_FONT_SIZE
+		fontSize: Number.isFinite(NUMERIC_FONT_SIZE) ? Math.min(72, Math.max(8, Math.round(NUMERIC_FONT_SIZE))) : DEFAULT_EXPORT_MERMAID_FONT_SIZE
 	};
 }
 
@@ -642,17 +659,17 @@ export function resolveExportMermaidFont(fontFamily: string | undefined, fontSiz
  * @param font - ラベルを測るフォントと大きさ
  * @returns 成功時は SVG、失敗時は理由を含む結果
  */
-async function defaultRenderMermaid(source: string, font: MermaidRenderFont): Promise<ExportMermaidResult> {
+async function DefaultRenderMermaid(source: string, font: MermaidRenderFont): Promise<ExportMermaidResult> {
 	// 同梱描画の結果。失敗でも例外にはしない
-	const result = await renderMermaidSource(source, font);
+	const RESULT = await RenderMermaidSource(source, font);
 	// SVG が得られた
-	if (result.ok) {
+	if (RESULT.ok) {
 		// 書き出しが図として埋め込む結果
 		return {
 			// 描画できた印
 			ok: true,
 			// 埋め込む SVG
-			svg: result.svg
+			svg: RESULT.svg
 		};
 	}
 
@@ -661,7 +678,7 @@ async function defaultRenderMermaid(source: string, font: MermaidRenderFont): Pr
 		// 描画できなかった印
 		ok: false,
 		// 失敗理由。画面の代替表示に使う
-		error: result.error
+		error: RESULT.error
 	};
 }
 
@@ -671,8 +688,8 @@ async function defaultRenderMermaid(source: string, font: MermaidRenderFont): Pr
  * @param parent - 親ノード
  * @returns 並べたブロックの HTML
  */
-async function renderBlocks(context: ExportContext, parent: SyntaxNode): Promise<string> {
-	return renderChildBlocks(context, parent, () => false);
+async function RenderBlocks(context: ExportContext, parent: SyntaxNode): Promise<string> {
+	return RenderChildBlocks(context, parent, () => false);
 }
 
 /**
@@ -682,13 +699,13 @@ async function renderBlocks(context: ExportContext, parent: SyntaxNode): Promise
  * @param shouldSkip - 飛ばす子
  * @returns 子ブロックと、間の空行を含む HTML
  */
-async function renderChildBlocks(context: ExportContext, parent: SyntaxNode, shouldSkip: (node: SyntaxNode) => boolean): Promise<string> {
+async function RenderChildBlocks(context: ExportContext, parent: SyntaxNode, shouldSkip: (node: SyntaxNode) => boolean): Promise<string> {
 	// 子と、そのあいだの空行。空なら空文字になる
-	const parts: string[] = [];
+	const PARTS: string[] = [];
 	// 次の空行を数え始める位置。親の先頭から進む
 	let cursor            = parent.from;
 	for (let child = parent.firstChild; child; child = child.nextSibling) {
-		parts.push(...repeatExportBlankLines(countBlankLines(context.state, cursor, child.from)));
+		PARTS.push(...RepeatExportBlankLines(CountBlankLines(context.state, cursor, child.from)));
 		// 引用符など、出力しない子。中身は進めず位置だけ進める
 		if (shouldSkip(child)) {
 			cursor = child.to;
@@ -696,20 +713,20 @@ async function renderChildBlocks(context: ExportContext, parent: SyntaxNode, sho
 		}
 
 		// その子の HTML。空文字は出さない対象
-		const html = await renderBlock(context, child);
+		const HTML = await RenderBlock(context, child);
 		// 描画結果がある。空行の代わりにはしない
-		if (html) {
-			parts.push(html);
+		if (HTML) {
+			PARTS.push(HTML);
 			// 段落なのに中身が空。ソース上の空行として残す
 		} else if (child.name === 'Paragraph') {
-			parts.push(...repeatExportBlankLines(countBlankLines(context.state, child.from, child.to)));
+			PARTS.push(...RepeatExportBlankLines(CountBlankLines(context.state, child.from, child.to)));
 		}
 
 		cursor = child.to;
 	}
 
-	parts.push(...repeatExportBlankLines(countBlankLines(context.state, cursor, parent.to)));
-	return parts.join('\n');
+	PARTS.push(...RepeatExportBlankLines(CountBlankLines(context.state, cursor, parent.to)));
+	return PARTS.join('\n');
 }
 
 /**
@@ -719,7 +736,7 @@ async function renderChildBlocks(context: ExportContext, parent: SyntaxNode, sho
  * @param to - 終了
  * @returns 範囲内の空行数
  */
-function countBlankLines(state: EditorState, from: number, to: number): number {
+function CountBlankLines(state: EditorState, from: number, to: number): number {
 	// 範囲が空、または逆順。空行は無い
 	if (from >= to) {
 		return 0;
@@ -728,19 +745,19 @@ function countBlankLines(state: EditorState, from: number, to: number): number {
 	// 数えた空行。空白だけの行だけ増やす
 	let count   = 0;
 	// 範囲が始まる行。途中から始まっても、その行の手前は数えない
-	const start = state.doc.lineAt(from);
+	const START = state.doc.lineAt(from);
 	// 範囲の最後の文字がある行。終端そのものは含めない
-	const last  = state.doc.lineAt(Math.max(from, to - 1));
-	for (let number = start.number; number <= last.number; number += 1) {
+	const LAST  = state.doc.lineAt(Math.max(from, to - 1));
+	for (let number = START.number; number <= LAST.number; number += 1) {
 		// その番号の行。開始位置より前の行は数えない
-		const line = state.doc.line(number);
+		const LINE = state.doc.line(number);
 		// 行頭が範囲の外。前のブロックの残りと、終端以降は空行にしない
-		if (line.from < from || line.from >= to) {
+		if (LINE.from < from || LINE.from >= to) {
 			continue;
 		}
 
 		// 空白しか無い行
-		if (state.doc.sliceString(line.from, line.to).trim().length === 0) {
+		if (state.doc.sliceString(LINE.from, LINE.to).trim().length === 0) {
 			count += 1;
 		}
 	}
@@ -753,7 +770,7 @@ function countBlankLines(state: EditorState, from: number, to: number): number {
  * @param count - 行数
  * @returns 空行プレースホルダの配列。長さは count
  */
-function repeatExportBlankLines(count: number): string[] {
+function RepeatExportBlankLines(count: number): string[] {
 	return Array.from({ length: Math.max(0, count) }, () => '<div class="cm-line cm-md-blank" aria-hidden="true"><br></div>');
 }
 
@@ -763,50 +780,50 @@ function repeatExportBlankLines(count: number): string[] {
  * @param node - ノード
  * @returns そのブロックの HTML。YAML、表以外の生 HTML、出力しないマークは空文字
  */
-async function renderBlock(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderBlock(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// 見出しレベル。見出しでなければ undefined
-	const headingLevel = HEADING_LEVELS[node.name];
+	const HEADING_LEVEL = HEADING_LEVELS[node.name];
 	// 見出し。アウトラインから飛べる id を付ける
-	if (headingLevel) {
+	if (HEADING_LEVEL) {
 		// 見出しの中身。前後の空白はタグの外へ出さない
-		const inner     = (await renderCovered(context, node)).trim();
+		const INNER      = (await RenderCovered(context, node)).trim();
 		// アウトラインが付けた id。対応が無ければ付けない
-		const headingId = context.headingIds.get(node.from);
+		const HEADING_ID = context.headingIds.get(node.from);
 		// id 属性。対応が無いときは空文字
-		const idAttr    = headingId ? ` id="${escapeAttribute(headingId)}"` : '';
-		return `<h${headingLevel} class="cm-line cm-md-h${headingLevel}"${idAttr}>${inner}</h${headingLevel}>`;
+		const ID_ATTR    = HEADING_ID ? ` id="${EscapeAttribute(HEADING_ID)}"` : '';
+		return `<h${HEADING_LEVEL} class="cm-line cm-md-h${HEADING_LEVEL}"${ID_ATTR}>${INNER}</h${HEADING_LEVEL}>`;
 	}
 
 	// 段落。中身が空白だけなら要素自体を出さない
 	if (node.name === 'Paragraph') {
 		// 段落の中身。空なら p 要素にしない
-		const inner = await renderCovered(context, node);
-		return inner.trim() ? `<p>${inner}</p>` : '';
+		const INNER = await RenderCovered(context, node);
+		return INNER.trim() ? `<p>${INNER}</p>` : '';
 	}
 
 	// 箇条書き
 	if (node.name === 'BulletList') {
-		return `<ul>\n${await renderListItems(context, node)}</ul>`;
+		return `<ul>\n${await RenderListItems(context, node)}</ul>`;
 	}
 
 	// 番号付きリスト。番号はブラウザに振らせず、採番ルールのラベルを各項目へ書く
 	if (node.name === 'OrderedList') {
-		return `<ol class="cm-md-numbered-list">\n${await renderListItems(context, node)}</ol>`;
+		return `<ol class="cm-md-numbered-list">\n${await RenderListItems(context, node)}</ol>`;
 	}
 
 	// 引用かコールアウト
 	if (node.name === 'Blockquote') {
-		return renderBlockquote(context, node);
+		return RenderBlockquote(context, node);
 	}
 
 	// フェンスまたはインデントのコード。どちらかならハイライトへ回す
 	if (node.name === 'FencedCode' || node.name === 'CodeBlock') {
-		return renderFencedCode(context, node);
+		return RenderFencedCode(context, node);
 	}
 
 	// 表
 	if (node.name === 'Table') {
-		return await renderTable(context, node);
+		return await RenderTable(context, node);
 	}
 
 	// 水平線
@@ -822,20 +839,20 @@ async function renderBlock(context: ExportContext, node: SyntaxNode): Promise<st
 	// 生の HTML ブロック。表以外は出さない
 	if (node.name === 'HTMLBlock') {
 		// ブロックの原文。表でなければ捨てる
-		const raw = context.state.doc.sliceString(node.from, node.to);
+		const RAW = context.state.doc.sliceString(node.from, node.to);
 		// 表の HTML ではない
-		if (!isHtmlTableBlock(raw)) {
+		if (!IsHtmlTableBlock(RAW)) {
 			return '';
 		}
 
 		// 危険なタグを除いた表。空なら要素も出さない
-		const html = sanitizeHtmlTable(raw);
-		return html ? `<div class="cm-md-table-wrap cm-md-html-table-wrap">${html}</div>` : '';
+		const HTML = SanitizeHtmlTable(RAW);
+		return HTML ? `<div class="cm-md-table-wrap cm-md-html-table-wrap">${HTML}</div>` : '';
 	}
 
 	// 画像か埋め込み画像。どちらかなら解決して img にする
 	if (node.name === 'Image' || node.name === 'WikiEmbed') {
-		return renderImage(context, node);
+		return RenderImage(context, node);
 	}
 
 	// 記号そのもの。文字としては出さない
@@ -843,7 +860,7 @@ async function renderBlock(context: ExportContext, node: SyntaxNode): Promise<st
 		return '';
 	}
 
-	return renderCovered(context, node);
+	return RenderCovered(context, node);
 }
 
 /**
@@ -852,45 +869,45 @@ async function renderBlock(context: ExportContext, node: SyntaxNode): Promise<st
  * @param listNode - リスト
  * @returns リスト項目を含む HTML
  */
-async function renderListItems(context: ExportContext, listNode: SyntaxNode): Promise<string> {
+async function RenderListItems(context: ExportContext, listNode: SyntaxNode): Promise<string> {
 	// 項目だけ。マーカーなどの兄弟は含めない
-	const items: SyntaxNode[] = [];
+	const ITEMS: SyntaxNode[] = [];
 	for (let child = listNode.firstChild; child; child = child.nextSibling) {
 		// リスト項目。マーカー行そのものは項目にしない
 		if (child.name === 'ListItem') {
-			items.push(child);
+			ITEMS.push(child);
 		}
 	}
 
 	// 項目の li。空のリストなら空文字に近い結果になる
-	const parts: string[] = [];
+	const PARTS: string[] = [];
 	// 兄弟で最も広いラベル。各項目のラベルをこの幅にそろえる。箇条書きは空文字
-	const widest          = listNode.name === 'OrderedList' ? findWidestOrderedListLabel(context.state.doc, listNode, context.listNumbering) : '';
-	for (let index = 0; index < items.length; index += 1) {
+	const WIDEST          = listNode.name === 'OrderedList' ? FindWidestOrderedListLabel(context.state.doc, listNode, context.listNumbering) : '';
+	for (let index = 0; index < ITEMS.length; index += 1) {
 		// いま描く項目
-		const child  = items[index];
+		const CHILD  = ITEMS[index];
 		// 次の項目。最後なら undefined で、うしろの空行は足さない
-		const next   = items[index + 1];
+		const NEXT   = ITEMS[index + 1];
 		// タスクならチェック状態。通常項目は null
-		const task   = findTaskInItem(context, child);
+		const TASK   = FindTaskInItem(context, CHILD);
 		// 無効化したチェック。タスクでなければ空文字
-		const prefix = task ? `<input type="checkbox" class="cm-md-checkbox" disabled${task.checked ? ' checked' : ''}>` : '';
+		const PREFIX = TASK ? `<input type="checkbox" class="cm-md-checkbox" disabled${TASK.checked ? ' checked' : ''}>` : '';
 		// マーカーを除いた項目の中身
-		const inner  = await renderListItemContent(context, child);
+		const INNER  = await RenderListItemContent(context, CHILD);
 		// 次の項目までの空行。次が無ければ空文字
-		const extra  = next ? repeatExportBlankLines(countBlankLines(context.state, child.to, next.from)).join('') : '';
+		const EXTRA  = NEXT ? RepeatExportBlankLines(CountBlankLines(context.state, CHILD.to, NEXT.from)).join('') : '';
 		// 番号付きの項目のラベル。箇条書きと、記号の無い項目は null
-		const label  = listNode.name === 'OrderedList' ? formatOrderedListItemLabel(context.state.doc, child, context.listNumbering) : null;
+		const LABEL  = listNode.name === 'OrderedList' ? FormatOrderedListItemLabel(context.state.doc, CHILD, context.listNumbering) : null;
 		// 番号付きだけ、ラベルと本文を並べた形にする。箇条書きはブラウザの記号のまま
-		if (label !== null) {
-			parts.push(`<li class="cm-md-numbered-item">${renderOrderedListLabel(label, widest)}<div class="cm-md-list-body">${prefix}${inner}${extra}</div></li>`);
+		if (LABEL !== null) {
+			PARTS.push(`<li class="cm-md-numbered-item">${RenderOrderedListLabel(LABEL, WIDEST)}<div class="cm-md-list-body">${PREFIX}${INNER}${EXTRA}</div></li>`);
 			continue;
 		}
 
-		parts.push(`<li>${prefix}${inner}${extra}</li>`);
+		PARTS.push(`<li>${PREFIX}${INNER}${EXTRA}</li>`);
 	}
 
-	return `${parts.join('\n')}\n`;
+	return `${PARTS.join('\n')}\n`;
 }
 
 /**
@@ -900,13 +917,13 @@ async function renderListItems(context: ExportContext, listNode: SyntaxNode): Pr
  * @param widest - 兄弟で最も広いラベル。label と同じなら重ねない
  * @returns ラベルの span
  */
-function renderOrderedListLabel(label: string, widest: string): string {
+function RenderOrderedListLabel(label: string, widest: string): string {
 	// 自分が最も広いラベルなら、重ねる相手は要らない
 	if (widest === label || widest.length === 0) {
-		return `<span class="cm-md-list-number cm-md-list-label">${escapeHtml(label)}</span>`;
+		return `<span class="cm-md-list-number cm-md-list-label">${EscapeHtml(label)}</span>`;
 	}
 
-	return `<span class="cm-md-list-number cm-md-list-label"><span class="cm-md-list-label-text">${escapeHtml(label)}</span><span class="cm-md-list-label-ghost" aria-hidden="true">${escapeHtml(widest)}</span></span>`;
+	return `<span class="cm-md-list-number cm-md-list-label"><span class="cm-md-list-label-text">${EscapeHtml(label)}</span><span class="cm-md-list-label-ghost" aria-hidden="true">${EscapeHtml(widest)}</span></span>`;
 }
 
 /**
@@ -915,9 +932,9 @@ function renderOrderedListLabel(label: string, widest: string): string {
  * @param item - 項目
  * @returns マーカーを除いた項目の中身
  */
-async function renderListItemContent(context: ExportContext, item: SyntaxNode): Promise<string> {
+async function RenderListItemContent(context: ExportContext, item: SyntaxNode): Promise<string> {
 	// 項目の中身と、間の空行
-	const parts: string[] = [];
+	const PARTS: string[] = [];
 	// 次の空行を数え始める位置
 	let cursor            = item.from;
 	for (let child = item.firstChild; child; child = child.nextSibling) {
@@ -927,20 +944,20 @@ async function renderListItemContent(context: ExportContext, item: SyntaxNode): 
 			continue;
 		}
 
-		parts.push(...repeatExportBlankLines(countBlankLines(context.state, cursor, child.from)));
+		PARTS.push(...RepeatExportBlankLines(CountBlankLines(context.state, cursor, child.from)));
 		// タスク行か段落。どちらかならブロック要素に包まず中身だけ出す
 		if (child.name === 'Task' || child.name === 'Paragraph') {
-			parts.push(await renderCovered(context, child));
+			PARTS.push(await RenderCovered(context, child));
 			cursor = child.to;
 			continue;
 		}
 
-		parts.push(await renderBlock(context, child));
+		PARTS.push(await RenderBlock(context, child));
 		cursor = child.to;
 	}
 
-	parts.push(...repeatExportBlankLines(countBlankLines(context.state, cursor, item.to)));
-	return parts.join('').trim();
+	PARTS.push(...RepeatExportBlankLines(CountBlankLines(context.state, cursor, item.to)));
+	return PARTS.join('').trim();
 }
 
 /**
@@ -949,14 +966,14 @@ async function renderListItemContent(context: ExportContext, item: SyntaxNode): 
  * @param item - 項目
  * @returns チェック状態。タスクでなければ null
  */
-function findTaskInItem(context: ExportContext, item: SyntaxNode): { checked: boolean } | null {
+function FindTaskInItem(context: ExportContext, item: SyntaxNode): { checked: boolean } | null {
 	// 最初に見つかったチェック状態。タスクでなければ null のまま
 	let found: { checked: boolean } | null = null;
 	item.cursor().iterate((child) => {
 		// タスク記号で、まだ状態を取っていない。両方そろったときだけ採用する
 		if (child.name === 'TaskMarker' && !found) {
 			found = {
-				checked: isTaskMarkerChecked(context.state.doc.sliceString(child.from, child.to))
+				checked: IsTaskMarkerChecked(context.state.doc.sliceString(child.from, child.to))
 			};
 			return false;
 		}
@@ -970,23 +987,23 @@ function findTaskInItem(context: ExportContext, item: SyntaxNode): { checked: bo
  * @param node - Blockquote
  * @returns blockquote またはコールアウトの HTML
  */
-async function renderBlockquote(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderBlockquote(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// コールアウトの種類と開始位置。普通の引用なら null
-	const callout = findCalloutInfo(context.state, node);
+	const CALLOUT = FindCalloutInfo(context.state, node);
 	// コールアウトではない引用
-	if (!callout) {
+	if (!CALLOUT) {
 		// 引用符を除いた中身
-		const inner = await renderQuoteChildren(context, node);
-		return `<blockquote class="cm-line cm-md-blockquote">${inner}</blockquote>`;
+		const INNER = await RenderQuoteChildren(context, node);
+		return `<blockquote class="cm-line cm-md-blockquote">${INNER}</blockquote>`;
 	}
 
 	// タイトル行と、それ以降の本文
-	const { title, body } = await splitCalloutContent(context, node, callout.calloutFrom);
+	const { title: TITLE, body: BODY } = await SplitCalloutContent(context, node, CALLOUT.calloutFrom);
 	// 種類ごとの見た目。種類名はクラスの接尾辞
-	const typeClass       = `cm-md-callout cm-md-callout-${callout.type}`;
+	const TYPE_CLASS                   = `cm-md-callout cm-md-callout-${CALLOUT.type}`;
 	// タイトル。空なら種類名を出す
-	const titleHtml       = `<p class="cm-md-callout-title">${title || escapeHtml(callout.type)}</p>`;
-	return `<blockquote class="${typeClass}">${titleHtml}${body}</blockquote>`;
+	const TITLE_HTML                   = `<p class="cm-md-callout-title">${TITLE || EscapeHtml(CALLOUT.type)}</p>`;
+	return `<blockquote class="${TYPE_CLASS}">${TITLE_HTML}${BODY}</blockquote>`;
 }
 
 /**
@@ -996,13 +1013,13 @@ async function renderBlockquote(context: ExportContext, node: SyntaxNode): Promi
  * @param calloutFrom - コールアウト開始位置
  * @returns タイトル HTML と本文 HTML
  */
-async function splitCalloutContent(context: ExportContext, node: SyntaxNode, calloutFrom: number): Promise<{ title: string; body: string }> {
+async function SplitCalloutContent(context: ExportContext, node: SyntaxNode, calloutFrom: number): Promise<{ title: string; body: string }> {
 	// タイトル行の終わり。この位置までがタイトル
-	const titleEnd  = context.state.doc.lineAt(calloutFrom).to;
+	const TITLE_END  = context.state.doc.lineAt(calloutFrom).to;
 	// タイトル HTML。種類記号だけのときは空のまま
-	let title       = '';
+	let title        = '';
 	// タイトル行より後の HTML
-	const bodyParts = [];
+	const BODY_PARTS = [];
 
 	for (let child = node.firstChild; child; child = child.nextSibling) {
 		// 引用符や種類記号。タイトルにも本文にも出さない
@@ -1011,23 +1028,23 @@ async function splitCalloutContent(context: ExportContext, node: SyntaxNode, cal
 		}
 
 		// タイトル行の中で終わっている
-		if (child.to <= titleEnd) {
-			title += await renderCovered(context, child);
+		if (child.to <= TITLE_END) {
+			title += await RenderCovered(context, child);
 			continue;
 		}
 
 		// タイトル行より後から始まっている
-		if (child.from >= titleEnd) {
-			bodyParts.push(await renderBlock(context, child));
+		if (child.from >= TITLE_END) {
+			BODY_PARTS.push(await RenderBlock(context, child));
 			continue;
 		}
 
-		title         += await renderCovered(context, child, child.from, titleEnd);
+		title         += await RenderCovered(context, child, child.from, TITLE_END);
 		// 同じ子の、タイトル行より後。空白だけなら本文に足さない
-		const leftover = (await renderCovered(context, child, titleEnd, child.to)).trim();
+		const LEFTOVER = (await RenderCovered(context, child, TITLE_END, child.to)).trim();
 		// タイトル行の続きに本文がある
-		if (leftover) {
-			bodyParts.push(child.name === 'Paragraph' ? `<p class="cm-md-callout-body">${leftover}</p>` : leftover);
+		if (LEFTOVER) {
+			BODY_PARTS.push(child.name === 'Paragraph' ? `<p class="cm-md-callout-body">${LEFTOVER}</p>` : LEFTOVER);
 		}
 	}
 
@@ -1036,7 +1053,7 @@ async function splitCalloutContent(context: ExportContext, node: SyntaxNode, cal
 		// 表示するタイトル。空なら呼び出し側が種類名を出す
 		title: title.trim(),
 		// タイトル行より後。空片は連結しない
-		body: bodyParts.filter(Boolean).join('\n')
+		body: BODY_PARTS.filter(Boolean).join('\n')
 	};
 }
 
@@ -1046,8 +1063,8 @@ async function splitCalloutContent(context: ExportContext, node: SyntaxNode, cal
  * @param node - Blockquote
  * @returns 引用の中身の HTML
  */
-async function renderQuoteChildren(context: ExportContext, node: SyntaxNode): Promise<string> {
-	return renderChildBlocks(context, node, (child) => SKIP_MARKS.has(child.name));
+async function RenderQuoteChildren(context: ExportContext, node: SyntaxNode): Promise<string> {
+	return RenderChildBlocks(context, node, (child) => SKIP_MARKS.has(child.name));
 }
 
 /**
@@ -1056,34 +1073,34 @@ async function renderQuoteChildren(context: ExportContext, node: SyntaxNode): Pr
  * @param node - FencedCode
  * @returns ハイライトしたコード、または図の HTML
  */
-async function renderFencedCode(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderFencedCode(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// Mermaid のフェンス。通常のコードハイライトにはしない
-	if (isMermaidFencedCode(context.state, node)) {
+	if (IsMermaidFencedCode(context.state, node)) {
 		// 図のソース。フェンス記号は含まない
-		const source = extractFencedCodeText(context.state, node);
+		const SOURCE = ExtractFencedCodeText(context.state, node);
 		// 描画結果。明暗は書き出し CSS の --pele-* 変数が決めるので渡さない。失敗しても HTML 変換は続ける
-		const result = await context.renderMermaid(source, context.mermaidFont);
+		const RESULT = await context.renderMermaid(SOURCE, context.mermaidFont);
 		// 成功し、SVG があり、script を含まない。どれか欠ければ図にはしない
-		if (result.ok && result.svg && isSafeSvg(result.svg)) {
-			return `<figure class="cm-md-mermaid">${result.svg}</figure>`;
+		if (RESULT.ok && RESULT.svg && IsSafeSvg(RESULT.svg)) {
+			return `<figure class="cm-md-mermaid">${RESULT.svg}</figure>`;
 		}
 
 		// 失敗理由。理由が無ければ既定の文言
-		const message = escapeHtml(result.error ?? 'Mermaid を描画できませんでした');
-		return `<figure class="cm-md-mermaid-error"><p>${message}</p><pre><code>${escapeHtml(source)}</code></pre></figure>`;
+		const MESSAGE = EscapeHtml(RESULT.error ?? 'Mermaid を描画できませんでした');
+		return `<figure class="cm-md-mermaid-error"><p>${MESSAGE}</p><pre><code>${EscapeHtml(SOURCE)}</code></pre></figure>`;
 	}
 
 	// 言語情報の行。無ければ空
-	const info     = extractFencedCodeInfo(context.state, node);
+	const INFO      = ExtractFencedCodeInfo(context.state, node);
 	// ハイライトに使う言語名。情報行が無ければ空
-	const language = extractCodeLanguageName(info);
+	const LANGUAGE  = ExtractCodeLanguageName(INFO);
 	// コード本体。フェンス記号は含まない
-	const code     = extractFencedCodeText(context.state, node);
+	const CODE      = ExtractFencedCodeText(context.state, node);
 	// 色を付けた中身。言語が無ければエスケープだけ
-	const inner    = highlightCodeHtml(code, language);
+	const INNER     = HighlightCodeHtml(CODE, LANGUAGE);
 	// 言語属性。言語が無いときは空文字
-	const langAttr = language ? ` data-language="${escapeAttribute(language)}"` : '';
-	return `<pre class="cm-line cm-md-fenced-code"${langAttr}><code>${inner}</code></pre>`;
+	const LANG_ATTR = LANGUAGE ? ` data-language="${EscapeAttribute(LANGUAGE)}"` : '';
+	return `<pre class="cm-line cm-md-fenced-code"${LANG_ATTR}><code>${INNER}</code></pre>`;
 }
 
 /**
@@ -1092,19 +1109,19 @@ async function renderFencedCode(context: ExportContext, node: SyntaxNode): Promi
  * @param node - Table
  * @returns 結合と幅を反映した table
  */
-async function renderTable(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// 見出しと本文のセル。幅や結合の指定も含む
-	const data      = extractTableData(context.state, node);
+	const DATA       = ExtractTableData(context.state, node);
 	// 結合で隠れるセル。隠れた位置は td を出さない
-	const occupancy = buildTableOccupancy(data);
+	const OCCUPANCY  = BuildTableOccupancy(DATA);
 	// 列幅と行高。指定が無ければ空
-	const layout    = readTableLayout(data);
+	const LAYOUT     = ReadTableLayout(DATA);
 	// 見出しセル。結合で隠れた列は入れない
-	const headCells = [];
-	for (let index = 0; index < data.headers.length; index += 1) {
+	const HEAD_CELLS = [];
+	for (let index = 0; index < DATA.headers.length; index += 1) {
 		// 左の結合に覆われた見出し。セルは出さない
 		if (
-			isCoveredTableCell(occupancy, {
+			IsCoveredTableCell(OCCUPANCY, {
 				// 見出し行。占有表では 0
 				row: 0,
 				// 左からの列
@@ -1115,53 +1132,53 @@ async function renderTable(context: ExportContext, node: SyntaxNode): Promise<st
 		}
 
 		// その列の結合。占有が無ければ 1 マスとして扱う
-		const span  = occupancy.cells[0]?.[index];
+		const SPAN  = OCCUPANCY.cells[0]?.[index];
 		// colspan、rowspan、配置。1 や未指定の方向は属性にしない
-		const attrs = htmlCellAttribute(span?.colspan ?? 1, span?.rowspan ?? 1, parseCellSpan(data.headerSources[index]?.text ?? ''));
-		headCells.push(`<th${attrs}>${await tableCellToHtml(context, data.headers[index] ?? [])}</th>`);
+		const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.headerSources[index]?.text ?? ''));
+		HEAD_CELLS.push(`<th${ATTRS}>${await TableCellToHtml(context, DATA.headers[index] ?? [])}</th>`);
 	}
 
 	// 見出し行。セルが無ければ thead 自体を出さない
-	const head     = headCells.length > 0 ? `<thead><tr${htmlRowHeightAttribute(layout.heights?.[0])}>${headCells.join('')}</tr></thead>` : '';
+	const HEAD      = HEAD_CELLS.length > 0 ? `<thead><tr${HtmlRowHeightAttribute(LAYOUT.heights?.[0])}>${HEAD_CELLS.join('')}</tr></thead>` : '';
 	// 本文の行。空の表なら空の tbody になる
-	const bodyRows = [];
-	for (let rowIndex = 0; rowIndex < data.rows.length; rowIndex += 1) {
+	const BODY_ROWS = [];
+	for (let rowIndex = 0; rowIndex < DATA.rows.length; rowIndex += 1) {
 		// その行のセル列。欠けることは想定しない
-		const row   = data.rows[rowIndex]!;
+		const ROW   = DATA.rows[rowIndex]!;
 		// その行で出す td。結合に隠れた列は入れない
-		const cells = [];
-		for (let index = 0; index < row.length; index += 1) {
+		const CELLS = [];
+		for (let index = 0; index < ROW.length; index += 1) {
 			// 本文セルの位置。見出しの分だけ行を 1 ずらす
-			const position = {
+			const POSITION = {
 				// 占有表の行。見出しが 0 なので本文は 1 始まり
 				row: rowIndex + 1,
 				// 左からの列
 				column: index
 			};
 			// 上か左の結合に覆われている
-			if (isCoveredTableCell(occupancy, position)) {
+			if (IsCoveredTableCell(OCCUPANCY, POSITION)) {
 				continue;
 			}
 
 			// そのセルの結合。占有が無ければ 1 マス
-			const span  = occupancy.cells[position.row]?.[position.column];
+			const SPAN  = OCCUPANCY.cells[POSITION.row]?.[POSITION.column];
 			// colspan、rowspan、配置
-			const attrs = htmlCellAttribute(span?.colspan ?? 1, span?.rowspan ?? 1, parseCellSpan(data.rowSources[rowIndex]?.[index]?.text ?? ''));
-			cells.push(`<td${attrs}>${await tableCellToHtml(context, row[index] ?? [])}</td>`);
+			const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.rowSources[rowIndex]?.[index]?.text ?? ''));
+			CELLS.push(`<td${ATTRS}>${await TableCellToHtml(context, ROW[index] ?? [])}</td>`);
 		}
 
-		bodyRows.push(`<tr${htmlRowHeightAttribute(layout.heights?.[rowIndex + 1])}>${cells.join('')}</tr>`);
+		BODY_ROWS.push(`<tr${HtmlRowHeightAttribute(LAYOUT.heights?.[rowIndex + 1])}>${CELLS.join('')}</tr>`);
 	}
 
 	// 列幅の colgroup。幅が無ければ空文字
-	const colgroup   = htmlTableColGroup(layout.widths);
+	const COLGROUP    = HtmlTableColGroup(LAYOUT.widths);
 	// 幅か高さが 1 つでもあるときだけ、リサイズ済みの見た目にする。どちらも無ければ通常の表
-	const tableClass = layout.widths?.some((width) => width > 0) || layout.heights?.some((height) => height > 0) ? 'cm-md-table is-resized' : 'cm-md-table';
+	const TABLE_CLASS = LAYOUT.widths?.some((width) => width > 0) || LAYOUT.heights?.some((height) => height > 0) ? 'cm-md-table is-resized' : 'cm-md-table';
 	// 指定された列幅の合計。単位は px。幅が無ければ 0
-	const tableWidth = (layout.widths ?? []).reduce((total, width) => total + (width > 0 ? clampColumnWidth(width) : 0), 0);
+	const TABLE_WIDTH = (LAYOUT.widths ?? []).reduce((total, width) => total + (width > 0 ? ClampColumnWidth(width) : 0), 0);
 	// 表全体の幅。合計が 0 なら属性を出さない
-	const widthAttr  = tableWidth > 0 ? ` style="width:${tableWidth}px"` : '';
-	return `<div class="cm-md-table-wrap"><table class="${tableClass}"${widthAttr}>${colgroup}${head}<tbody>${bodyRows.join('')}</tbody></table></div>`;
+	const WIDTH_ATTR  = TABLE_WIDTH > 0 ? ` style="width:${TABLE_WIDTH}px"` : '';
+	return `<div class="cm-md-table-wrap"><table class="${TABLE_CLASS}"${WIDTH_ATTR}>${COLGROUP}${HEAD}<tbody>${BODY_ROWS.join('')}</tbody></table></div>`;
 }
 
 /**
@@ -1171,27 +1188,27 @@ async function renderTable(context: ExportContext, node: SyntaxNode): Promise<st
  * @param span - 水平と垂直の配置。未指定の方向は属性を出さない
  * @returns 先頭に空白を含む属性。何も無ければ空文字
  */
-function htmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<typeof parseCellSpan>): string {
+function HtmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<typeof ParseCellSpan>): string {
 	// 出す属性。1 マスで配置も無ければ空のまま
-	const parts: string[] = [];
+	const PARTS: string[] = [];
 	// 横に 2 マス以上つながっている
 	if (colspan > 1) {
-		parts.push(` colspan="${colspan}"`);
+		PARTS.push(` colspan="${colspan}"`);
 	}
 
 	// 縦に 2 マス以上つながっている
 	if (rowspan > 1) {
-		parts.push(` rowspan="${rowspan}"`);
+		PARTS.push(` rowspan="${rowspan}"`);
 	}
 
 	// 配置のクラス。未指定なら空文字
-	const className = cellAlignmentClassNames(span);
+	const CLASS_NAME = CellAlignmentClassNames(span);
 	// 配置クラスがある
-	if (className.length > 0) {
-		parts.push(` class="${className}"`);
+	if (CLASS_NAME.length > 0) {
+		PARTS.push(` class="${CLASS_NAME}"`);
 	}
 
-	return parts.join('');
+	return PARTS.join('');
 }
 
 /**
@@ -1199,15 +1216,15 @@ function htmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<ty
  * @param widths - 列幅
  * @returns 列幅の colgroup。幅が無ければ空文字
  */
-function htmlTableColGroup(widths: number[] | undefined): string {
+function HtmlTableColGroup(widths: number[] | undefined): string {
 	// 幅の配列が無い、またはすべて 0 以下。どちらかなら colgroup を出さない
 	if (!widths || widths.every((width) => width <= 0)) {
 		return '';
 	}
 
 	// 列ごとの col。幅が 0 以下の列は幅を指定しない
-	const cols = widths.map((width) => (width > 0 ? `<col style="width:${clampColumnWidth(width)}px">` : '<col>'));
-	return `<colgroup>${cols.join('')}</colgroup>`;
+	const COLS = widths.map((width) => (width > 0 ? `<col style="width:${ClampColumnWidth(width)}px">` : '<col>'));
+	return `<colgroup>${COLS.join('')}</colgroup>`;
 }
 
 /**
@@ -1215,8 +1232,8 @@ function htmlTableColGroup(widths: number[] | undefined): string {
  * @param height - 行高
  * @returns 行高の style 属性。高さが無ければ空文字
  */
-function htmlRowHeightAttribute(height: number | undefined): string {
-	return height && height > 0 ? ` style="height:${clampRowHeight(height)}px"` : '';
+function HtmlRowHeightAttribute(height: number | undefined): string {
+	return height && height > 0 ? ` style="height:${ClampRowHeight(height)}px"` : '';
 }
 
 /**
@@ -1225,13 +1242,13 @@ function htmlRowHeightAttribute(height: number | undefined): string {
  * @param nodes - セル
  * @returns セルの中身の HTML
  */
-async function tableCellToHtml(context: ExportContext, nodes: TableCellNode[]): Promise<string> {
+async function TableCellToHtml(context: ExportContext, nodes: TableCellNode[]): Promise<string> {
 	// セル内の断片。空のセルは空文字になる
-	const parts = await Promise.all(
+	const PARTS = await Promise.all(
 		nodes.map(async (node) => {
 			// プレーンテキスト。装飾ルールだけ適用する
 			if (node.kind === 'text') {
-				return decorateText(node.text, context.rules);
+				return DecorateText(node.text, context.rules);
 			}
 
 			// セル内の改行
@@ -1242,38 +1259,38 @@ async function tableCellToHtml(context: ExportContext, nodes: TableCellNode[]): 
 			// 許可した HTML タグ
 			if (node.kind === 'html') {
 				// class と style。空なら class だけになる
-				const attrs = htmlAttributeString(node.attributes.className, node.attributes.style, `cm-md-html cm-md-html-${node.tagName}`);
+				const ATTRS = HtmlAttributeString(node.attributes.className, node.attributes.style, `cm-md-html cm-md-html-${node.tagName}`);
 				// 閉じタグを持たないタグ
 				if (VOID_HTML_TAGS.has(node.tagName)) {
-					return `<${node.tagName}${attrs}>`;
+					return `<${node.tagName}${ATTRS}>`;
 				}
 
-				return `<${node.tagName}${attrs}>${await tableCellToHtml(context, node.children)}</${node.tagName}>`;
+				return `<${node.tagName}${ATTRS}>${await TableCellToHtml(context, node.children)}</${node.tagName}>`;
 			}
 
 			// リンク
 			if (node.kind === 'link') {
-				return `<a class="cm-md-link" href="${escapeAttribute(node.href)}">${await tableCellToHtml(context, node.children)}</a>`;
+				return `<a class="cm-md-link" href="${EscapeAttribute(node.href)}">${await TableCellToHtml(context, node.children)}</a>`;
 			}
 
 			// Wiki リンク。遷移先は出さず表示名だけ包む
 			if (node.kind === 'wikilink') {
-				return `<span class="cm-md-wikilink">${await tableCellToHtml(context, node.children)}</span>`;
+				return `<span class="cm-md-wikilink">${await TableCellToHtml(context, node.children)}</span>`;
 			}
 
 			// セル内の画像
 			if (node.kind === 'image') {
-				return renderTableCellImage(context, node.spec);
+				return RenderTableCellImage(context, node.spec);
 			}
 
 			// 強調などのクラス。ハイライト、コード、打ち消しは専用クラス
-			const className = node.kind === 'highlight' ? 'cm-md-highlight' : node.kind === 'code' ? 'cm-md-code' : node.kind === 'strike' ? 'cm-md-strike' : `cm-md-${node.kind}`;
+			const CLASS_NAME = node.kind === 'highlight' ? 'cm-md-highlight' : node.kind === 'code' ? 'cm-md-code' : node.kind === 'strike' ? 'cm-md-strike' : `cm-md-${node.kind}`;
 			// 対応する要素名。それ以外は種類名をそのままタグにする
-			const tag       = node.kind === 'highlight' ? 'mark' : node.kind === 'code' ? 'code' : node.kind === 'strike' ? 's' : node.kind;
-			return `<${tag} class="${className}">${await tableCellToHtml(context, node.children)}</${tag}>`;
+			const TAG        = node.kind === 'highlight' ? 'mark' : node.kind === 'code' ? 'code' : node.kind === 'strike' ? 's' : node.kind;
+			return `<${TAG} class="${CLASS_NAME}">${await TableCellToHtml(context, node.children)}</${TAG}>`;
 		})
 	);
-	return parts.join('');
+	return PARTS.join('');
 }
 
 /**
@@ -1282,23 +1299,23 @@ async function tableCellToHtml(context: ExportContext, nodes: TableCellNode[]): 
  * @param spec - 画像
  * @returns セル内の img または代替表示
  */
-async function renderTableCellImage(context: ExportContext, spec: ImageSpec): Promise<string> {
+async function RenderTableCellImage(context: ExportContext, spec: ImageSpec): Promise<string> {
 	// 幅があるときだけ付けるクラス。幅が無ければ通常の画像クラス
-	const sizedClass = spec.width ? ' cm-md-image is-sized' : ' cm-md-image';
+	const SIZED_CLASS = spec.width ? ' cm-md-image is-sized' : ' cm-md-image';
 	// 幅と高さの style。幅が無ければ空文字
-	const sizedStyle = imageWidthStyle(spec.width, spec.height);
+	const SIZED_STYLE = ImageWidthStyle(spec.width, spec.height);
 	// リモート URL で、data URL ではなく、リモート取得もしない。どれか欠ければこの代替にはしない
 	if (spec.kind === 'url' && !spec.raw.startsWith('data:') && !context.loadRemoteImages) {
-		return imageFallback(spec.raw || 'リモート画像');
+		return ImageFallback(spec.raw || 'リモート画像');
 	}
 
 	// 取得せずにそのまま出せる URL
 	if (spec.kind === 'url') {
-		return `<img class="${sizedClass.trim()}" src="${escapeAttribute(spec.raw)}" alt="${escapeAttribute(spec.alt)}"${sizedStyle}>`;
+		return `<img class="${SIZED_CLASS.trim()}" src="${EscapeAttribute(spec.raw)}" alt="${EscapeAttribute(spec.alt)}"${SIZED_STYLE}>`;
 	}
 
 	// ローカルまたは埋め込み画像の解決依頼
-	const dataUrl = await context.resolveImage({
+	const DATA_URL = await context.resolveImage({
 		// 文書に書かれたパス
 		raw: spec.raw,
 		// ローカルか埋め込みか
@@ -1311,11 +1328,11 @@ async function renderTableCellImage(context: ExportContext, spec: ImageSpec): Pr
 		documentPath: context.filePath
 	});
 	// 解決できなかった
-	if (!dataUrl) {
-		return imageFallback(spec.raw);
+	if (!DATA_URL) {
+		return ImageFallback(spec.raw);
 	}
 
-	return `<img class="${sizedClass.trim()}" src="${escapeAttribute(dataUrl)}" alt="${escapeAttribute(spec.alt)}"${sizedStyle}>`;
+	return `<img class="${SIZED_CLASS.trim()}" src="${EscapeAttribute(DATA_URL)}" alt="${EscapeAttribute(spec.alt)}"${SIZED_STYLE}>`;
 }
 
 /**
@@ -1324,59 +1341,59 @@ async function renderTableCellImage(context: ExportContext, spec: ImageSpec): Pr
  * @param node - Image / WikiEmbed
  * @returns 解決した img。未解決なら代替表示
  */
-async function renderImage(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderImage(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// 埋め込み記法か。通常の画像記法なら false
-	const embed                       = node.name === 'WikiEmbed';
+	const EMBED                             = node.name === 'WikiEmbed';
 	// 通常画像の alt と URL。埋め込みは記法が違うので null
-	const extracted                   = embed ? null : extractImageAltAndUrl(context.state, node);
+	const EXTRACTED                         = EMBED ? null : ExtractImageAltAndUrl(context.state, node);
 	// 幅指定を含んだ alt。画像記法でなければ空
-	const altWithSize                 = extracted?.alt ?? '';
+	const ALT_WITH_SIZE                     = EXTRACTED?.alt ?? '';
 	// 表示名と、alt に書かれた幅。幅が無ければ size は空
-	const { alt, size: markdownSize } = splitImageAlt(altWithSize);
+	const { alt: ALT, size: MARKDOWN_SIZE } = SplitImageAlt(ALT_WITH_SIZE);
 	// パス。埋め込みはターゲット、通常画像は URL。どちらも無ければ空
-	const rawWithSize                 = embed ? extractWikiEmbedPath(context.state, node) : (extracted?.url ?? '');
+	const RAW_WITH_SIZE                     = EMBED ? ExtractWikiEmbedPath(context.state, node) : (EXTRACTED?.url ?? '');
 	// 埋め込みのパスと幅。通常画像、または分解できないときは null
-	const parsedEmbed                 = embed ? splitWikiEmbedTarget(rawWithSize) : null;
+	const PARSED_EMBED                      = EMBED ? SplitWikiEmbedTarget(RAW_WITH_SIZE) : null;
 	// 解決に使うパス。埋め込みの分解が無ければ記法の原文
-	const raw                         = parsedEmbed?.path ?? rawWithSize;
+	const RAW                               = PARSED_EMBED?.path ?? RAW_WITH_SIZE;
 	// 幅と高さ。埋め込みの指定が無ければ alt 側のサイズ
-	const size                        = parsedEmbed?.size ?? markdownSize;
+	const SIZE                              = PARSED_EMBED?.size ?? MARKDOWN_SIZE;
 	// ローカル、リモート、埋め込みのどれか。埋め込み記法は常に embed
-	const kind                        = embed ? 'embed' : classifyImageSource(raw);
+	const KIND                              = EMBED ? 'embed' : ClassifyImageSource(RAW);
 	// 幅があるときだけ付けるクラス
-	const sizedClass                  = size.width ? ' cm-md-image is-sized' : ' cm-md-image';
+	const SIZED_CLASS                       = SIZE.width ? ' cm-md-image is-sized' : ' cm-md-image';
 	// 幅と高さの style。幅が無ければ空文字
-	const sizedStyle                  = imageWidthStyle(size.width, size.height);
+	const SIZED_STYLE                       = ImageWidthStyle(SIZE.width, SIZE.height);
 
 	// リモート URL で、data URL ではなく、リモート取得もしない。どれか欠ければ代替にしない
-	if (kind === 'url' && !raw.startsWith('data:') && !context.loadRemoteImages) {
-		return imageFallback(raw || 'リモート画像');
+	if (KIND === 'url' && !RAW.startsWith('data:') && !context.loadRemoteImages) {
+		return ImageFallback(RAW || 'リモート画像');
 	}
 
 	// 取得せずにそのまま出せる URL
-	if (kind === 'url') {
-		return `<img class="${sizedClass.trim()}" src="${escapeAttribute(raw)}" alt="${escapeAttribute(alt)}"${sizedStyle}>`;
+	if (KIND === 'url') {
+		return `<img class="${SIZED_CLASS.trim()}" src="${EscapeAttribute(RAW)}" alt="${EscapeAttribute(ALT)}"${SIZED_STYLE}>`;
 	}
 
 	// ローカルまたは埋め込み画像の解決依頼
-	const dataUrl = await context.resolveImage({
+	const DATA_URL = await context.resolveImage({
 		// 文書に書かれたパス
-		raw,
+		raw: RAW,
 		// ローカルか埋め込みか
-		kind,
+		kind: KIND,
 		// 幅指定を除いた代替テキスト
-		alt,
+		alt: ALT,
 		// 埋め込み記法なら true
-		embed,
+		embed: EMBED,
 		// 相対パスの基準。未保存なら null
 		documentPath: context.filePath
 	});
 	// 解決できなかった
-	if (!dataUrl) {
-		return imageFallback(raw);
+	if (!DATA_URL) {
+		return ImageFallback(RAW);
 	}
 
-	return `<img class="${sizedClass.trim()}" src="${escapeAttribute(dataUrl)}" alt="${escapeAttribute(alt)}"${sizedStyle}>`;
+	return `<img class="${SIZED_CLASS.trim()}" src="${EscapeAttribute(DATA_URL)}" alt="${EscapeAttribute(ALT)}"${SIZED_STYLE}>`;
 }
 
 /**
@@ -1385,15 +1402,15 @@ async function renderImage(context: ExportContext, node: SyntaxNode): Promise<st
  * @param height - 高さ
  * @returns 幅の style。幅が無いときは空文字で、高さは幅があるときだけ付ける
  */
-function imageWidthStyle(width: number | null, height: number | null): string {
+function ImageWidthStyle(width: number | null, height: number | null): string {
 	// 幅が無い、または 0 以下。どちらかなら style 自体を出さない
 	if (!width || width <= 0) {
 		return '';
 	}
 
 	// 高さの指定。正の高さがあるときだけ px、無ければ auto
-	const heightCss = height && height > 0 ? ` height: ${height}px;` : ' height: auto;';
-	return ` style="width: ${width}px; max-width: 100%;${heightCss}"`;
+	const HEIGHT_CSS = height && height > 0 ? ` height: ${height}px;` : ' height: auto;';
+	return ` style="width: ${width}px; max-width: 100%;${HEIGHT_CSS}"`;
 }
 
 /**
@@ -1401,8 +1418,8 @@ function imageWidthStyle(width: number | null, height: number | null): string {
  * @param raw - 元パス
  * @returns 未解決画像の代替 HTML
  */
-function imageFallback(raw: string): string {
-	return `<span class="cm-md-image-fallback">画像を読み込めません: ${escapeHtml(raw)}</span>`;
+function ImageFallback(raw: string): string {
+	return `<span class="cm-md-image-fallback">画像を読み込めません: ${EscapeHtml(raw)}</span>`;
 }
 
 /**
@@ -1413,30 +1430,30 @@ function imageFallback(raw: string): string {
  * @param clipTo - 切り出し終了
  * @returns 切り出した範囲のインライン HTML
  */
-async function renderCovered(context: ExportContext, node: SyntaxNode, clipFrom: number = node.from, clipTo: number = node.to): Promise<string> {
+async function RenderCovered(context: ExportContext, node: SyntaxNode, clipFrom: number = node.from, clipTo: number = node.to): Promise<string> {
 	// ノードと切り出しの重なりの開始。重ならなければ終了以上になる
-	const rangeFrom = Math.max(node.from, clipFrom);
+	const RANGE_FROM = Math.max(node.from, clipFrom);
 	// 重なりの終了
-	const rangeTo   = Math.min(node.to, clipTo);
+	const RANGE_TO   = Math.min(node.to, clipTo);
 	// 重なりが無い
-	if (rangeFrom >= rangeTo) {
+	if (RANGE_FROM >= RANGE_TO) {
 		return '';
 	}
 
 	// ここまでに連結した HTML
 	let html                          = '';
 	// 次に文字として出す位置。子で進む
-	let pos                           = rangeFrom;
+	let pos                           = RANGE_FROM;
 	// 不許可タグの内側を捨てるときのタグ名。捨てていないときは null
 	let skipUntilClose: string | null = null;
 	for (let child = node.firstChild; child; child = child.nextSibling) {
 		// 切り出しより前で終わっている
-		if (child.to <= rangeFrom) {
+		if (child.to <= RANGE_FROM) {
 			continue;
 		}
 
 		// 切り出しより後から始まっている。以降の兄弟も範囲外
-		if (child.from >= rangeTo) {
+		if (child.from >= RANGE_TO) {
 			break;
 		}
 
@@ -1445,30 +1462,30 @@ async function renderCovered(context: ExportContext, node: SyntaxNode, clipFrom:
 			// 閉じタグ候補
 			if (child.name === 'HTMLTag') {
 				// タグの解釈。解釈できなければ内側のまま
-				const parsed = parseHtmlTag(context.state.doc.sliceString(child.from, child.to));
+				const PARSED = ParseHtmlTag(context.state.doc.sliceString(child.from, child.to));
 				// 待っているタグの閉じ。名前が違う閉じでは抜けない
-				if (parsed?.kind === 'close' && parsed.name === skipUntilClose) {
+				if (PARSED?.kind === 'close' && PARSED.name === skipUntilClose) {
 					skipUntilClose = null;
 				}
 			}
 
-			pos = Math.min(child.to, rangeTo);
+			pos = Math.min(child.to, RANGE_TO);
 			continue;
 		}
 
 		// 生の HTML タグ
 		if (child.name === 'HTMLTag') {
 			// タグの解釈。解釈できなければ通常の文字として扱う
-			const parsed = parseHtmlTag(context.state.doc.sliceString(child.from, child.to));
+			const PARSED = ParseHtmlTag(context.state.doc.sliceString(child.from, child.to));
 			// 解釈でき、許可されず、開きタグである。どれか欠ければ内側は捨てない
-			if (parsed && !parsed.allowed && parsed.kind === 'open') {
+			if (PARSED && !PARSED.allowed && PARSED.kind === 'open') {
 				// タグの前にまだ出していない文字がある
 				if (child.from > pos) {
-					html += emitDecorated(context, pos, Math.min(child.from, rangeTo));
+					html += EmitDecorated(context, pos, Math.min(child.from, RANGE_TO));
 				}
 
-				skipUntilClose = parsed.name;
-				pos            = Math.min(child.to, rangeTo);
+				skipUntilClose = PARSED.name;
+				pos            = Math.min(child.to, RANGE_TO);
 				continue;
 			}
 		}
@@ -1477,31 +1494,31 @@ async function renderCovered(context: ExportContext, node: SyntaxNode, clipFrom:
 		if (SKIP_MARKS.has(child.name)) {
 			// 記号の前にまだ出していない文字がある
 			if (child.from > pos) {
-				html += emitDecorated(context, pos, Math.min(child.from, rangeTo));
+				html += EmitDecorated(context, pos, Math.min(child.from, RANGE_TO));
 			}
 
-			pos = Math.min(child.to, rangeTo);
+			pos = Math.min(child.to, RANGE_TO);
 			continue;
 		}
 
 		// 子の前に、どの子にも属さない文字がある
 		if (child.from > pos) {
-			html += emitDecorated(context, pos, Math.min(child.from, rangeTo));
+			html += EmitDecorated(context, pos, Math.min(child.from, RANGE_TO));
 		}
 
 		// 子が切り出しに収まっている。はみ出す子は切り出して描く
-		if (child.from >= rangeFrom && child.to <= rangeTo) {
-			html += await renderInline(context, child);
+		if (child.from >= RANGE_FROM && child.to <= RANGE_TO) {
+			html += await RenderInline(context, child);
 		} else {
-			html += await renderCovered(context, child, rangeFrom, rangeTo);
+			html += await RenderCovered(context, child, RANGE_FROM, RANGE_TO);
 		}
 
-		pos = Math.min(child.to, rangeTo);
+		pos = Math.min(child.to, RANGE_TO);
 	}
 
 	// 不許可タグの内側ではなく、まだ出していない文字が残っている。片方だけでは足さない
-	if (!skipUntilClose && pos < rangeTo) {
-		html += emitDecorated(context, pos, rangeTo);
+	if (!skipUntilClose && pos < RANGE_TO) {
+		html += EmitDecorated(context, pos, RANGE_TO);
 	}
 
 	return html;
@@ -1513,35 +1530,35 @@ async function renderCovered(context: ExportContext, node: SyntaxNode, clipFrom:
  * @param node - ノード
  * @returns そのインラインの HTML
  */
-async function renderInline(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderInline(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// 斜体
 	if (node.name === 'Emphasis') {
-		return `<em class="cm-md-em">${await renderCovered(context, node)}</em>`;
+		return `<em class="cm-md-em">${await RenderCovered(context, node)}</em>`;
 	}
 
 	// 太字
 	if (node.name === 'StrongEmphasis') {
-		return `<strong class="cm-md-strong">${await renderCovered(context, node)}</strong>`;
+		return `<strong class="cm-md-strong">${await RenderCovered(context, node)}</strong>`;
 	}
 
 	// 打ち消し
 	if (node.name === 'Strikethrough') {
-		return `<s class="cm-md-strike">${await renderCovered(context, node)}</s>`;
+		return `<s class="cm-md-strike">${await RenderCovered(context, node)}</s>`;
 	}
 
 	// ハイライト
 	if (node.name === 'Highlight') {
-		return `<mark class="cm-md-highlight">${await renderCovered(context, node)}</mark>`;
+		return `<mark class="cm-md-highlight">${await RenderCovered(context, node)}</mark>`;
 	}
 
 	// インラインコード。言語指定は中身から除く
 	if (node.name === 'InlineCode') {
-		return renderInlineCode(context, node);
+		return RenderInlineCode(context, node);
 	}
 
 	// リンクか、自動リンクの URL。どちらかならアンカーにする
 	if (node.name === 'Link' || node.name === 'URL') {
-		return renderLink(context, node);
+		return RenderLink(context, node);
 	}
 
 	// Wiki リンク。表示名だけを残す
@@ -1558,36 +1575,36 @@ async function renderInline(context: ExportContext, node: SyntaxNode): Promise<s
 			}
 		});
 		// ページ名の原文。エイリアス記法を含むことがある
-		const raw         = context.state.doc.sliceString(pageFrom, pageTo);
+		const RAW          = context.state.doc.sliceString(pageFrom, pageTo);
 		// 表示名と、隠す接頭辞の長さ。エイリアスが無ければ hideLength は使わない
-		const split       = splitWikiLinkAlias(raw);
+		const SPLIT        = SplitWikiLinkAlias(RAW);
 		// 表示を始める位置。エイリアスが無ければページ名の先頭
-		const visibleFrom = split.alias ? pageFrom + split.hideLength : pageFrom;
-		return `<span class="cm-md-wikilink">${emitDecorated(context, visibleFrom, pageTo)}</span>`;
+		const VISIBLE_FROM = SPLIT.alias ? pageFrom + SPLIT.hideLength : pageFrom;
+		return `<span class="cm-md-wikilink">${EmitDecorated(context, VISIBLE_FROM, pageTo)}</span>`;
 	}
 
 	// 画像か埋め込み画像。どちらかなら解決して img にする
 	if (node.name === 'Image' || node.name === 'WikiEmbed') {
-		return renderImage(context, node);
+		return RenderImage(context, node);
 	}
 
 	// インラインに現れた HTML ブロック。表以外は出さない
 	if (node.name === 'HTMLBlock') {
 		// ブロックの原文
-		const raw = context.state.doc.sliceString(node.from, node.to);
+		const RAW = context.state.doc.sliceString(node.from, node.to);
 		// 表の HTML ではない
-		if (!isHtmlTableBlock(raw)) {
+		if (!IsHtmlTableBlock(RAW)) {
 			return '';
 		}
 
 		// 危険なタグを除いた表。空なら要素も出さない
-		const html = sanitizeHtmlTable(raw);
-		return html ? `<div class="cm-md-table-wrap cm-md-html-table-wrap">${html}</div>` : '';
+		const HTML = SanitizeHtmlTable(RAW);
+		return HTML ? `<div class="cm-md-table-wrap cm-md-html-table-wrap">${HTML}</div>` : '';
 	}
 
 	// 生の HTML タグ。許可したものだけ出す
 	if (node.name === 'HTMLTag') {
-		return renderHtmlTag(context.state.doc.sliceString(node.from, node.to));
+		return RenderHtmlTag(context.state.doc.sliceString(node.from, node.to));
 	}
 
 	// 強制改行
@@ -1602,10 +1619,10 @@ async function renderInline(context: ExportContext, node: SyntaxNode): Promise<s
 
 	// 子を持つ未知のノード。子をたどる
 	if (node.firstChild) {
-		return renderCovered(context, node);
+		return RenderCovered(context, node);
 	}
 
-	return emitDecorated(context, node.from, node.to);
+	return EmitDecorated(context, node.from, node.to);
 }
 
 /**
@@ -1614,16 +1631,16 @@ async function renderInline(context: ExportContext, node: SyntaxNode): Promise<s
  * @param node - InlineCode
  * @returns 言語指定を除いた code 要素
  */
-function renderInlineCode(context: ExportContext, node: SyntaxNode): string {
+function RenderInlineCode(context: ExportContext, node: SyntaxNode): string {
 	// バッククォートを含む原文
-	const raw   = context.state.doc.sliceString(node.from, node.to);
+	const RAW   = context.state.doc.sliceString(node.from, node.to);
 	// 前後のバッククォートを除いた中身。言語指定が残ることがある
-	const inner = raw.replace(/^`+/, '').replace(/`+$/, '');
+	const INNER = RAW.replace(/^`+/, '').replace(/`+$/, '');
 	// 言語とコードの分離。言語指定が無ければ null
-	const split = splitInlineCodeLanguageContent(inner);
+	const SPLIT = SplitInlineCodeLanguageContent(INNER);
 	// 表示するコード。読み込み済みの言語があるときだけ言語部分を除く。それ以外は中身全体
-	const code  = split && getLoadedCodeLanguage(split.language) ? split.code : (split?.code ?? inner);
-	return `<code class="cm-md-code">${escapeHtml(code || inner)}</code>`;
+	const CODE  = SPLIT && GetLoadedCodeLanguage(SPLIT.language) ? SPLIT.code : (SPLIT?.code ?? INNER);
+	return `<code class="cm-md-code">${EscapeHtml(CODE || INNER)}</code>`;
 }
 
 /**
@@ -1632,12 +1649,12 @@ function renderInlineCode(context: ExportContext, node: SyntaxNode): string {
  * @param node - Link / URL
  * @returns アンカーの HTML
  */
-async function renderLink(context: ExportContext, node: SyntaxNode): Promise<string> {
+async function RenderLink(context: ExportContext, node: SyntaxNode): Promise<string> {
 	// 自動リンク。表示も href も同じ原文
 	if (node.name === 'URL') {
 		// リンク先であり表示文字列
-		const href = context.state.doc.sliceString(node.from, node.to);
-		return `<a class="cm-md-link" href="${escapeAttribute(href)}">${escapeHtml(href)}</a>`;
+		const HREF = context.state.doc.sliceString(node.from, node.to);
+		return `<a class="cm-md-link" href="${EscapeAttribute(HREF)}">${EscapeHtml(HREF)}</a>`;
 	}
 
 	// リンク先。URL 子が無ければ空のまま
@@ -1649,8 +1666,8 @@ async function renderLink(context: ExportContext, node: SyntaxNode): Promise<str
 		}
 	});
 	// 表示名。空なら href を表示に使う
-	const label = await renderCovered(context, node);
-	return `<a class="cm-md-link" href="${escapeAttribute(href)}">${label || escapeHtml(href)}</a>`;
+	const LABEL = await RenderCovered(context, node);
+	return `<a class="cm-md-link" href="${EscapeAttribute(href)}">${LABEL || EscapeHtml(href)}</a>`;
 }
 
 /**
@@ -1658,29 +1675,29 @@ async function renderLink(context: ExportContext, node: SyntaxNode): Promise<str
  * @param raw - 生タグ
  * @returns 許可したタグ。それ以外はエスケープした文字
  */
-function renderHtmlTag(raw: string): string {
+function RenderHtmlTag(raw: string): string {
 	// タグの解釈。解釈できなければ出さない
-	const parsed = parseHtmlTag(raw);
+	const PARSED = ParseHtmlTag(raw);
 	// 解釈できない、許可されない、またはタグ名が許可外。どれかなら出さない
-	if (!parsed || !parsed.allowed || !isAllowedHtmlTagName(parsed.name)) {
+	if (!PARSED || !PARSED.allowed || !IsAllowedHtmlTagName(PARSED.name)) {
 		return '';
 	}
 
 	// 閉じタグ。属性は付けない
-	if (parsed.kind === 'close') {
-		return `</${parsed.name}>`;
+	if (PARSED.kind === 'close') {
+		return `</${PARSED.name}>`;
 	}
 
 	// 危険な属性を除いた class と style
-	const sanitized = sanitizeHtmlAttributes(parsed.attributes);
+	const SANITIZED = SanitizeHtmlAttributes(PARSED.attributes);
 	// 属性文字列。style が無ければ class だけ
-	const attrs     = htmlAttributeString(sanitized.className, sanitized.style, `cm-md-html cm-md-html-${parsed.name}`);
+	const ATTRS     = HtmlAttributeString(SANITIZED.className, SANITIZED.style, `cm-md-html cm-md-html-${PARSED.name}`);
 	// 自己閉じ、または閉じタグを持たないタグ。どちらかなら子を待たない
-	if (parsed.kind === 'selfClosing' || VOID_HTML_TAGS.has(parsed.name)) {
-		return `<${parsed.name}${attrs}>`;
+	if (PARSED.kind === 'selfClosing' || VOID_HTML_TAGS.has(PARSED.name)) {
+		return `<${PARSED.name}${ATTRS}>`;
 	}
 
-	return `<${parsed.name}${attrs}>`;
+	return `<${PARSED.name}${ATTRS}>`;
 }
 
 /**
@@ -1690,17 +1707,17 @@ function renderHtmlTag(raw: string): string {
  * @param extraClass - 追加クラス
  * @returns class と style を連結した属性。空なら空文字
  */
-function htmlAttributeString(className: string | undefined, style: string | undefined, extraClass: string): string {
+function HtmlAttributeString(className: string | undefined, style: string | undefined, extraClass: string): string {
 	// 追加クラスと元の class。空のものは除く
-	const classes = [extraClass, className].filter(Boolean).join(' ');
+	const CLASSES = [extraClass, className].filter(Boolean).join(' ');
 	// 必ず出す class 属性
-	const parts   = [` class="${escapeAttribute(classes)}"`];
+	const PARTS   = [` class="${EscapeAttribute(CLASSES)}"`];
 	// style があるときだけ属性を足す
 	if (style) {
-		parts.push(` style="${escapeAttribute(style)}"`);
+		PARTS.push(` style="${EscapeAttribute(style)}"`);
 	}
 
-	return parts.join('');
+	return PARTS.join('');
 }
 
 /**
@@ -1709,29 +1726,29 @@ function htmlAttributeString(className: string | undefined, style: string | unde
  * @param languageName - 言語
  * @returns 色クラスを付けた code の中身
  */
-function highlightCodeHtml(code: string, languageName: string): string {
+function HighlightCodeHtml(code: string, languageName: string): string {
 	// 空のコード。span も出さない
 	if (!code) {
 		return '';
 	}
 
 	// ハイライトする言語。名前が無い、または未読込で読めなければ null
-	const language = languageName ? (getLoadedCodeLanguage(languageName) ?? requestCodeLanguage(languageName)) : null;
+	const LANGUAGE = languageName ? (GetLoadedCodeLanguage(languageName) ?? RequestCodeLanguage(languageName)) : null;
 	// 言語が無い。色は付けずエスケープだけ
-	if (!language) {
-		return escapeHtml(code);
+	if (!LANGUAGE) {
+		return EscapeHtml(code);
 	}
 
 	try {
 		// コードの構文木
-		const tree                                                           = language.parser.parse(code);
+		const TREE                                                           = LANGUAGE.parser.parse(code);
 		// 色を付ける範囲。ハイライトが無ければ空
-		const ranges: Array<{ from: number; to: number; className: string }> = [];
-		highlightTree(tree, exportCodeHighlighter, (from, to, className) => {
+		const RANGES: Array<{ from: number; to: number; className: string }> = [];
+		highlightTree(TREE, EXPORT_CODE_HIGHLIGHTER, (from, to, className) => {
 			// 幅があり、かつクラスがある。どちらか欠ければ色を付けない
 			if (from < to && className) {
 				// 1 トークンの色範囲
-				ranges.push({
+				RANGES.push({
 					// トークンの開始
 					from,
 					// トークンの終了
@@ -1742,15 +1759,15 @@ function highlightCodeHtml(code: string, languageName: string): string {
 			}
 		});
 		// 構文木から色が取れなかった。別の収集へ回す
-		if (ranges.length === 0) {
+		if (RANGES.length === 0) {
 			// 予備の色範囲。これも空ならエスケープだけ
-			const fallback = collectCodeHighlightRanges(code, language);
-			return fallback.length > 0 ? emitHighlighted(code, fallback) : escapeHtml(code);
+			const FALLBACK = CollectCodeHighlightRanges(code, LANGUAGE);
+			return FALLBACK.length > 0 ? EmitHighlighted(code, FALLBACK) : EscapeHtml(code);
 		}
 
-		return emitHighlighted(code, ranges);
+		return EmitHighlighted(code, RANGES);
 	} catch {
-		return escapeHtml(code);
+		return EscapeHtml(code);
 	}
 }
 
@@ -1760,24 +1777,24 @@ function highlightCodeHtml(code: string, languageName: string): string {
  * @param ranges - 範囲
  * @returns 範囲ごとの span を連結した HTML
  */
-function emitHighlighted(code: string, ranges: Array<{ from: number; to: number; className: string }>): string {
+function EmitHighlighted(code: string, ranges: Array<{ from: number; to: number; className: string }>): string {
 	// 連結中の HTML
 	let html   = '';
 	// 次に色なしで出す位置。範囲のあいだを埋める
 	let cursor = 0;
-	for (const range of ranges) {
+	for (const RANGE of ranges) {
 		// 色範囲の前に、色が付かない文字がある
-		if (range.from > cursor) {
-			html += escapeHtml(code.slice(cursor, range.from));
+		if (RANGE.from > cursor) {
+			html += EscapeHtml(code.slice(cursor, RANGE.from));
 		}
 
-		html  += `<span class="${escapeAttribute(range.className)}">${escapeHtml(code.slice(range.from, range.to))}</span>`;
-		cursor = range.to;
+		html  += `<span class="${EscapeAttribute(RANGE.className)}">${EscapeHtml(code.slice(RANGE.from, RANGE.to))}</span>`;
+		cursor = RANGE.to;
 	}
 
 	// 最後の色範囲より後に文字が残っている
 	if (cursor < code.length) {
-		html += escapeHtml(code.slice(cursor));
+		html += EscapeHtml(code.slice(cursor));
 	}
 
 	return html;
@@ -1790,13 +1807,13 @@ function emitHighlighted(code: string, ranges: Array<{ from: number; to: number;
  * @param to - 終了
  * @returns 装飾クラスを付けた HTML
  */
-function emitDecorated(context: ExportContext, from: number, to: number): string {
+function EmitDecorated(context: ExportContext, from: number, to: number): string {
 	// 範囲が空、または逆順
 	if (from >= to) {
 		return '';
 	}
 
-	return decorateSlice(context.state.doc.sliceString(from, to), from, context.decorationRanges);
+	return DecorateSlice(context.state.doc.sliceString(from, to), from, context.decorationRanges);
 }
 
 /**
@@ -1805,8 +1822,8 @@ function emitDecorated(context: ExportContext, from: number, to: number): string
  * @param rules - ルール
  * @returns 装飾を反映した HTML
  */
-export function decorateText(text: string, rules: CompiledCustomDecorationRule[]): string {
-	return decorateSlice(text, 0, collectCustomDecorationRangesFromText(text, rules, 0));
+export function DecorateText(text: string, rules: CompiledCustomDecorationRule[]): string {
+	return DecorateSlice(text, 0, CollectCustomDecorationRangesFromText(text, rules, 0));
 }
 
 /**
@@ -1816,7 +1833,7 @@ export function decorateText(text: string, rules: CompiledCustomDecorationRule[]
  * @param ranges - 装飾範囲
  * @returns スライス上の装飾を反映した HTML
  */
-function decorateSlice(text: string, origin: number, ranges: CustomDecorationRange[]): string {
+function DecorateSlice(text: string, origin: number, ranges: CustomDecorationRange[]): string {
 	// スライスが空
 	if (!text) {
 		return '';
@@ -1824,98 +1841,100 @@ function decorateSlice(text: string, origin: number, ranges: CustomDecorationRan
 
 	// この範囲に掛かる装飾が無い。エスケープだけする
 	if (ranges.length === 0) {
-		return escapeInlineHtml(text);
+		return EscapeInlineHtml(text);
 	}
 
+	/** 出さない区切り記号の範囲（始まりと終わり） */
 	type HideSpan = [number, number];
+	/** 装飾の範囲と付けるクラス */
 	type MarkSpan = { from: number; to: number; cssClass: string };
 	// スライスの終端。文書上の絶対位置
-	const end                = origin + text.length;
+	const END                = origin + text.length;
 	// 出さない区切り記号の範囲。無ければ空
-	const hidden: HideSpan[] = [];
+	const HIDDEN: HideSpan[] = [];
 	// スライスに掛かる装飾。掛かるものが無ければ空
-	const marks: MarkSpan[]  = [];
+	const MARKS: MarkSpan[]  = [];
 
-	for (const range of ranges) {
+	for (const RANGE of ranges) {
 		// 幅があり、終端がスライスより後で、開始がスライス終端より前。どれか欠ければこのスライスには掛からない
-		if (range.from < range.to && range.to > origin && range.from < end) {
+		if (RANGE.from < RANGE.to && RANGE.to > origin && RANGE.from < END) {
 			// このスライスに掛ける装飾
-			marks.push({
+			MARKS.push({
 				// 装飾の開始。文書上の位置
-				from: range.from,
+				from: RANGE.from,
 				// 装飾の終了。文書上の位置
-				to: range.to,
+				to: RANGE.to,
 				// 付けるクラス
-				cssClass: range.cssClass
+				cssClass: RANGE.cssClass
 			});
 		}
 
 		// 区切り記号を隠す装飾
-		if (range.hideDelimiters) {
+		if (RANGE.hideDelimiters) {
 			// 開始側の区切りが、本文より前にある
-			if (range.fullFrom < range.from) {
-				hidden.push([range.fullFrom, range.from]);
+			if (RANGE.fullFrom < RANGE.from) {
+				HIDDEN.push([RANGE.fullFrom, RANGE.from]);
 			}
 
 			// 終了側の区切りが、本文より後にある
-			if (range.to < range.fullTo) {
-				hidden.push([range.to, range.fullTo]);
+			if (RANGE.to < RANGE.fullTo) {
+				HIDDEN.push([RANGE.to, RANGE.fullTo]);
 			}
 		}
 	}
 
 	// 隠す区切りも、掛ける装飾も無い。両方空のときだけエスケープだけで終える
-	if (hidden.length === 0 && marks.length === 0) {
-		return escapeInlineHtml(text);
+	if (HIDDEN.length === 0 && MARKS.length === 0) {
+		return EscapeInlineHtml(text);
 	}
 
 	// 色や非表示が切り替わる位置。両端は必ず含む
-	const points = new Set<number>([origin, end]);
-	for (const [hideFrom, hideTo] of hidden) {
+	const POINTS = new Set<number>([origin, END]);
+	for (const [HIDE_FROM, HIDE_TO] of HIDDEN) {
 		// 隠す範囲がスライスに掛かる。終端が開始以前、または開始がスライス終端以降なら掛けない
-		if (hideTo > origin && hideFrom < end) {
-			points.add(Math.max(hideFrom, origin));
-			points.add(Math.min(hideTo, end));
+		if (HIDE_TO > origin && HIDE_FROM < END) {
+			POINTS.add(Math.max(HIDE_FROM, origin));
+			POINTS.add(Math.min(HIDE_TO, END));
 		}
 	}
 
-	for (const mark of marks) {
-		points.add(Math.max(mark.from, origin));
-		points.add(Math.min(mark.to, end));
+	for (const MARK of MARKS) {
+		POINTS.add(Math.max(MARK.from, origin));
+		POINTS.add(Math.min(MARK.to, END));
 	}
 
 	// 左から並べた区切り位置
-	const sorted = [...points].sort((left, right) => left - right);
+	const SORTED = [...POINTS].sort((left, right) => left - right);
 	// 連結中の HTML
 	let html     = '';
-	for (let index = 0; index < sorted.length - 1; index += 1) {
+	for (let index = 0; index < SORTED.length - 1; index += 1) {
 		// この断片の開始。欠けるときはスライス先頭
-		const from = sorted[index] ?? origin;
+		const FROM = SORTED[index] ?? origin;
 		// この断片の終了。欠けるときはスライス終端
-		const to   = sorted[index + 1] ?? end;
+		const TO   = SORTED[index + 1] ?? END;
 		// 幅が無い断片
-		if (from >= to) {
+		if (FROM >= TO) {
 			continue;
 		}
 
 		// 区切り記号として隠す範囲に、この断片が丸ごと入っている
-		if (hidden.some(([hideFrom, hideTo]) => hideFrom <= from && to <= hideTo)) {
+		if (HIDDEN.some(([hideFrom, hideTo]) => hideFrom <= FROM && TO <= hideTo)) {
 			continue;
 		}
 
 		// この断片の HTML。あとから span で包む
-		let chunk               = escapeInlineHtml(text.slice(from - origin, to - origin));
+		let chunk               = EscapeInlineHtml(text.slice(FROM - origin, TO - origin));
 		// この断片に掛かるクラス。同じクラスは重ねない
-		const classes: string[] = [];
-		for (const mark of marks) {
+		const CLASSES: string[] = [];
+		for (const MARK of MARKS) {
 			// 装飾が断片を覆い、かつ同じクラスをまだ付けていない。どちらか欠ければ足さない
-			if (mark.from <= from && to <= mark.to && !classes.includes(mark.cssClass)) {
-				classes.push(mark.cssClass);
+			if (MARK.from <= FROM && TO <= MARK.to && !CLASSES.includes(MARK.cssClass)) {
+				CLASSES.push(MARK.cssClass);
 			}
 		}
 
-		for (const cssClass of classes) {
-			chunk = `<span class="${escapeAttribute(cssClass)}">${chunk}</span>`;
+		for (const CSS_CLASS of CLASSES) {
+			chunk = `<span class="${EscapeAttribute(CSS_CLASS)}">${chunk}</span>`;
 		}
 
 		html += chunk;
@@ -1929,6 +1948,6 @@ function decorateSlice(text: string, origin: number, ranges: CustomDecorationRan
  * @param svg - SVG
  * @returns svg 要素があり、script を含まなければ true
  */
-function isSafeSvg(svg: string): boolean {
+function IsSafeSvg(svg: string): boolean {
 	return /<svg[\s>]/i.test(svg) && !/<script/i.test(svg);
 }

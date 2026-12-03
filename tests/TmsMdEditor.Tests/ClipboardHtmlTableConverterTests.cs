@@ -22,9 +22,9 @@ public class ClipboardHtmlTableConverterTests
 	public void ExtractFragment_reads_cf_html_offsets()
 	{
 		// 仮の10桁オフセットを持つ CF_HTML ヘッダ。後で断片の文字位置へ置き換える
-		const string prefix = "Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000200\r\nStartFragment:0000000141\r\nEndFragment:0000000180\r\n";
+		const string PREFIX = "Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000200\r\nStartFragment:0000000141\r\nEndFragment:0000000180\r\n";
 		// ヘッダと、断片マーカーを含む HTML。オフセットはまだ仮の値
-		string html          = prefix + "<html><body><!--StartFragment--><table><tr><td>A</td></tr></table><!--EndFragment--></body></html>";
+		string html          = PREFIX + "<html><body><!--StartFragment--><table><tr><td>A</td></tr></table><!--EndFragment--></body></html>";
 		// StartFragment コメントの直後。単位は文字位置で、この ASCII 文書ではバイト位置と一致する
 		int start            = html.IndexOf("<!--StartFragment-->", StringComparison.Ordinal) + "<!--StartFragment-->".Length;
 		// EndFragment コメントの直前。単位は文字位置
@@ -59,10 +59,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_uses_empty_header_and_data_rows()
 	{
 		// 見出しセルの無い1行。空ヘッダの下へデータとして出る
-		const string html = "<table><tr><td>ユイ(クリスマス)</td><td>クリユイ</td><td>火</td></tr></table>";
+		const string HTML = "<table><tr><td>ユイ(クリスマス)</td><td>クリユイ</td><td>火</td></tr></table>";
 
 		// 画像解決は常に null。表の文字だけを変換する
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"|   |   |   |\n|---|---|---|\n|ユイ(クリスマス)|クリユイ|火|",
@@ -76,10 +76,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_emits_colspan_attribute()
 	{
 		// colspan で3列を占める見出しと、その下のデータ行
-		const string html = "<table><tbody><tr><th colspan=\"3\">新キャラ</th></tr><tr><td>A</td><td>B</td><td>C</td></tr></tbody></table>";
+		const string HTML = "<table><tbody><tr><th colspan=\"3\">新キャラ</th></tr><tr><td>A</td><td>B</td><td>C</td></tr></tbody></table>";
 
 		// 画像解決は常に null。結合で埋まるセルは空になる
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"|   |   |   |\n|---|---|---|\n|新キャラ{colspan=3}|||\n|A|B|C|",
@@ -93,10 +93,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_emits_align_and_valign_attributes()
 	{
 		// align と valign を属性で指定したセルと、指定の無い隣のセル
-		const string html = "<table><tr><td align=\"right\" valign=\"middle\">100</td><td>左</td></tr></table>";
+		const string HTML = "<table><tr><td align=\"right\" valign=\"middle\">100</td><td>左</td></tr></table>";
 
 		// 画像解決は常に null。配置属性だけを残す
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"|   |   |\n|---|---|\n|100{align=right valign=middle}|左|",
@@ -110,10 +110,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_reads_inline_style_alignment()
 	{
 		// インラインスタイルで中央下を指定した1セル
-		const string html = "<table><tr><td style=\"text-align:center; vertical-align:bottom\">A</td></tr></table>";
+		const string HTML = "<table><tr><td style=\"text-align:center; vertical-align:bottom\">A</td></tr></table>";
 
 		// 画像解決は常に null。スタイルの配置だけを属性にする
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal("|   |\n|---|\n|A{align=center valign=bottom}|", markdown);
 	}
@@ -125,7 +125,7 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_reads_excel_class_alignment()
 	{
 		// 引用符ありと無しの Excel クラスで配置を指定した2セル
-		const string html = """
+		const string HTML = """
 			<html><head><style>
 			.xl65 { text-align:center; vertical-align:middle; }
 			.xl66 { text-align:right; }
@@ -135,7 +135,7 @@ public class ClipboardHtmlTableConverterTests
 			""";
 
 		// 画像解決は常に null。クラスの配置をセル属性にする
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"|   |   |\n|---|---|\n|A{align=center valign=middle}|B{align=right}|",
@@ -149,10 +149,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_omits_default_left_top_alignment()
 	{
 		// 左上と justify は既定扱いで属性に出さない1セル
-		const string html = "<table><tr><td align=\"left\" valign=\"top\" style=\"text-align:justify\">A</td></tr></table>";
+		const string HTML = "<table><tr><td align=\"left\" valign=\"top\" style=\"text-align:justify\">A</td></tr></table>";
 
 		// 画像解決は常に null。既定配置は属性に残らない
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal("|   |\n|---|\n|A|", markdown);
 	}
@@ -164,10 +164,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_emits_rowspan_and_fills_occupied_cells()
 	{
 		// 2行にまたがる rowspan と、次の行で塞がるセル
-		const string html = "<table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table>";
+		const string HTML = "<table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table>";
 
 		// 画像解決は常に null。塞がったセルは空になる
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"|   |   |\n|---|---|\n|A{rowspan=2}|B|\n||C|",
@@ -181,7 +181,7 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_inserts_resolved_images_and_keeps_text()
 	{
 		// data-original の画像と、同じセルの文字を含む1セル
-		const string html = """
+		const string HTML = """
 			<table><tr><td>
 			<img data-original="https://example.com/a.png" src="placeholder.gif" alt="ヴルム">
 			ヴルム(ヴァールムドラッペ)
@@ -190,7 +190,7 @@ public class ClipboardHtmlTableConverterTests
 
 		// a.png だけをウィキリンクにし、それ以外の src は null のまま残す変換結果
 		string markdown = ClipboardHtmlTableConverter.ToMarkdown(
-			html,
+			HTML,
 			static src => src.Contains("a.png", StringComparison.Ordinal) ? "![[C:\\shots\\a.png]]" : null);
 
 		Assert.Contains("![[C:\\shots\\a.png]]<br>ヴルム(ヴァールムドラッペ)", markdown, StringComparison.Ordinal);
@@ -203,10 +203,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_keeps_surrounding_text_and_multiple_tables()
 	{
 		// 表の前後に文字があり、表が2つある HTML
-		const string html = "<p>前</p><table><tr><td>1</td></tr></table><p>中</p><table><tr><td>2</td></tr></table>";
+		const string HTML = "<p>前</p><table><tr><td>1</td></tr></table><p>中</p><table><tr><td>2</td></tr></table>";
 
 		// 画像解決は常に null。前後の文字と2つの表を残す
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Equal(
 			"前\n\n|   |\n|---|\n|1|\n\n中\n\n|   |\n|---|\n|2|",
@@ -220,10 +220,10 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_escapes_pipes_in_cells()
 	{
 		// セル内に縦棒を1つ含む1セル
-		const string html = "<table><tr><td>A|B</td></tr></table>";
+		const string HTML = "<table><tr><td>A|B</td></tr></table>";
 
 		// 画像解決は常に null。縦棒はエスケープされる
-		string markdown = ClipboardHtmlTableConverter.ToMarkdown(html, static _ => null);
+		string markdown = ClipboardHtmlTableConverter.ToMarkdown(HTML, static _ => null);
 
 		Assert.Contains("|A\\|B|", markdown, StringComparison.Ordinal);
 	}
@@ -264,14 +264,14 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_wraps_excel_fragment_that_is_only_rows()
 	{
 		// 表タグの無い行だけ。文書側で table に包まれる
-		const string rows = "<tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr>";
+		const string ROWS = "<tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr>";
 		// Excel の ProgId を持つ文書。行断片だけでは表タグが無い
 		string document =
 			"<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head><meta name=ProgId content=Excel.Sheet></head><body>"
-			+ rows
+			+ ROWS
 			+ "</body></html>";
 		// 行の範囲だけを断片にした CF_HTML。表タグは断片の外にある
-		string cfHtml = BuildCfHtml(document, rows);
+		string cfHtml = BuildCfHtml(document, ROWS);
 
 		Assert.True(ClipboardHtmlTableConverter.ContainsTable(cfHtml));
 		Assert.True(ClipboardHtmlTableConverter.LooksLikeExcelHtml(cfHtml));
@@ -287,11 +287,11 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_uses_document_table_when_fragment_omits_it()
 	{
 		// 表タグの無い行だけ
-		const string rows = "<tr><td>一</td><td>二</td></tr>";
+		const string ROWS = "<tr><td>一</td><td>二</td></tr>";
 		// 行を table で包んだ文書。断片には表タグが無い
-		string document = "<html><body><table>" + rows + "</table></body></html>";
+		string document = "<html><body><table>" + ROWS + "</table></body></html>";
 		// 行の範囲だけを断片にした CF_HTML
-		string cfHtml   = BuildCfHtml(document, rows);
+		string cfHtml   = BuildCfHtml(document, ROWS);
 
 		Assert.Equal(
 			"|   |   |\n|---|---|\n|一|二|",
@@ -305,11 +305,11 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_keeps_table_when_cell_has_self_closing_img()
 	{
 		// 自己終了の img だけを含む1セル
-		const string html = """<table><tr><td><img src="https://example.com/a.png"/></td></tr></table>""";
+		const string HTML = """<table><tr><td><img src="https://example.com/a.png"/></td></tr></table>""";
 
 		// a.png をウィキリンクにした変換結果。表は空にしない
 		string markdown = ClipboardHtmlTableConverter.ToMarkdown(
-			html,
+			HTML,
 			static src => src.Contains("a.png", StringComparison.Ordinal) ? "![[C:\\shots\\a.png]]" : null);
 
 		Assert.Equal("|   |\n|---|\n|![[C:\\shots\\a.png]]|", markdown);
@@ -322,7 +322,7 @@ public class ClipboardHtmlTableConverterTests
 	public void ToMarkdown_reads_excel_vml_imagedata()
 	{
 		// VML の imagedata と、同じセルの文字を含む1セル
-		const string html = """
+		const string HTML = """
 			<table><tr><td>
 			<v:shape><v:imagedata src="file:///C:/tmp/a.png" o:title=""/></v:shape>
 			名前
@@ -331,7 +331,7 @@ public class ClipboardHtmlTableConverterTests
 
 		// a.png をウィキリンクにし、同じセルの文字を br で残す変換結果
 		string markdown = ClipboardHtmlTableConverter.ToMarkdown(
-			html,
+			HTML,
 			static src => src.Contains("a.png", StringComparison.Ordinal) ? "![[C:\\shots\\a.png]]" : null);
 
 		Assert.Contains("![[C:\\shots\\a.png]]<br>名前", markdown, StringComparison.Ordinal);
@@ -404,10 +404,10 @@ public class ClipboardHtmlTableConverterTests
 	private static string BuildCfHtml(string document, int fragmentStart, int fragmentEnd)
 	{
 		// 10桁ゼロの仮オフセットを持つヘッダ。後でバイト位置へ置き換える
-		const string header =
+		const string HEADER =
 			"Version:0.9\r\nStartHTML:0000000000\r\nEndHTML:0000000000\r\nStartFragment:0000000000\r\nEndFragment:0000000000\r\n";
 		// ヘッダの UTF-8 バイト数。StartHTML はこの値
-		int headerBytes    = Encoding.UTF8.GetByteCount(header);
+		int headerBytes    = Encoding.UTF8.GetByteCount(HEADER);
 		// 文書の開始。ヘッダ長と一致する
 		int startHtml      = headerBytes;
 		// 文書の終端。ヘッダと文書のバイト数の和
@@ -417,7 +417,7 @@ public class ClipboardHtmlTableConverterTests
 		// 断片終端のバイト位置。終端の文字は含まない
 		int endFragment    = headerBytes + Encoding.UTF8.GetByteCount(document[..fragmentEnd]);
 		// 仮のゼロを実測の10桁へ置き換えたヘッダ。文書はまだ連結していない
-		string patchedHeader = header
+		string patchedHeader = HEADER
 			.Replace("StartHTML:0000000000", $"StartHTML:{startHtml:D10}", StringComparison.Ordinal)
 			.Replace("EndHTML:0000000000", $"EndHTML:{endHtml:D10}", StringComparison.Ordinal)
 			.Replace("StartFragment:0000000000", $"StartFragment:{startFragment:D10}", StringComparison.Ordinal)

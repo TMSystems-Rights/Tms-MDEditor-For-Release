@@ -3,14 +3,14 @@
  * 設定ファイルの場所はブリッジに任せ、このモジュールは入力と表示を持つ
  * @file
  */
-import { BRIDGE_METHOD, invokeBridge } from '../bridge';
-import { isCssHexColor, toColorInputValue } from '../app/imageBorder';
+import { BRIDGE_METHOD, InvokeBridge } from '../bridge';
+import { IsCssHexColor, ToColorInputValue } from '../app/imageBorder';
 import type { AppSettings, ConfigGetResponse, ContextMenuSettings, CustomDecorationRule, CssSnippetsResponse, DataDirInfo, KeybindingsSettings, ListNumberingSettings, MigrateDataDirResponse, PickFolderResult, SaveConfigResponse } from '../types/app';
-import { formatListNumberLabel, LIST_NUMBER_ENCLOSURE_OPTIONS, LIST_NUMBER_KIND_OPTIONS, LIST_NUMBERING_LEVEL_KEYS, resolveListNumbering } from '../livePreview/orderedListLabels';
-import { findShortcutConflicts, isKnownWindowsReservedShortcut, shortcutFromKeyboardEvent } from '../utils/keybindings';
-import { createNewCustomDecorationRule, normalizeCustomDecorationRules, validateCustomDecorationRules } from './customDecorationRules';
-import { getCssSnippetsReloadStatus } from './cssSnippets';
-import { CONTEXT_MENU_ITEM_LABELS, createDefaultContextMenuSettings, isContextMenuSeparator, moveContextMenuItem, normalizeContextMenuSettings, type ContextMenuKind } from './contextMenuSettings';
+import { FormatListNumberLabel, LIST_NUMBER_ENCLOSURE_OPTIONS, LIST_NUMBER_KIND_OPTIONS, LIST_NUMBERING_LEVEL_KEYS, ResolveListNumbering } from '../livePreview/orderedListLabels';
+import { FindShortcutConflicts, IsKnownWindowsReservedShortcut, ShortcutFromKeyboardEvent } from '../utils/keybindings';
+import { CreateNewCustomDecorationRule, NormalizeCustomDecorationRules, ValidateCustomDecorationRules } from './customDecorationRules';
+import { GetCssSnippetsReloadStatus } from './cssSnippets';
+import { CONTEXT_MENU_ITEM_LABELS, CreateDefaultContextMenuSettings, IsContextMenuSeparator, MoveContextMenuItem, NormalizeContextMenuSettings, type ContextMenuKind } from './contextMenuSettings';
 
 /**
  * 設定ダイアログを開くときに渡す現在値と、保存後の反映先
@@ -33,17 +33,17 @@ type SettingsModalOptions = {
 	 * 設定の保存に成功したとき、新しい設定を画面へ渡す
 	 * @param settings - 保存後の画面設定
 	 */
-	onSettingsApplied: (settings: AppSettings) => void;
+	OnSettingsApplied: (settings: AppSettings) => void;
 	/**
 	 * 装飾ルールの保存に成功したとき、新しいルールを画面へ渡す
 	 * @param rules - 保存後のルール。無効なものも含む
 	 */
-	onCustomDecorationsApplied: (rules: CustomDecorationRule[]) => void;
+	OnCustomDecorationsApplied: (rules: CustomDecorationRule[]) => void;
 	/**
 	 * スニペットの読み直しに成功したとき、一覧を画面へ渡す
 	 * @param response - 読み直したスニペット
 	 */
-	onCssSnippetsApplied: (response: CssSnippetsResponse) => void;
+	OnCssSnippetsApplied: (response: CssSnippetsResponse) => void;
 };
 
 /** 設定の 1 入力。テキスト、数値、チェック、選択のいずれか */
@@ -126,28 +126,28 @@ export class SettingsModal {
 	private dataDirInfo: DataDirInfo;
 
 	/** ポータブル起動か。true のときはデータディレクトリを動かせない */
-	private readonly isPortable: boolean;
+	private readonly IS_PORTABLE: boolean;
 
 	/** 最新のスニペット一覧。再読込で置き換わる */
 	private cssSnippets: CssSnippetsResponse;
 
 	/** 添付フォルダが空のときに入力へ示す既定パス。不明なら空文字 */
-	private readonly defaultAttachmentFolder: string;
+	private readonly DEFAULT_ATTACHMENT_FOLDER: string;
 
 	/** 開いたときに渡された設定と、保存後のコールバック */
-	private readonly options: SettingsModalOptions;
+	private readonly OPTIONS: SettingsModalOptions;
 
 	/** ダイアログの背面。閉じると文書から外す */
-	private readonly backdrop: HTMLDivElement;
+	private readonly BACKDROP: HTMLDivElement;
 
 	/** ダイアログ本体。再描画のたびに中身を空にする */
-	private readonly content: HTMLDivElement;
+	private readonly CONTENT: HTMLDivElement;
 
 	/** 保存結果を出す状態行 */
-	private readonly status: HTMLParagraphElement;
+	private readonly STATUS: HTMLParagraphElement;
 
 	/** いま画面にある入力と設定キー。再描画で作り直す */
-	private readonly bindings: ControlBinding[] = [];
+	private readonly BINDINGS: ControlBinding[] = [];
 
 	/** スニペットのチェック一覧。描画前は null */
 	private snippetsList: HTMLDivElement | null = null;
@@ -177,10 +177,10 @@ export class SettingsModal {
 	private decorationAddButton: HTMLButtonElement | null = null;
 
 	/** メニュー種別から、その項目一覧の要素 */
-	private readonly contextMenuLists = new Map<ContextMenuKind, HTMLDivElement>();
+	private readonly CONTEXT_MENU_LISTS = new Map<ContextMenuKind, HTMLDivElement>();
 
 	/** 採番ルールの見本を、保持している設定値で書き直す関数。描き直すたびに空から積み直す */
-	private readonly listNumberingSampleUpdaters: Array<() => void> = [];
+	private readonly LIST_NUMBERING_SAMPLE_UPDATERS: Array<() => void> = [];
 
 	/**
 	 * 設定ダイアログの要素を作り、渡された設定は複製して持つ
@@ -189,45 +189,45 @@ export class SettingsModal {
 	 */
 	public constructor(options: SettingsModalOptions) {
 		// 編集途中のUI操作で呼び出し元の設定オブジェクトを書き換えないよう、可変部分を複製して保持する
-		this.options                 = options;
-		this.settings                = { ...options.settings, contextMenu: normalizeContextMenuSettings(options.settings.contextMenu) };
-		this.customDecorations       = options.customDecorations.map((rule) => ({ ...rule }));
-		this.dataDirInfo             = options.dataDirInfo;
-		this.isPortable              = options.isPortable === true || options.dataDirInfo.isPortable === true;
-		this.cssSnippets             = options.cssSnippets;
-		this.defaultAttachmentFolder = options.defaultAttachmentFolder ?? '';
-		this.backdrop                = document.createElement('div');
-		this.content                 = document.createElement('div');
-		this.status                  = document.createElement('p');
+		this.OPTIONS                   = options;
+		this.settings                  = { ...options.settings, contextMenu: NormalizeContextMenuSettings(options.settings.contextMenu) };
+		this.customDecorations         = options.customDecorations.map((rule) => ({ ...rule }));
+		this.dataDirInfo               = options.dataDirInfo;
+		this.IS_PORTABLE               = options.isPortable === true || options.dataDirInfo.isPortable === true;
+		this.cssSnippets               = options.cssSnippets;
+		this.DEFAULT_ATTACHMENT_FOLDER = options.defaultAttachmentFolder ?? '';
+		this.BACKDROP                  = document.createElement('div');
+		this.CONTENT                   = document.createElement('div');
+		this.STATUS                    = document.createElement('p');
 
-		this.backdrop.className = 'tms-mde-dialog-backdrop tms-mde-settings-backdrop';
+		this.BACKDROP.className = 'tms-mde-dialog-backdrop tms-mde-settings-backdrop';
 		// Escape でダイアログを閉じる。他のキーは入力のままにする
-		this.backdrop.addEventListener('keydown', (event) => {
+		this.BACKDROP.addEventListener('keydown', (event) => {
 			// Escape のときだけ閉じる。入力中の文字キーでは閉じない
 			if (event.key === 'Escape') {
 				event.preventDefault();
-				this.close();
+				this.Close();
 			}
 		});
 
-		this.content.className = 'tms-mde-settings-dialog';
-		this.content.setAttribute('role', 'dialog');
-		this.content.setAttribute('aria-modal', 'true');
-		this.content.setAttribute('aria-labelledby', 'tmsMdeSettingsTitle');
+		this.CONTENT.className = 'tms-mde-settings-dialog';
+		this.CONTENT.setAttribute('role', 'dialog');
+		this.CONTENT.setAttribute('aria-modal', 'true');
+		this.CONTENT.setAttribute('aria-labelledby', 'tmsMdeSettingsTitle');
 
-		this.status.className = 'tms-mde-settings-status';
-		this.status.setAttribute('role', 'status');
+		this.STATUS.className = 'tms-mde-settings-status';
+		this.STATUS.setAttribute('role', 'status');
 	}
 
 	/**
 	 * ダイアログを描いて文書へ出す
 	 * 最初のナビ項目へフォーカスする
 	 */
-	public open(): void {
-		this.render();
-		this.backdrop.appendChild(this.content);
-		document.body.appendChild(this.backdrop);
-		this.content.querySelector<HTMLButtonElement>('.tms-mde-settings-nav-button')?.focus();
+	public Open(): void {
+		this.Render();
+		this.BACKDROP.appendChild(this.CONTENT);
+		document.body.appendChild(this.BACKDROP);
+		this.CONTENT.querySelector<HTMLButtonElement>('.tms-mde-settings-nav-button')?.focus();
 	}
 
 	// ----------------------------------------------
@@ -238,71 +238,71 @@ export class SettingsModal {
 	 * ダイアログの中身を空にして、各セクションを描き直す
 	 * データディレクトリ変更後も、古い入力の参照を残さない
 	 */
-	private render(): void {
+	private Render(): void {
 		// dataDir変更後などの再構築でも古いDOM参照を使わないよう、バインド情報から作り直す
-		this.content.innerHTML = '';
-		this.bindings.length   = 0;
-		this.contextMenuLists.clear();
-		this.listNumberingSampleUpdaters.length = 0;
+		this.CONTENT.innerHTML = '';
+		this.BINDINGS.length   = 0;
+		this.CONTEXT_MENU_LISTS.clear();
+		this.LIST_NUMBERING_SAMPLE_UPDATERS.length = 0;
 
 		// タイトルと閉じるボタンを置くヘッダー
-		const header     = document.createElement('header');
-		header.className = 'tms-mde-settings-header';
+		const HEADER     = document.createElement('header');
+		HEADER.className = 'tms-mde-settings-header';
 
 		// ダイアログの名前。aria-labelledby がこの id を指す
-		const title       = document.createElement('h2');
-		title.id          = 'tmsMdeSettingsTitle';
-		title.textContent = '設定';
+		const TITLE       = document.createElement('h2');
+		TITLE.id          = 'tmsMdeSettingsTitle';
+		TITLE.textContent = '設定';
 
 		// ダイアログを閉じるボタン。保存はしない
-		const closeButton       = document.createElement('button');
-		closeButton.type        = 'button';
-		closeButton.className   = 'tms-mde-settings-close';
-		closeButton.textContent = '閉じる';
+		const CLOSE_BUTTON       = document.createElement('button');
+		CLOSE_BUTTON.type        = 'button';
+		CLOSE_BUTTON.className   = 'tms-mde-settings-close';
+		CLOSE_BUTTON.textContent = '閉じる';
 		// クリックでダイアログを閉じる。未保存の入力はその場の値のまま残る
-		closeButton.addEventListener('click', () => this.close());
-		header.append(title, closeButton);
+		CLOSE_BUTTON.addEventListener('click', () => this.Close());
+		HEADER.append(TITLE, CLOSE_BUTTON);
 
 		// 左のナビと右の節を横に並べる領域
-		const layout         = document.createElement('div');
-		layout.className     = 'tms-mde-settings-layout';
+		const LAYOUT         = document.createElement('div');
+		LAYOUT.className     = 'tms-mde-settings-layout';
 		// 節を切り替えるボタンの並び
-		const navigation     = document.createElement('nav');
-		navigation.className = 'tms-mde-settings-navigation';
-		navigation.setAttribute('aria-label', '設定分類');
+		const NAVIGATION     = document.createElement('nav');
+		NAVIGATION.className = 'tms-mde-settings-navigation';
+		NAVIGATION.setAttribute('aria-label', '設定分類');
 		// 各節の本体。一度に表示するのは一つ
-		const sections     = document.createElement('div');
-		sections.className = 'tms-mde-settings-sections';
+		const SECTIONS     = document.createElement('div');
+		SECTIONS.className = 'tms-mde-settings-sections';
 
 		// ナビゲーションと対応セクションを同時に登録し、data-sectionを切替キーとして共有する
-		this.addSection(navigation, sections, 'appearance', '外観', (section) => this.renderAppearance(section));
-		this.addSection(navigation, sections, 'editor', 'エディタ', (section) => this.renderEditor(section));
-		this.addSection(navigation, sections, 'listNumbering', 'リスト番号', (section) => this.renderListNumbering(section));
-		this.addSection(navigation, sections, 'save', '保存', (section) => this.renderSave(section));
-		this.addSection(navigation, sections, 'file', 'ファイル・起動', (section) => this.renderFileAndStartup(section));
-		this.addSection(navigation, sections, 'export', 'エクスポート', (section) => this.renderExport(section));
-		this.addSection(navigation, sections, 'snippets', 'CSSスニペット', (section) => this.renderSnippets(section));
-		this.addSection(navigation, sections, 'decorations', 'カスタム装飾', (section) => this.renderCustomDecorations(section));
-		this.addSection(navigation, sections, 'contextMenu', '右クリック', (section) => this.renderContextMenus(section));
-		this.addSection(navigation, sections, 'keyboard', 'キーボード', (section) => this.renderKeyboard(section));
-		this.addSection(navigation, sections, 'data', 'データ・更新', (section) => this.renderDataAndUpdate(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'appearance', '外観', (section) => this.RenderAppearance(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'editor', 'エディタ', (section) => this.RenderEditor(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'listNumbering', 'リスト番号', (section) => this.RenderListNumbering(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'save', '保存', (section) => this.RenderSave(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'file', 'ファイル・起動', (section) => this.RenderFileAndStartup(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'export', 'エクスポート', (section) => this.RenderExport(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'snippets', 'CSSスニペット', (section) => this.RenderSnippets(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'decorations', 'カスタム装飾', (section) => this.RenderCustomDecorations(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'contextMenu', '右クリック', (section) => this.RenderContextMenus(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'keyboard', 'キーボード', (section) => this.RenderKeyboard(section));
+		this.AddSection(NAVIGATION, SECTIONS, 'data', 'データ・更新', (section) => this.RenderDataAndUpdate(section));
 
-		layout.append(navigation, sections);
+		LAYOUT.append(NAVIGATION, SECTIONS);
 
 		// リセットとステータスを置くフッター
-		const footer         = document.createElement('footer');
-		footer.className     = 'tms-mde-settings-footer';
+		const FOOTER          = document.createElement('footer');
+		FOOTER.className      = 'tms-mde-settings-footer';
 		// 全設定を既定へ戻すボタン。確認は resetAll 側で行う
-		const resetAll       = document.createElement('button');
-		resetAll.type        = 'button';
-		resetAll.className   = 'tms-mde-settings-danger';
-		resetAll.textContent = 'すべてリセット';
+		const RESET_ALL       = document.createElement('button');
+		RESET_ALL.type        = 'button';
+		RESET_ALL.className   = 'tms-mde-settings-danger';
+		RESET_ALL.textContent = 'すべてリセット';
 		// クリックで全項目を既定へ戻す。失敗してもダイアログは開いたまま
-		resetAll.addEventListener('click', () => void this.resetAll());
-		footer.append(resetAll, this.status);
+		RESET_ALL.addEventListener('click', () => void this.ResetAll());
+		FOOTER.append(RESET_ALL, this.STATUS);
 
-		this.content.append(header, layout, footer);
-		this.activateSection('appearance');
+		this.CONTENT.append(HEADER, LAYOUT, FOOTER);
+		this.ActivateSection('appearance');
 	}
 
 	/**
@@ -314,44 +314,44 @@ export class SettingsModal {
 	 * @param label - ナビに出す名前
 	 * @param renderer - 節の中身を作る関数。引数はその節の要素
 	 */
-	private addSection(navigation: HTMLElement, sections: HTMLElement, id: string, label: string, renderer: (section: HTMLElement) => void): void {
+	private AddSection(navigation: HTMLElement, sections: HTMLElement, id: string, label: string, renderer: (section: HTMLElement) => void): void {
 		// この節を表示するナビボタン
-		const button           = document.createElement('button');
-		button.type            = 'button';
-		button.className       = 'tms-mde-settings-nav-button';
-		button.dataset.section = id;
-		button.textContent     = label;
+		const BUTTON           = document.createElement('button');
+		BUTTON.type            = 'button';
+		BUTTON.className       = 'tms-mde-settings-nav-button';
+		BUTTON.dataset.section = id;
+		BUTTON.textContent     = label;
 		// クリックでこの節だけを表示する。他の節は隠す
-		button.addEventListener('click', () => this.activateSection(id));
-		navigation.appendChild(button);
+		BUTTON.addEventListener('click', () => this.ActivateSection(id));
+		navigation.appendChild(BUTTON);
 
 		// この節の本体。最初は隠す
-		const section           = document.createElement('section');
-		section.className       = 'tms-mde-settings-section';
-		section.dataset.section = id;
-		section.hidden          = true;
+		const SECTION           = document.createElement('section');
+		SECTION.className       = 'tms-mde-settings-section';
+		SECTION.dataset.section = id;
+		SECTION.hidden          = true;
 		// 節の見出し。ナビの名前と同じ文言
-		const heading           = document.createElement('h3');
-		heading.textContent     = label;
-		section.appendChild(heading);
-		renderer(section);
-		sections.appendChild(section);
+		const HEADING           = document.createElement('h3');
+		HEADING.textContent     = label;
+		SECTION.appendChild(HEADING);
+		renderer(SECTION);
+		sections.appendChild(SECTION);
 	}
 
 	/**
 	 * 指定した節だけを表示し、ナビの押下状態を合わせる
 	 * @param id - 表示する節の識別子
 	 */
-	private activateSection(id: string): void {
+	private ActivateSection(id: string): void {
 		// 表示領域とaria-currentを同じ条件で更新し、見た目と読み上げ状態を一致させる
-		this.content.querySelectorAll<HTMLElement>('.tms-mde-settings-section').forEach((section) => {
+		this.CONTENT.querySelectorAll<HTMLElement>('.tms-mde-settings-section').forEach((section) => {
 			section.hidden = section.dataset.section !== id;
 		});
-		this.content.querySelectorAll<HTMLButtonElement>('.tms-mde-settings-nav-button').forEach((button) => {
+		this.CONTENT.querySelectorAll<HTMLButtonElement>('.tms-mde-settings-nav-button').forEach((button) => {
 			// このボタンが選ばれた節か。違う節は aria-current を false にする
-			const active = button.dataset.section === id;
-			button.classList.toggle('is-active', active);
-			button.setAttribute('aria-current', active ? 'page' : 'false');
+			const ACTIVE = button.dataset.section === id;
+			button.classList.toggle('is-active', ACTIVE);
+			button.setAttribute('aria-current', ACTIVE ? 'page' : 'false');
 		});
 	}
 
@@ -363,20 +363,20 @@ export class SettingsModal {
 	 * テーマなど、見た目の入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderAppearance(section: HTMLElement): void {
-		this.addSelect(section, 'theme', 'テーマ', [
+	private RenderAppearance(section: HTMLElement): void {
+		this.AddSelect(section, 'theme', 'テーマ', [
 			['system', 'システム'],
 			['dark', 'ダーク'],
 			['light', 'ライト']
 		]);
-		this.addText(section, 'editorFontFamily', 'エディタフォント');
-		this.addText(section, 'codeFontFamily', 'コードブロックフォント');
-		this.addNumber(section, 'editorFontSize', 'フォントサイズ', 8, 72);
-		this.addCheckbox(section, 'showLineNumbers', '行番号を表示する');
-		this.addCheckbox(section, 'showEolMarkers', '改行記号を表示する');
-		this.addCheckbox(section, 'wordWrap', '折り返し表示');
-		this.addCheckbox(section, 'outline.visible', '起動時にアウトラインを表示する');
-		this.addSelect(section, 'outline.side', 'アウトラインの位置', [
+		this.AddText(section, 'editorFontFamily', 'エディタフォント');
+		this.AddText(section, 'codeFontFamily', 'コードブロックフォント');
+		this.AddNumber(section, 'editorFontSize', 'フォントサイズ', 8, 72);
+		this.AddCheckbox(section, 'showLineNumbers', '行番号を表示する');
+		this.AddCheckbox(section, 'showEolMarkers', '改行記号を表示する');
+		this.AddCheckbox(section, 'wordWrap', '折り返し表示');
+		this.AddCheckbox(section, 'outline.visible', '起動時にアウトラインを表示する');
+		this.AddSelect(section, 'outline.side', 'アウトラインの位置', [
 			['left', '左'],
 			['right', '右']
 		]);
@@ -386,29 +386,30 @@ export class SettingsModal {
 	 * 書き出しの入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderExport(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'HTMLファイルに付ける見出し一覧です。印刷とPDFでは表示しません。位置は出力HTML内の切り替えで閲覧者が選べます。';
-		section.appendChild(description);
-		this.addCheckbox(section, 'export.outline.enabled', 'HTML出力にアウトラインを含める');
+	private RenderExport(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'HTMLファイルに付ける見出し一覧です。印刷とPDFでは表示しません。位置は出力HTML内の切り替えで閲覧者が選べます。';
+		section.appendChild(DESCRIPTION);
+		this.AddCheckbox(section, 'export.outline.enabled', 'HTML出力にアウトラインを含める');
 	}
 
 	/**
 	 * フォント、折り返し、タブ幅など、編集の入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderEditor(section: HTMLElement): void {
-		this.addSelect(section, 'defaultViewMode', '既定の表示モード', [
+	private RenderEditor(section: HTMLElement): void {
+		this.AddSelect(section, 'defaultViewMode', '既定の表示モード', [
 			['live-preview', 'ライブプレビュー'],
 			['source', 'ソース']
 		]);
-		this.addNumber(section, 'tabSize', 'タブ幅', 1, 8);
-		this.addNumber(section, 'largeFileThresholdMb', 'ライブプレビュー無効化サイズ (MB)', 1, 100);
-		this.addCheckbox(section, 'loadRemoteImages', 'リモート画像を読み込む');
-		this.renderAttachmentFolder(section);
-		this.renderImageBorder(section);
-		this.addCheckbox(section, 'search.restoreCalloutFoldStateOnMove', '検索移動後にコールアウトの折りたたみを戻す');
+		this.AddNumber(section, 'tabSize', 'タブ幅', 1, 8);
+		this.AddNumber(section, 'largeFileThresholdMb', 'ライブプレビュー無効化サイズ (MB)', 1, 100);
+		this.AddCheckbox(section, 'loadRemoteImages', 'リモート画像を読み込む');
+		this.RenderAttachmentFolder(section);
+		this.RenderImageBorder(section);
+		this.AddCheckbox(section, 'search.restoreCalloutFoldStateOnMove', '検索移動後にコールアウトの折りたたみを戻す');
 	}
 
 	/**
@@ -416,13 +417,13 @@ export class SettingsModal {
 	 * 選択を変えるとすぐ保存し、呼び出し側が開いている全タブへ反映する
 	 * @param section - 入力を足す節
 	 */
-	private renderListNumbering(section: HTMLElement): void {
+	private RenderListNumbering(section: HTMLElement): void {
 		// 節の説明。変わるのは表示だけで、ファイルの番号は変わらないことを伝える
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'ライブプレビューとHTML出力・印刷で、番号付きリストの番号を階層ごとの表記で表示します。ファイルに書く番号は半角数字のままで、番号へキャレットを置くと数字に戻して編集できます。第9階層以降と、表記で表せない番号（0、丸数字の51以上など）は数字のまま表示します。';
-		section.appendChild(description);
-		LIST_NUMBERING_LEVEL_KEYS.forEach((levelKey, index) => this.addListNumberingRow(section, levelKey, index + 1));
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'ライブプレビューとHTML出力・印刷で、番号付きリストの番号を階層ごとの表記で表示します。ファイルに書く番号は半角数字のままで、番号へキャレットを置くと数字に戻して編集できます。第9階層以降と、表記で表せない番号（0、丸数字の51以上など）は数字のまま表示します。';
+		section.appendChild(DESCRIPTION);
+		LIST_NUMBERING_LEVEL_KEYS.forEach((levelKey, index) => this.AddListNumberingRow(section, levelKey, index + 1));
 	}
 
 	/**
@@ -431,59 +432,59 @@ export class SettingsModal {
 	 * @param levelKey - 採番ルールの階層キー。`level1` など
 	 * @param levelNumber - 画面に出す階層の番号。1 始まり
 	 */
-	private addListNumberingRow(section: HTMLElement, levelKey: keyof ListNumberingSettings, levelNumber: number): void {
+	private AddListNumberingRow(section: HTMLElement, levelKey: keyof ListNumberingSettings, levelNumber: number): void {
 		// 文字種の設定キー
-		const kindKey         = `listNumbering.${levelKey}.kind`;
+		const KIND_KEY         = `listNumbering.${levelKey}.kind`;
 		// 囲みの設定キー
-		const enclosureKey    = `listNumbering.${levelKey}.enclosure`;
+		const ENCLOSURE_KEY    = `listNumbering.${levelKey}.enclosure`;
 		// 行のラベル。リセットボタンの読み上げにも使う
-		const labelText       = `第${levelNumber}階層`;
+		const LABEL_TEXT       = `第${levelNumber}階層`;
 		// 文字種の選択
-		const kindSelect      = this.createListNumberingSelect(kindKey, `${labelText}の文字種`, LIST_NUMBER_KIND_OPTIONS);
+		const KIND_SELECT      = this.CreateListNumberingSelect(KIND_KEY, `${LABEL_TEXT}の文字種`, LIST_NUMBER_KIND_OPTIONS);
 		// 囲みの選択
-		const enclosureSelect = this.createListNumberingSelect(enclosureKey, `${labelText}の囲み`, LIST_NUMBER_ENCLOSURE_OPTIONS);
+		const ENCLOSURE_SELECT = this.CreateListNumberingSelect(ENCLOSURE_KEY, `${LABEL_TEXT}の囲み`, LIST_NUMBER_ENCLOSURE_OPTIONS);
 		// 1〜3 番の見本。保存後の値で書き直す
-		const sample          = document.createElement('span');
-		sample.className      = 'tms-mde-settings-list-numbering-sample';
+		const SAMPLE           = document.createElement('span');
+		SAMPLE.className       = 'tms-mde-settings-list-numbering-sample';
 		// 2 つの選択と見本をまとめる枠。行の入力列に置く
-		const controls        = document.createElement('div');
-		controls.className    = 'tms-mde-settings-list-numbering';
-		controls.append(kindSelect, enclosureSelect, sample);
+		const CONTROLS         = document.createElement('div');
+		CONTROLS.className     = 'tms-mde-settings-list-numbering';
+		CONTROLS.append(KIND_SELECT, ENCLOSURE_SELECT, SAMPLE);
 
 		// 行の見出し
-		const label       = document.createElement('span');
-		label.className   = 'tms-mde-settings-label';
-		label.textContent = labelText;
+		const LABEL       = document.createElement('span');
+		LABEL.className   = 'tms-mde-settings-label';
+		LABEL.textContent = LABEL_TEXT;
 		// 文字種と囲みの両方を既定へ戻すボタン
-		const reset       = document.createElement('button');
-		reset.type        = 'button';
-		reset.className   = 'tms-mde-settings-reset';
-		reset.textContent = 'リセット';
-		reset.setAttribute('aria-label', `${labelText}をリセット`);
+		const RESET       = document.createElement('button');
+		RESET.type        = 'button';
+		RESET.className   = 'tms-mde-settings-reset';
+		RESET.textContent = 'リセット';
+		RESET.setAttribute('aria-label', `${LABEL_TEXT}をリセット`);
 		// クリックでこの階層の文字種と囲みを既定へ戻す。ボタンの送信は止める
-		reset.addEventListener('click', (event) => {
+		RESET.addEventListener('click', (event) => {
 			event.preventDefault();
-			void this.resetListNumberingLevel(kindKey, enclosureKey);
+			void this.ResetListNumberingLevel(KIND_KEY, ENCLOSURE_KEY);
 		});
 
 		// 行全体。他の設定行と同じ 3 列にする
-		const row     = document.createElement('div');
-		row.className = 'tms-mde-settings-row';
-		row.append(label, controls, reset);
-		section.appendChild(row);
-		this.bindings.push({ key: kindKey, control: kindSelect }, { key: enclosureKey, control: enclosureSelect });
+		const ROW     = document.createElement('div');
+		ROW.className = 'tms-mde-settings-row';
+		ROW.append(LABEL, CONTROLS, RESET);
+		section.appendChild(ROW);
+		this.BINDINGS.push({ key: KIND_KEY, control: KIND_SELECT }, { key: ENCLOSURE_KEY, control: ENCLOSURE_SELECT });
 
 		/**
 		 * 保持している設定から、この階層の 1〜3 番の見本を書き直す
 		 * 保存とリセットのあとに syncControls が呼ぶ。表せない番号は数字で出す
 		 */
-		const updateSample = (): void => {
+		const UPDATE_SAMPLE = (): void => {
 			// その階層のルール。保存値が欠けていれば既定で埋める
-			const level        = resolveListNumbering(this.settings.listNumbering)[levelKey];
-			sample.textContent = `見本: ${[1, 2, 3].map((value) => formatListNumberLabel(level, value) ?? String(value)).join(' ')} …`;
+			const LEVEL        = ResolveListNumbering(this.settings.listNumbering)[levelKey];
+			SAMPLE.textContent = `見本: ${[1, 2, 3].map((value) => FormatListNumberLabel(LEVEL, value) ?? String(value)).join(' ')} …`;
 		};
-		this.listNumberingSampleUpdaters.push(updateSample);
-		updateSample();
+		this.LIST_NUMBERING_SAMPLE_UPDATERS.push(UPDATE_SAMPLE);
+		UPDATE_SAMPLE();
 	}
 
 	/**
@@ -494,21 +495,21 @@ export class SettingsModal {
 	 * @param options - 値と表示名の組。並びがリストの順
 	 * @returns 作った選択
 	 */
-	private createListNumberingSelect(key: string, label: string, options: ReadonlyArray<readonly [string, string]>): HTMLSelectElement {
+	private CreateListNumberingSelect(key: string, label: string, options: ReadonlyArray<readonly [string, string]>): HTMLSelectElement {
 		// 選択リスト。初期値は保持している設定値
-		const select = document.createElement('select');
+		const SELECT = document.createElement('select');
 		options.forEach(([value, text]) => {
 			// 1 つの選択肢
-			const option       = document.createElement('option');
-			option.value       = value;
-			option.textContent = text;
-			select.appendChild(option);
+			const OPTION       = document.createElement('option');
+			OPTION.value       = value;
+			OPTION.textContent = text;
+			SELECT.appendChild(OPTION);
 		});
-		select.value = String(this.getValue(key));
-		select.setAttribute('aria-label', label);
+		SELECT.value = String(this.GetValue(key));
+		SELECT.setAttribute('aria-label', label);
 		// 選択を変えたとき、その値を保存する
-		select.addEventListener('change', () => void this.saveValue(key, select.value, select));
-		return select;
+		SELECT.addEventListener('change', () => void this.SaveValue(key, SELECT.value, SELECT));
+		return SELECT;
 	}
 
 	/**
@@ -517,69 +518,77 @@ export class SettingsModal {
 	 * @param kindKey - 文字種の設定キー
 	 * @param enclosureKey - 囲みの設定キー
 	 */
-	private async resetListNumberingLevel(kindKey: string, enclosureKey: string): Promise<void> {
-		await this.resetItem(kindKey);
-		await this.resetItem(enclosureKey);
+	private async ResetListNumberingLevel(kindKey: string, enclosureKey: string): Promise<void> {
+		await this.ResetItem(kindKey);
+		await this.ResetItem(enclosureKey);
 	}
 
 	/**
 	 * 添付フォルダの入力と、フォルダを選ぶボタンを節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderAttachmentFolder(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'クリップボードから貼り付けた画像の保存先です。空欄のときはピクチャフォルダ配下の既定パスを使います。OneDrive 配下や UNC パスも指定できます。';
-		section.appendChild(description);
+	private RenderAttachmentFolder(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'クリップボードから貼り付けた画像の保存先です。空欄のときはピクチャフォルダ配下の既定パスを使います。OneDrive 配下や UNC パスも指定できます。';
+		section.appendChild(DESCRIPTION);
 
-		const row         = document.createElement('div');
-		row.className     = 'tms-mde-settings-row';
-		const label       = document.createElement('span');
-		label.className   = 'tms-mde-settings-label';
-		label.textContent = '貼り付け画像の保存先';
-		const input       = document.createElement('input');
-		input.type        = 'text';
-		input.value       = String(this.getValue('attachmentFolder') ?? '');
-		input.placeholder = this.defaultAttachmentFolder;
-		input.setAttribute('aria-label', '貼り付け画像の保存先');
+		// 保存先の行
+		const ROW         = document.createElement('div');
+		ROW.className     = 'tms-mde-settings-row';
+		// 行の見出し
+		const LABEL       = document.createElement('span');
+		LABEL.className   = 'tms-mde-settings-label';
+		LABEL.textContent = '貼り付け画像の保存先';
+		// 保存先の入力欄。変えたら保存する
+		const INPUT       = document.createElement('input');
+		INPUT.type        = 'text';
+		INPUT.value       = String(this.GetValue('attachmentFolder') ?? '');
+		INPUT.placeholder = this.DEFAULT_ATTACHMENT_FOLDER;
+		INPUT.setAttribute('aria-label', '貼り付け画像の保存先');
 		// 入力を確定したときだけ保存する。打鍵の途中では保存しない
-		input.addEventListener('change', () => void this.saveValue('attachmentFolder', input.value, input));
-		const actions      = document.createElement('div');
-		actions.className  = 'tms-mde-settings-row-actions';
-		const browse       = document.createElement('button');
-		browse.type        = 'button';
-		browse.textContent = '参照';
+		INPUT.addEventListener('change', () => void this.SaveValue('attachmentFolder', INPUT.value, INPUT));
+		// 行の右のボタンの欄
+		const ACTIONS      = document.createElement('div');
+		ACTIONS.className  = 'tms-mde-settings-row-actions';
+		// 「参照」のボタン。フォルダを選ばせる
+		const BROWSE       = document.createElement('button');
+		BROWSE.type        = 'button';
+		BROWSE.textContent = '参照';
 		// クリックでフォルダ選択を開き、選ばれたパスを入力へ入れる
-		browse.addEventListener('click', () => void this.pickAttachmentFolder(input));
-		const reset       = document.createElement('button');
-		reset.type        = 'button';
-		reset.className   = 'tms-mde-settings-reset';
-		reset.textContent = 'リセット';
-		reset.setAttribute('aria-label', '貼り付け画像の保存先をリセット');
+		BROWSE.addEventListener('click', () => void this.PickAttachmentFolder(INPUT));
+		// 「リセット」のボタン。既定の保存先へ戻す
+		const RESET       = document.createElement('button');
+		RESET.type        = 'button';
+		RESET.className   = 'tms-mde-settings-reset';
+		RESET.textContent = 'リセット';
+		RESET.setAttribute('aria-label', '貼り付け画像の保存先をリセット');
 		// クリックで保存先を既定へ戻す。ボタンの送信は止める
-		reset.addEventListener('click', (event) => {
+		RESET.addEventListener('click', (event) => {
 			event.preventDefault();
-			void this.resetItem('attachmentFolder');
+			void this.ResetItem('attachmentFolder');
 		});
-		actions.append(browse, reset);
-		row.append(label, input, actions);
-		section.appendChild(row);
-		this.bindings.push({ key: 'attachmentFolder', control: input });
+		ACTIONS.append(BROWSE, RESET);
+		ROW.append(LABEL, INPUT, ACTIONS);
+		section.appendChild(ROW);
+		this.BINDINGS.push({ key: 'attachmentFolder', control: INPUT });
 	}
 
 	/**
 	 * 画像枠線の太さと色の入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderImageBorder(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'ライブプレビューの画像に付ける枠線です。ホバー時の色を空欄にすると、テーマのアクセント色を使います。太さ 0 で枠線を非表示にできます。';
-		section.appendChild(description);
-		this.addNumber(section, 'imageBorder.width', '画像の枠線の太さ (px)', 0, 8);
-		this.addColor(section, 'imageBorder.color', '画像の枠線の色');
-		this.addNumber(section, 'imageBorder.hoverWidth', 'ホバー時の枠線の太さ (px)', 0, 16);
-		this.addColor(section, 'imageBorder.hoverColor', 'ホバー時の枠線の色', {
+	private RenderImageBorder(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'ライブプレビューの画像に付ける枠線です。ホバー時の色を空欄にすると、テーマのアクセント色を使います。太さ 0 で枠線を非表示にできます。';
+		section.appendChild(DESCRIPTION);
+		this.AddNumber(section, 'imageBorder.width', '画像の枠線の太さ (px)', 0, 8);
+		this.AddColor(section, 'imageBorder.color', '画像の枠線の色');
+		this.AddNumber(section, 'imageBorder.hoverWidth', 'ホバー時の枠線の太さ (px)', 0, 16);
+		this.AddColor(section, 'imageBorder.hoverColor', 'ホバー時の枠線の色', {
 			allowEmpty: true,
 			emptyPlaceholder: 'テーマのアクセント',
 			pickerFallback: '#2563eb'
@@ -591,16 +600,18 @@ export class SettingsModal {
 	 * キャンセルしたときは入力を変えない
 	 * @param input - 選んだパスを書き込む入力
 	 */
-	private async pickAttachmentFolder(input: HTMLInputElement): Promise<void> {
+	private async PickAttachmentFolder(input: HTMLInputElement): Promise<void> {
 		try {
-			const result = await invokeBridge<PickFolderResult>(BRIDGE_METHOD.shellPickFolder);
-			if (result.canceled || !result.path) {
+			// フォルダを選んだ結果
+			const RESULT = await InvokeBridge<PickFolderResult>(BRIDGE_METHOD.shellPickFolder);
+			// 取り消したか、パスが無い
+			if (RESULT.canceled || !RESULT.path) {
 				return;
 			}
 
-			await this.saveValue('attachmentFolder', result.path, input);
+			await this.SaveValue('attachmentFolder', RESULT.path, input);
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
@@ -608,14 +619,14 @@ export class SettingsModal {
 	 * 新規ファイルの文字コードと改行の入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderSave(section: HTMLElement): void {
-		this.addSelect(section, 'newFileEncoding', '新規ファイルの文字コード', [
+	private RenderSave(section: HTMLElement): void {
+		this.AddSelect(section, 'newFileEncoding', '新規ファイルの文字コード', [
 			['utf8', 'UTF-8'],
 			['utf8Bom', 'UTF-8 (BOM)'],
 			['cp932', 'CP932'],
 			['utf16Le', 'UTF-16LE']
 		]);
-		this.addSelect(section, 'newFileEol', '新規ファイルの改行コード', [
+		this.AddSelect(section, 'newFileEol', '新規ファイルの改行コード', [
 			['crlf', 'CRLF'],
 			['lf', 'LF']
 		]);
@@ -625,22 +636,23 @@ export class SettingsModal {
 	 * 外部変更、ウィンドウの開き方、起動時の復元の入力を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderFileAndStartup(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'インスタンスモードの変更は次回起動時から反映されます。';
-		section.appendChild(description);
-		this.addSelect(section, 'externalChangeBehavior', '外部変更時の挙動（未編集時）', [
+	private RenderFileAndStartup(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'インスタンスモードの変更は次回起動時から反映されます。';
+		section.appendChild(DESCRIPTION);
+		this.AddSelect(section, 'externalChangeBehavior', '外部変更時の挙動（未編集時）', [
 			['auto-reload', '自動で再読込'],
 			['confirm', '確認する']
 		]);
-		this.addSelect(section, 'instanceMode', 'インスタンスモード（次回起動から）', [
+		this.AddSelect(section, 'instanceMode', 'インスタンスモード（次回起動から）', [
 			['single-instance', '単一インスタンス'],
 			['new-window', '常に新しいウィンドウ']
 		]);
-		this.addCheckbox(section, 'restoreSessionOnStartup', '起動時に前回開いていたタブを復元する');
-		this.addCheckbox(section, 'closeAppWhenLastTabClosed', '最後のタブを閉じたらアプリを終了する');
-		this.renderExternalBrowser(section);
+		this.AddCheckbox(section, 'restoreSessionOnStartup', '起動時に前回開いていたタブを復元する');
+		this.AddCheckbox(section, 'closeAppWhenLastTabClosed', '最後のタブを閉じたらアプリを終了する');
+		this.RenderExternalBrowser(section);
 	}
 
 	/**
@@ -648,62 +660,68 @@ export class SettingsModal {
 	 * カスタム以外のときはコマンド欄を隠す
 	 * @param section - 入力を足す節
 	 */
-	private renderExternalBrowser(section: HTMLElement): void {
-		const note       = document.createElement('p');
-		note.className   = 'tms-mde-settings-description';
-		note.textContent = 'Markdownリンクの http(s) URL を開くブラウザを指定します。';
-		section.appendChild(note);
+	private RenderExternalBrowser(section: HTMLElement): void {
+		// この欄の補足
+		const NOTE       = document.createElement('p');
+		NOTE.className   = 'tms-mde-settings-description';
+		NOTE.textContent = 'Markdownリンクの http(s) URL を開くブラウザを指定します。';
+		section.appendChild(NOTE);
 
-		this.addSelect(section, 'externalBrowser.mode', '外部リンクの起動ブラウザ', [
+		this.AddSelect(section, 'externalBrowser.mode', '外部リンクの起動ブラウザ', [
 			['default', '既定のブラウザ'],
 			['custom', 'カスタム']
 		]);
-		this.externalBrowserCommandRow   = this.addText(section, 'externalBrowser.customCommand', 'カスタム起動コマンド');
+		this.externalBrowserCommandRow   = this.AddText(section, 'externalBrowser.customCommand', 'カスタム起動コマンド');
 		this.externalBrowserCommandInput = this.externalBrowserCommandRow.querySelector<HTMLInputElement>('input');
 		this.externalBrowserCommandInput?.setAttribute('placeholder', 'firefox.exe -p "MyProfile_profile1"');
-		this.updateExternalBrowserCommandVisibility();
+		this.UpdateExternalBrowserCommandVisibility();
 	}
 
 	/**
 	 * CSS スニペットの一覧と、再読込、フォルダを開く操作を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderSnippets(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = 'dataDir の snippets フォルダにある .css ファイルのうち、一覧で有効にしたファイルをWeb UI全体へ適用します。ファイルを追加・変更した後は再読み込みしてください。';
-		section.appendChild(description);
+	private RenderSnippets(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = 'dataDir の snippets フォルダにある .css ファイルのうち、一覧で有効にしたファイルをWeb UI全体へ適用します。ファイルを追加・変更した後は再読み込みしてください。';
+		section.appendChild(DESCRIPTION);
 		this.snippetDirectoryPath           = document.createElement('p');
 		this.snippetDirectoryPath.className = 'tms-mde-settings-description';
 		section.appendChild(this.snippetDirectoryPath);
 		this.snippetError           = document.createElement('p');
 		this.snippetError.className = 'tms-mde-settings-description';
 		section.appendChild(this.snippetError);
-		this.updateSnippetDirectoryInfo();
+		this.UpdateSnippetDirectoryInfo();
 
-		const toolbar            = document.createElement('div');
-		toolbar.className        = 'tms-mde-settings-toolbar';
-		const reloadButton       = document.createElement('button');
-		reloadButton.type        = 'button';
-		reloadButton.textContent = '再読み込み';
+		// スニペットの操作のボタンの欄
+		const TOOLBAR             = document.createElement('div');
+		TOOLBAR.className         = 'tms-mde-settings-toolbar';
+		// 「再読み込み」のボタン
+		const RELOAD_BUTTON       = document.createElement('button');
+		RELOAD_BUTTON.type        = 'button';
+		RELOAD_BUTTON.textContent = '再読み込み';
 		// クリックでスニペット一覧を読み直し、画面へ入れ替える
-		reloadButton.addEventListener('click', () => void this.reloadSnippets());
-		const openButton       = document.createElement('button');
-		openButton.type        = 'button';
-		openButton.textContent = 'フォルダを開く';
+		RELOAD_BUTTON.addEventListener('click', () => void this.ReloadSnippets());
+		// 「フォルダを開く」のボタン
+		const OPEN_BUTTON       = document.createElement('button');
+		OPEN_BUTTON.type        = 'button';
+		OPEN_BUTTON.textContent = 'フォルダを開く';
 		// クリックでスニペットフォルダをエクスプローラーで開く
-		openButton.addEventListener('click', () => void this.openSnippetsFolder());
-		const resetButton       = document.createElement('button');
-		resetButton.type        = 'button';
-		resetButton.textContent = 'すべて無効にする';
+		OPEN_BUTTON.addEventListener('click', () => void this.OpenSnippetsFolder());
+		// 「すべて無効にする」のボタン
+		const RESET_BUTTON       = document.createElement('button');
+		RESET_BUTTON.type        = 'button';
+		RESET_BUTTON.textContent = 'すべて無効にする';
 		// クリックでスニペット全体の有効設定を既定へ戻す
-		resetButton.addEventListener('click', () => void this.resetItem('cssSnippets.enabled'));
-		toolbar.append(reloadButton, openButton, resetButton);
+		RESET_BUTTON.addEventListener('click', () => void this.ResetItem('cssSnippets.enabled'));
+		TOOLBAR.append(RELOAD_BUTTON, OPEN_BUTTON, RESET_BUTTON);
 
 		this.snippetsList           = document.createElement('div');
 		this.snippetsList.className = 'tms-mde-settings-snippets';
-		section.append(toolbar, this.snippetsList);
-		this.renderSnippetList();
+		section.append(TOOLBAR, this.snippetsList);
+		this.RenderSnippetList();
 	}
 
 	// ----------------------------------------------
@@ -714,110 +732,127 @@ export class SettingsModal {
 	 * カスタム装飾の一覧と追加ボタンを節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderCustomDecorations(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = '正規表現に一致した文字列へCSSクラスを付け、ライブプレビューで独自のインライン装飾を表示します。';
-		const example           = document.createElement('p');
-		example.className       = 'tms-mde-settings-description';
-		example.textContent     = '例：pattern「_v(.+?)_v」、区切り記号を隠す、CSSクラス「tms-custom-1」を設定すると、_v装飾サンプル文字列_v の「装飾サンプル文字列」が装飾対象になります。表示スタイルはCSSスニペットの「.tms-custom-1」に定義し、CSSスニペット画面でそのファイルを有効にして再読み込みしてください。';
+	private RenderCustomDecorations(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = '正規表現に一致した文字列へCSSクラスを付け、ライブプレビューで独自のインライン装飾を表示します。';
+		// 書き方の例
+		const EXAMPLE           = document.createElement('p');
+		EXAMPLE.className       = 'tms-mde-settings-description';
+		EXAMPLE.textContent     = '例：pattern「_v(.+?)_v」、区切り記号を隠す、CSSクラス「tms-custom-1」を設定すると、_v装飾サンプル文字列_v の「装飾サンプル文字列」が装飾対象になります。表示スタイルはCSSスニペットの「.tms-custom-1」に定義し、CSSスニペット画面でそのファイルを有効にして再読み込みしてください。';
 
-		const toolbar         = document.createElement('div');
-		toolbar.className     = 'tms-mde-settings-toolbar';
-		const addButton       = document.createElement('button');
-		addButton.type        = 'button';
-		addButton.textContent = 'ルールを追加';
+		// ルールの操作のボタンの欄
+		const TOOLBAR          = document.createElement('div');
+		TOOLBAR.className      = 'tms-mde-settings-toolbar';
+		// 「ルールを追加」のボタン
+		const ADD_BUTTON       = document.createElement('button');
+		ADD_BUTTON.type        = 'button';
+		ADD_BUTTON.textContent = 'ルールを追加';
 		// クリックで無効の新規ルールを末尾へ足して保存する
-		addButton.addEventListener('click', () => void this.addCustomDecoration());
-		this.decorationAddButton = addButton;
-		toolbar.appendChild(addButton);
+		ADD_BUTTON.addEventListener('click', () => void this.AddCustomDecoration());
+		this.decorationAddButton = ADD_BUTTON;
+		TOOLBAR.appendChild(ADD_BUTTON);
 
 		this.decorationsList           = document.createElement('div');
 		this.decorationsList.className = 'tms-mde-settings-decorations';
-		section.append(description, example, toolbar, this.decorationsList);
-		this.renderCustomDecorationList();
+		section.append(DESCRIPTION, EXAMPLE, TOOLBAR, this.decorationsList);
+		this.RenderCustomDecorationList();
 	}
 
 	/**
 	 * 装飾ルールごとの入力を、いまの配列から描き直す
 	 */
-	private renderCustomDecorationList(): void {
+	private RenderCustomDecorationList(): void {
+		// 一覧の枠がまだ無い
 		if (!this.decorationsList) {
 			return;
 		}
 
 		// 追加・削除でインデックスが変わるため、部分更新せず一覧とdata属性をまとめて再生成する
 		this.decorationsList.innerHTML = '';
+		// ルールが無ければ、その旨を出す
 		if (this.customDecorations.length === 0) {
-			const empty       = document.createElement('p');
-			empty.className   = 'tms-mde-settings-description';
-			empty.textContent = 'カスタム装飾ルールはありません。「ルールを追加」から作成できます。';
-			this.decorationsList.appendChild(empty);
+			// ルールが無い旨の文
+			const EMPTY       = document.createElement('p');
+			EMPTY.className   = 'tms-mde-settings-description';
+			EMPTY.textContent = 'カスタム装飾ルールはありません。「ルールを追加」から作成できます。';
+			this.decorationsList.appendChild(EMPTY);
 			return;
 		}
 
 		this.customDecorations.forEach((rule, index) => {
-			const card         = document.createElement('fieldset');
-			card.className     = 'tms-mde-settings-decoration';
-			const legend       = document.createElement('legend');
-			legend.textContent = `ルール ${index + 1}`;
+			// 1 件のルールの枠
+			const CARD         = document.createElement('fieldset');
+			CARD.className     = 'tms-mde-settings-decoration';
+			// 枠の見出し。何件目かと名前
+			const LEGEND       = document.createElement('legend');
+			LEGEND.textContent = `ルール ${index + 1}`;
 
-			const header           = document.createElement('div');
-			header.className       = 'tms-mde-settings-decoration-header';
-			const enabledLabel     = document.createElement('label');
-			enabledLabel.className = 'tms-mde-settings-decoration-check';
-			const enabled          = document.createElement('input');
-			enabled.type           = 'checkbox';
-			enabled.checked        = rule.enabled !== false;
+			// 枠の上の欄。有効のチェックと削除のボタン
+			const HEADER            = document.createElement('div');
+			HEADER.className        = 'tms-mde-settings-decoration-header';
+			// 「有効」のチェックの囲み
+			const ENABLED_LABEL     = document.createElement('label');
+			ENABLED_LABEL.className = 'tms-mde-settings-decoration-check';
+			// 「有効」のチェック。変えたら保存する
+			const ENABLED           = document.createElement('input');
+			ENABLED.type            = 'checkbox';
+			ENABLED.checked         = rule.enabled !== false;
 			// チェックの変更でそのルールの有効だけを保存する
-			enabled.addEventListener(
+			ENABLED.addEventListener(
 				'change',
 				() =>
-					void this.changeCustomDecoration(
+					void this.ChangeCustomDecoration(
 						index,
 						{
-							enabled: enabled.checked
+							enabled: ENABLED.checked
 						},
-						enabled
+						ENABLED
 					)
 			);
-			enabledLabel.append(enabled, document.createTextNode('有効'));
-			const remove       = document.createElement('button');
-			remove.type        = 'button';
-			remove.className   = 'tms-mde-settings-danger';
-			remove.textContent = '削除';
+			ENABLED_LABEL.append(ENABLED, document.createTextNode('有効'));
+			// 「削除」のボタン
+			const REMOVE       = document.createElement('button');
+			REMOVE.type        = 'button';
+			REMOVE.className   = 'tms-mde-settings-danger';
+			REMOVE.textContent = '削除';
 			// クリックでこのルールを一覧から外して保存する
-			remove.addEventListener('click', () => void this.removeCustomDecoration(index));
-			header.append(enabledLabel, remove);
+			REMOVE.addEventListener('click', () => void this.RemoveCustomDecoration(index));
+			HEADER.append(ENABLED_LABEL, REMOVE);
 
-			const fields     = document.createElement('div');
-			fields.className = 'tms-mde-settings-decoration-fields';
-			fields.append(this.createDecorationTextField(index, 'name', 'ルール名', rule.name, '例：下線'), this.createDecorationTextField(index, 'pattern', '正規表現', rule.pattern, '例：_v(.+?)_v'), this.createDecorationTextField(index, 'cssClass', 'CSSクラス', rule.cssClass, '例：tms-custom-1'));
+			// 名前、正規表現、CSS クラスの入力欄の並び
+			const FIELDS     = document.createElement('div');
+			FIELDS.className = 'tms-mde-settings-decoration-fields';
+			FIELDS.append(this.CreateDecorationTextField(index, 'name', 'ルール名', rule.name, '例：下線'), this.CreateDecorationTextField(index, 'pattern', '正規表現', rule.pattern, '例：_v(.+?)_v'), this.CreateDecorationTextField(index, 'cssClass', 'CSSクラス', rule.cssClass, '例：tms-custom-1'));
 
-			const hideLabel     = document.createElement('label');
-			hideLabel.className = 'tms-mde-settings-decoration-check';
-			const hide          = document.createElement('input');
-			hide.type           = 'checkbox';
-			hide.checked        = Boolean(rule.hideDelimiters);
+			// 「区切りを隠す」のチェックの囲み
+			const HIDE_LABEL     = document.createElement('label');
+			HIDE_LABEL.className = 'tms-mde-settings-decoration-check';
+			// 「区切りを隠す」のチェック。変えたら保存する
+			const HIDE           = document.createElement('input');
+			HIDE.type            = 'checkbox';
+			HIDE.checked         = Boolean(rule.hideDelimiters);
 			// チェックの変更で区切りを隠すかだけを保存する
-			hide.addEventListener(
+			HIDE.addEventListener(
 				'change',
 				() =>
-					void this.changeCustomDecoration(
+					void this.ChangeCustomDecoration(
 						index,
 						{
-							hideDelimiters: hide.checked
+							hideDelimiters: HIDE.checked
 						},
-						hide
+						HIDE
 					)
 			);
-			hideLabel.append(hide, document.createTextNode('最初のキャプチャグループの前後にある区切り記号を隠す'));
+			HIDE_LABEL.append(HIDE, document.createTextNode('最初のキャプチャグループの前後にある区切り記号を隠す'));
 
-			const note       = document.createElement('p');
-			note.className   = 'tms-mde-settings-description';
-			note.textContent = '最初のキャプチャグループ (...) が装飾対象です。キャプチャグループがない場合は一致全体を装飾します。';
-			card.append(legend, header, fields, hideLabel, note);
-			this.decorationsList?.appendChild(card);
+			// このルールの補足
+			const NOTE       = document.createElement('p');
+			NOTE.className   = 'tms-mde-settings-description';
+			NOTE.textContent = '最初のキャプチャグループ (...) が装飾対象です。キャプチャグループがない場合は一致全体を装飾します。';
+			CARD.append(LEGEND, HEADER, FIELDS, HIDE_LABEL, NOTE);
+			this.decorationsList?.appendChild(CARD);
 		});
 	}
 
@@ -831,49 +866,57 @@ export class SettingsModal {
 	 * @param placeholder - 空のときに示す例
 	 * @returns ラベルと入力を含む要素
 	 */
-	private createDecorationTextField(index: number, field: 'name' | 'pattern' | 'cssClass', labelText: string, value: string, placeholder: string): HTMLLabelElement {
-		const label                   = document.createElement('label');
-		label.className               = 'tms-mde-settings-decoration-field';
-		const caption                 = document.createElement('span');
-		caption.textContent           = labelText;
-		const input                   = document.createElement('input');
-		input.type                    = 'text';
-		input.value                   = value;
-		input.placeholder             = placeholder;
-		input.dataset.decorationIndex = String(index);
-		input.dataset.decorationField = field;
-		input.setAttribute('aria-label', `${index + 1}件目の${labelText}`);
+	private CreateDecorationTextField(index: number, field: 'name' | 'pattern' | 'cssClass', labelText: string, value: string, placeholder: string): HTMLLabelElement {
+		// 入力欄の囲み
+		const LABEL                   = document.createElement('label');
+		LABEL.className               = 'tms-mde-settings-decoration-field';
+		// 入力欄の見出し
+		const CAPTION                 = document.createElement('span');
+		CAPTION.textContent           = labelText;
+		// 入力欄。変えたら保存する
+		const INPUT                   = document.createElement('input');
+		INPUT.type                    = 'text';
+		INPUT.value                   = value;
+		INPUT.placeholder             = placeholder;
+		INPUT.dataset.decorationIndex = String(index);
+		INPUT.dataset.decorationField = field;
+		INPUT.setAttribute('aria-label', `${index + 1}件目の${labelText}`);
+		// 正規表現と CSS クラスの欄は、コード用の見た目にする
 		if (field === 'pattern' || field === 'cssClass') {
-			input.className = 'tms-mde-settings-decoration-code';
+			INPUT.className = 'tms-mde-settings-decoration-code';
 		}
 		// 入力を確定したときだけ、この欄の値をルールへ保存する
-		input.addEventListener(
+		INPUT.addEventListener(
 			'change',
 			() =>
-				void this.changeCustomDecoration(
+				void this.ChangeCustomDecoration(
 					index,
 					{
-						[field]: input.value
+						[field]: INPUT.value
 					},
-					input
+					INPUT
 				)
 		);
-		label.append(caption, input);
-		return label;
+		LABEL.append(CAPTION, INPUT);
+		return LABEL;
 	}
 
 	/**
 	 * 既存と重ならない新しい無効ルールを足し、保存する
 	 */
-	private async addCustomDecoration(): Promise<void> {
-		const next  = [...this.customDecorations, createNewCustomDecorationRule(this.customDecorations)];
-		const saved = await this.saveCustomDecorations(next, true);
-		if (saved) {
+	private async AddCustomDecoration(): Promise<void> {
+		// 新しいルールを末尾に足した一覧
+		const NEXT  = [...this.customDecorations, CreateNewCustomDecorationRule(this.customDecorations)];
+		// 保存できたか
+		const SAVED = await this.SaveCustomDecorations(NEXT, true);
+		// 保存できたら、足したルールの名前の欄へフォーカスを移す
+		if (SAVED) {
 			// 保存成功後、新規ルールの名前をすぐ入力できる位置へフォーカスを移す
-			const inputs = this.decorationsList?.querySelectorAll<HTMLInputElement>('[data-decoration-field="name"]');
-			const input  = inputs?.item(inputs.length - 1);
-			input?.focus();
-			input?.select();
+			const INPUTS = this.decorationsList?.querySelectorAll<HTMLInputElement>('[data-decoration-field="name"]');
+			// 足したルールの名前の欄
+			const INPUT  = INPUTS?.item(INPUTS.length - 1);
+			INPUT?.focus();
+			INPUT?.select();
 		}
 	}
 
@@ -881,14 +924,17 @@ export class SettingsModal {
 	 * 指定位置のルールを除いて保存する
 	 * @param index - 除くルールの位置。0 始まり
 	 */
-	private async removeCustomDecoration(index: number): Promise<void> {
-		const rule = this.customDecorations[index];
-		if (!rule || !window.confirm(`カスタム装飾ルール「${rule.name || `ルール ${index + 1}`}」を削除しますか？`)) {
+	private async RemoveCustomDecoration(index: number): Promise<void> {
+		// 削除するルール
+		const RULE = this.customDecorations[index];
+		// ルールが無いか、確認で取り消した
+		if (!RULE || !window.confirm(`カスタム装飾ルール「${RULE.name || `ルール ${index + 1}`}」を削除しますか？`)) {
 			return;
 		}
 
-		const next = this.customDecorations.filter((_, currentIndex) => currentIndex !== index);
-		await this.saveCustomDecorations(next, true);
+		// そのルールを除いた一覧
+		const NEXT = this.customDecorations.filter((_, currentIndex) => currentIndex !== index);
+		await this.SaveCustomDecorations(NEXT, true);
 	}
 
 	/**
@@ -898,9 +944,10 @@ export class SettingsModal {
 	 * @param patch - 上書きする項目だけを持つ部分
 	 * @param control - 失敗したときにエラーを出す入力
 	 */
-	private async changeCustomDecoration(index: number, patch: Partial<CustomDecorationRule>, control: HTMLInputElement): Promise<void> {
-		const next = this.customDecorations.map((rule, currentIndex) => (currentIndex === index ? { ...rule, ...patch } : rule));
-		await this.saveCustomDecorations(next, false, control);
+	private async ChangeCustomDecoration(index: number, patch: Partial<CustomDecorationRule>, control: HTMLInputElement): Promise<void> {
+		// そのルールだけ変えた一覧
+		const NEXT = this.customDecorations.map((rule, currentIndex) => (currentIndex === index ? { ...rule, ...patch } : rule));
+		await this.SaveCustomDecorations(NEXT, false, control);
 	}
 
 	/**
@@ -911,46 +958,54 @@ export class SettingsModal {
 	 * @param focusControl - 再描画後にフォーカスを戻す入力。不要なら省略
 	 * @returns 保存できたとき true
 	 */
-	private async saveCustomDecorations(next: CustomDecorationRule[], rerender: boolean, focusControl?: HTMLInputElement): Promise<boolean> {
+	private async SaveCustomDecorations(next: CustomDecorationRule[], rerender: boolean, focusControl?: HTMLInputElement): Promise<boolean> {
 		// 入力値を先に画面へ反映し、検証・保存に失敗した場合だけpreviousへ戻す
-		const previous         = this.customDecorations;
+		const PREVIOUS         = this.customDecorations;
 		this.customDecorations = next;
+		// 描き直す指定なら、一覧を描き直す
 		if (rerender) {
-			this.renderCustomDecorationList();
+			this.RenderCustomDecorationList();
 		}
 
-		const errors = validateCustomDecorationRules(next);
-		this.markCustomDecorationErrors(errors);
-		if (errors.length > 0) {
+		// 検証の誤り
+		const ERRORS = ValidateCustomDecorationRules(next);
+		this.MarkCustomDecorationErrors(ERRORS);
+		// 誤りがあれば保存しない
+		if (ERRORS.length > 0) {
 			// 不正な正規表現やCSSクラスはネイティブ側へ送らず、最初の修正箇所を案内する
-			this.setStatus(`ルール ${errors[0]!.index + 1}: ${errors[0]!.message}`, true);
+			this.SetStatus(`ルール ${ERRORS[0]!.index + 1}: ${ERRORS[0]!.message}`, true);
 			return false;
 		}
 
-		this.setDecorationControlsDisabled(true);
-		this.setStatus('カスタム装飾ルールを保存中...');
+		this.SetDecorationControlsDisabled(true);
+		this.SetStatus('カスタム装飾ルールを保存中...');
 		try {
-			const normalized = normalizeCustomDecorationRules(next);
-			const result     = await invokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configUpdate, {
-				customDecorations: normalized
+			// 保存する形にそろえたルール
+			const NORMALIZED = NormalizeCustomDecorationRules(next);
+			// 保存した結果
+			const RESULT     = await InvokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configUpdate, {
+				customDecorations: NORMALIZED
 			});
-			if (!result.success || !result.config) {
-				throw new Error(result.message ?? 'カスタム装飾ルールを保存できませんでした。');
+			// 保存できなかった
+			if (!RESULT.success || !RESULT.config) {
+				throw new Error(RESULT.message ?? 'カスタム装飾ルールを保存できませんでした。');
 			}
-			this.customDecorations = result.config.customDecorations.map((rule) => ({ ...rule }));
-			this.options.onCustomDecorationsApplied(result.config.customDecorations);
-			this.setStatus('カスタム装飾ルールを保存しました。');
+			this.customDecorations = RESULT.config.customDecorations.map((rule) => ({ ...rule }));
+			this.OPTIONS.OnCustomDecorationsApplied(RESULT.config.customDecorations);
+			this.SetStatus('カスタム装飾ルールを保存しました。');
 			return true;
 		} catch (error) {
 			// 保存済み状態と表示状態が食い違わないよう、楽観更新した配列を復元する
-			this.customDecorations = previous;
+			this.customDecorations = PREVIOUS;
+			// 描き直す指定なら、元の一覧で描き直す
 			if (rerender) {
-				this.renderCustomDecorationList();
+				this.RenderCustomDecorationList();
 			}
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 			return false;
 		} finally {
-			this.setDecorationControlsDisabled(false);
+			this.SetDecorationControlsDisabled(false);
+			// フォーカスを戻す入力が画面に残っていれば戻す
 			if (focusControl && document.contains(focusControl)) {
 				focusControl.focus();
 			}
@@ -961,16 +1016,17 @@ export class SettingsModal {
 	 * 検証エラーを、対応する入力のタイトルと状態行へ出す
 	 * @param errors - ルール位置と項目を持つ検証エラー
 	 */
-	private markCustomDecorationErrors(errors: ReturnType<typeof validateCustomDecorationRules>): void {
+	private MarkCustomDecorationErrors(errors: ReturnType<typeof ValidateCustomDecorationRules>): void {
 		// 前回の検証結果を消してから、現在のエラーだけをaria属性とツールチップへ反映する
 		this.decorationsList?.querySelectorAll<HTMLInputElement>('[data-decoration-field]').forEach((input) => {
 			input.removeAttribute('aria-invalid');
 			input.removeAttribute('title');
 		});
 		errors.forEach((error) => {
-			const input = this.decorationsList?.querySelector<HTMLInputElement>(`[data-decoration-index="${error.index}"][data-decoration-field="${error.field}"]`);
-			input?.setAttribute('aria-invalid', 'true');
-			input?.setAttribute('title', error.message);
+			// 誤りのある入力欄
+			const INPUT = this.decorationsList?.querySelector<HTMLInputElement>(`[data-decoration-index="${error.index}"][data-decoration-field="${error.field}"]`);
+			INPUT?.setAttribute('aria-invalid', 'true');
+			INPUT?.setAttribute('title', error.message);
 		});
 	}
 
@@ -978,7 +1034,8 @@ export class SettingsModal {
 	 * 保存中は装飾の入力と追加ボタンを触れなくする
 	 * @param disabled - true で入力を止める
 	 */
-	private setDecorationControlsDisabled(disabled: boolean): void {
+	private SetDecorationControlsDisabled(disabled: boolean): void {
+		// 「ルールを追加」のボタンがあれば、合わせて止める
 		if (this.decorationAddButton) {
 			this.decorationAddButton.disabled = disabled;
 		}
@@ -995,43 +1052,46 @@ export class SettingsModal {
 	 * 変更できるショートカットと、固定のショートカットを節へ並べる
 	 * @param section - 入力を足す節
 	 */
-	private renderKeyboard(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = '入力欄を選択して、割り当てたいキーを押してください。競合やWindows予約キーは保存前に警告します。';
-		section.appendChild(description);
+	private RenderKeyboard(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = '入力欄を選択して、割り当てたいキーを押してください。競合やWindows予約キーは保存前に警告します。';
+		section.appendChild(DESCRIPTION);
 
 		KEYBINDING_DEFINITIONS.forEach((definition) => {
-			const key       = `keybindings.${definition.key}`;
-			const input     = document.createElement('input');
-			input.type      = 'text';
-			input.readOnly  = true;
-			input.className = 'tms-mde-shortcut-input';
-			input.value     = this.settings.keybindings[definition.key];
-			input.setAttribute('aria-label', `${definition.label}のキーバインド`);
+			// 設定の項目のキー
+			const KEY       = `keybindings.${definition.key}`;
+			// キーの組み合わせの欄。直接は書き換えさせない
+			const INPUT     = document.createElement('input');
+			INPUT.type      = 'text';
+			INPUT.readOnly  = true;
+			INPUT.className = 'tms-mde-shortcut-input';
+			INPUT.value     = this.settings.keybindings[definition.key];
+			INPUT.setAttribute('aria-label', `${definition.label}のキーバインド`);
 			// フォーカスで全文を選択し、次のキーを割り当てとして受ける
-			input.addEventListener('focus', () => {
-				input.select();
-				this.setStatus('キーを入力してください。Escapeで設定画面を閉じます。');
+			INPUT.addEventListener('focus', () => {
+				INPUT.select();
+				this.SetStatus('キーを入力してください。Escapeで設定画面を閉じます。');
 			});
 			// 押されたキーをショートカットとして解釈する。文字入力にはしない
-			input.addEventListener('keydown', (event) => {
+			INPUT.addEventListener('keydown', (event) => {
 				// ショートカット入力をエディタやブラウザ既定操作へ伝播させず、設定値としてだけ解釈する
 				event.preventDefault();
 				event.stopPropagation();
 				// Escape は割り当てにせず、設定画面を閉じる
 				if (event.key === 'Escape') {
-					this.close();
+					this.Close();
 					return;
 				}
 				// 保存できるキー名。修飾だけや保存できないキーは null
-				const shortcut = shortcutFromKeyboardEvent(event);
+				const SHORTCUT = ShortcutFromKeyboardEvent(event);
 				// 保存名があるときだけ割り当てを書く。null は無視する
-				if (shortcut) {
-					void this.saveKeybinding(definition, shortcut, input);
+				if (SHORTCUT) {
+					void this.SaveKeybinding(definition, SHORTCUT, INPUT);
 				}
 			});
-			this.addControlRow(section, key, definition.label, input);
+			this.AddControlRow(section, KEY, definition.label, INPUT);
 		});
 	}
 
@@ -1039,21 +1099,23 @@ export class SettingsModal {
 	 * エディタとタブの右クリックメニューの編集を節へ足す
 	 * @param section - 入力を足す節
 	 */
-	private renderContextMenus(section: HTMLElement): void {
-		const description       = document.createElement('p');
-		description.className   = 'tms-mde-settings-description';
-		description.textContent = '右クリックメニューの項目を表示・非表示にし、上へ／下へボタンで並べ替えられます。区切り線も移動できます。';
-		section.appendChild(description);
+	private RenderContextMenus(section: HTMLElement): void {
+		// この欄の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = '右クリックメニューの項目を表示・非表示にし、上へ／下へボタンで並べ替えられます。区切り線も移動できます。';
+		section.appendChild(DESCRIPTION);
 
-		this.createContextMenuEditor(section, 'editor', 'エディタ内');
-		this.createContextMenuEditor(section, 'tab', 'タブ');
+		this.CreateContextMenuEditor(section, 'editor', 'エディタ内');
+		this.CreateContextMenuEditor(section, 'tab', 'タブ');
 
-		const reset       = document.createElement('button');
-		reset.type        = 'button';
-		reset.textContent = '右クリックメニューを既定値へ戻す';
+		// 「右クリックメニューを既定値へ戻す」のボタン
+		const RESET       = document.createElement('button');
+		RESET.type        = 'button';
+		RESET.textContent = '右クリックメニューを既定値へ戻す';
 		// クリックでエディタとタブの並びと非表示を既定へ戻す
-		reset.addEventListener('click', () => void this.resetContextMenus(reset));
-		section.appendChild(reset);
+		RESET.addEventListener('click', () => void this.ResetContextMenus(RESET));
+		section.appendChild(RESET);
 	}
 
 	/**
@@ -1062,66 +1124,79 @@ export class SettingsModal {
 	 * @param kind - エディタかタブか
 	 * @param headingText - 一覧の上に出す見出し
 	 */
-	private createContextMenuEditor(section: HTMLElement, kind: ContextMenuKind, headingText: string): void {
-		const heading       = document.createElement('h4');
-		heading.textContent = headingText;
-		const list          = document.createElement('div');
-		list.className      = 'tms-mde-settings-context-menu-list';
-		list.setAttribute('aria-label', `${headingText}の右クリックメニュー項目`);
-		this.contextMenuLists.set(kind, list);
-		section.append(heading, list);
-		this.renderContextMenuList(kind);
+	private CreateContextMenuEditor(section: HTMLElement, kind: ContextMenuKind, headingText: string): void {
+		// メニューの見出し
+		const HEADING       = document.createElement('h4');
+		HEADING.textContent = headingText;
+		// メニューの項目の一覧の枠
+		const LIST          = document.createElement('div');
+		LIST.className      = 'tms-mde-settings-context-menu-list';
+		LIST.setAttribute('aria-label', `${headingText}の右クリックメニュー項目`);
+		this.CONTEXT_MENU_LISTS.set(kind, LIST);
+		section.append(HEADING, LIST);
+		this.RenderContextMenuList(kind);
 	}
 
 	/**
 	 * 指定した種類のメニュー項目を、いまの順序で描き直す
 	 * @param kind - 描き直すメニューの種類
 	 */
-	private renderContextMenuList(kind: ContextMenuKind): void {
-		const list = this.contextMenuLists.get(kind);
-		if (!list) {
+	private RenderContextMenuList(kind: ContextMenuKind): void {
+		// このメニューの一覧の枠
+		const LIST = this.CONTEXT_MENU_LISTS.get(kind);
+		// 枠が無い
+		if (!LIST) {
 			return;
 		}
 
 		// 順序配列を表示の基準にし、非表示配列はチェック状態へ投影する
-		list.innerHTML    = '';
-		const order       = kind === 'editor' ? this.settings.contextMenu.editorOrder : this.settings.contextMenu.tabOrder;
-		const hiddenItems = new Set(kind === 'editor' ? this.settings.contextMenu.editorHidden : this.settings.contextMenu.tabHidden);
-		order.forEach((itemId, index) => {
-			const row       = document.createElement('div');
-			row.className   = 'tms-mde-settings-context-menu-item';
-			const visible   = document.createElement('input');
-			visible.type    = 'checkbox';
-			visible.checked = !hiddenItems.has(itemId);
-			visible.setAttribute('aria-label', `${CONTEXT_MENU_ITEM_LABELS[itemId] ?? itemId}を表示`);
+		LIST.innerHTML     = '';
+		// 項目の並び
+		const ORDER        = kind === 'editor' ? this.settings.contextMenu.editorOrder : this.settings.contextMenu.tabOrder;
+		// 隠す項目
+		const HIDDEN_ITEMS = new Set(kind === 'editor' ? this.settings.contextMenu.editorHidden : this.settings.contextMenu.tabHidden);
+		ORDER.forEach((itemId, index) => {
+			// 1 つの項目の行
+			const ROW       = document.createElement('div');
+			ROW.className   = 'tms-mde-settings-context-menu-item';
+			// 「表示する」のチェック。変えたら保存する
+			const VISIBLE   = document.createElement('input');
+			VISIBLE.type    = 'checkbox';
+			VISIBLE.checked = !HIDDEN_ITEMS.has(itemId);
+			VISIBLE.setAttribute('aria-label', `${CONTEXT_MENU_ITEM_LABELS[itemId] ?? itemId}を表示`);
 			// チェックの変更で、その項目の表示と非表示を保存する
-			visible.addEventListener('change', () => void this.setContextMenuItemVisible(kind, itemId, visible.checked, visible));
-			const label       = document.createElement('span');
-			label.className   = 'tms-mde-settings-context-menu-label';
-			label.textContent = CONTEXT_MENU_ITEM_LABELS[itemId] ?? itemId;
-			if (isContextMenuSeparator(itemId)) {
-				row.classList.add('is-separator');
+			VISIBLE.addEventListener('change', () => void this.SetContextMenuItemVisible(kind, itemId, VISIBLE.checked, VISIBLE));
+			// 項目の名前
+			const LABEL       = document.createElement('span');
+			LABEL.className   = 'tms-mde-settings-context-menu-label';
+			LABEL.textContent = CONTEXT_MENU_ITEM_LABELS[itemId] ?? itemId;
+			// 区切り線の項目には、区切り線の印を付ける
+			if (IsContextMenuSeparator(itemId)) {
+				ROW.classList.add('is-separator');
 			}
 
-			const actions     = document.createElement('div');
-			actions.className = 'tms-mde-settings-context-menu-actions';
-			const up          = document.createElement('button');
-			up.type           = 'button';
-			up.textContent    = '上へ';
-			up.disabled       = index === 0;
-			up.setAttribute('aria-label', `${label.textContent}を上へ移動`);
+			// 並べ替えのボタンの欄
+			const ACTIONS     = document.createElement('div');
+			ACTIONS.className = 'tms-mde-settings-context-menu-actions';
+			// 「上へ」のボタン
+			const UP          = document.createElement('button');
+			UP.type           = 'button';
+			UP.textContent    = '上へ';
+			UP.disabled       = index === 0;
+			UP.setAttribute('aria-label', `${LABEL.textContent}を上へ移動`);
 			// クリックでこの項目を一つ上へ動かす。先頭ではボタン自体が無効
-			up.addEventListener('click', () => void this.moveContextMenuItem(kind, itemId, -1, up));
-			const down       = document.createElement('button');
-			down.type        = 'button';
-			down.textContent = '下へ';
-			down.disabled    = index === order.length - 1;
-			down.setAttribute('aria-label', `${label.textContent}を下へ移動`);
+			UP.addEventListener('click', () => void this.MoveContextMenuItem(kind, itemId, -1, UP));
+			// 「下へ」のボタン
+			const DOWN       = document.createElement('button');
+			DOWN.type        = 'button';
+			DOWN.textContent = '下へ';
+			DOWN.disabled    = index === ORDER.length - 1;
+			DOWN.setAttribute('aria-label', `${LABEL.textContent}を下へ移動`);
 			// クリックでこの項目を一つ下へ動かす。末尾ではボタン自体が無効
-			down.addEventListener('click', () => void this.moveContextMenuItem(kind, itemId, 1, down));
-			actions.append(up, down);
-			row.append(visible, label, actions);
-			list.appendChild(row);
+			DOWN.addEventListener('click', () => void this.MoveContextMenuItem(kind, itemId, 1, DOWN));
+			ACTIONS.append(UP, DOWN);
+			ROW.append(VISIBLE, LABEL, ACTIONS);
+			LIST.appendChild(ROW);
 		});
 	}
 
@@ -1133,14 +1208,18 @@ export class SettingsModal {
 	 * @param visible - 表示するなら true
 	 * @param control - 失敗したときに戻すチェックボックス
 	 */
-	private async setContextMenuItemVisible(kind: ContextMenuKind, itemId: string, visible: boolean, control: HTMLInputElement): Promise<void> {
-		const next      = this.cloneContextMenuSettings();
-		const hiddenKey = kind === 'editor' ? 'editorHidden' : 'tabHidden';
-		const hidden    = new Set(next[hiddenKey]);
-		if (visible) hidden.delete(itemId);
-		else hidden.add(itemId);
-		next[hiddenKey] = [...hidden];
-		await this.saveContextMenuSettings(next, control);
+	private async SetContextMenuItemVisible(kind: ContextMenuKind, itemId: string, visible: boolean, control: HTMLInputElement): Promise<void> {
+		// 今の設定を写したもの。ここを変えて保存する
+		const NEXT       = this.CloneContextMenuSettings();
+		// 隠す項目のキー。エディタかタブか
+		const HIDDEN_KEY = kind === 'editor' ? 'editorHidden' : 'tabHidden';
+		// 隠す項目
+		const HIDDEN     = new Set(NEXT[HIDDEN_KEY]);
+		// 表示するなら隠す項目から除き、隠すなら加える
+		if (visible) HIDDEN.delete(itemId);
+		else HIDDEN.add(itemId);
+		NEXT[HIDDEN_KEY] = [...HIDDEN];
+		await this.SaveContextMenuSettings(NEXT, control);
 	}
 
 	/**
@@ -1151,19 +1230,21 @@ export class SettingsModal {
 	 * @param direction - -1 は上、1 は下
 	 * @param control - 保存中に無効にするボタン
 	 */
-	private async moveContextMenuItem(kind: ContextMenuKind, itemId: string, direction: -1 | 1, control: HTMLButtonElement): Promise<void> {
-		const next     = this.cloneContextMenuSettings();
-		const orderKey = kind === 'editor' ? 'editorOrder' : 'tabOrder';
-		next[orderKey] = moveContextMenuItem(next[orderKey], itemId, direction);
-		await this.saveContextMenuSettings(next, control);
+	private async MoveContextMenuItem(kind: ContextMenuKind, itemId: string, direction: -1 | 1, control: HTMLButtonElement): Promise<void> {
+		// 今の設定を写したもの。ここを変えて保存する
+		const NEXT      = this.CloneContextMenuSettings();
+		// 並びのキー。エディタかタブか
+		const ORDER_KEY = kind === 'editor' ? 'editorOrder' : 'tabOrder';
+		NEXT[ORDER_KEY] = MoveContextMenuItem(NEXT[ORDER_KEY], itemId, direction);
+		await this.SaveContextMenuSettings(NEXT, control);
 	}
 
 	/**
 	 * 右クリックメニューを既定の並びへ戻し、保存する
 	 * @param control - 保存中に無効にするボタン
 	 */
-	private async resetContextMenus(control: HTMLButtonElement): Promise<void> {
-		await this.saveContextMenuSettings(createDefaultContextMenuSettings(), control, '右クリックメニューを既定値へ戻しました。');
+	private async ResetContextMenus(control: HTMLButtonElement): Promise<void> {
+		await this.SaveContextMenuSettings(CreateDefaultContextMenuSettings(), control, '右クリックメニューを既定値へ戻しました。');
 	}
 
 	/**
@@ -1173,21 +1254,21 @@ export class SettingsModal {
 	 * @param control - 保存中に無効にする入力かボタン
 	 * @param successMessage - 成功時に状態行へ出す文言。省略時はメニューを保存した旨
 	 */
-	private async saveContextMenuSettings(next: ContextMenuSettings, control: HTMLInputElement | HTMLButtonElement, successMessage = '右クリックメニュー設定を保存しました。'): Promise<void> {
+	private async SaveContextMenuSettings(next: ContextMenuSettings, control: HTMLInputElement | HTMLButtonElement, successMessage = '右クリックメニュー設定を保存しました。'): Promise<void> {
 		// 連打による保存競合を防ぎ、応答後は正規化済み設定から両メニューを再描画する
 		control.disabled = true;
-		this.setStatus('右クリックメニュー設定を保存中...');
+		this.SetStatus('右クリックメニュー設定を保存中...');
 		try {
-			this.settings             = await this.updateSettings({ contextMenu: next });
-			this.settings.contextMenu = normalizeContextMenuSettings(this.settings.contextMenu);
-			this.renderContextMenuList('editor');
-			this.renderContextMenuList('tab');
-			this.setStatus(successMessage);
+			this.settings             = await this.UpdateSettings({ contextMenu: next });
+			this.settings.contextMenu = NormalizeContextMenuSettings(this.settings.contextMenu);
+			this.RenderContextMenuList('editor');
+			this.RenderContextMenuList('tab');
+			this.SetStatus(successMessage);
 		} catch (error) {
 			// 失敗時もローカル設定を正として描画し直し、操作前のチェック・順序へ戻す
-			this.renderContextMenuList('editor');
-			this.renderContextMenuList('tab');
-			this.setStatus(this.formatError(error), true);
+			this.RenderContextMenuList('editor');
+			this.RenderContextMenuList('tab');
+			this.SetStatus(this.FormatError(error), true);
 		} finally {
 			control.disabled = false;
 		}
@@ -1197,13 +1278,14 @@ export class SettingsModal {
 	 * 編集で元の配列を壊さないよう、メニュー設定を複製する
 	 * @returns 並びと非表示をコピーした設定
 	 */
-	private cloneContextMenuSettings(): ContextMenuSettings {
-		const source = normalizeContextMenuSettings(this.settings.contextMenu);
+	private CloneContextMenuSettings(): ContextMenuSettings {
+		// 正規化した今の設定
+		const SOURCE = NormalizeContextMenuSettings(this.settings.contextMenu);
 		return {
-			editorOrder: [...source.editorOrder],
-			editorHidden: [...source.editorHidden],
-			tabOrder: [...source.tabOrder],
-			tabHidden: [...source.tabHidden]
+			editorOrder: [...SOURCE.editorOrder],
+			editorHidden: [...SOURCE.editorHidden],
+			tabOrder: [...SOURCE.tabOrder],
+			tabHidden: [...SOURCE.tabHidden]
 		};
 	}
 
@@ -1216,50 +1298,58 @@ export class SettingsModal {
 	 * ポータブル起動ではディレクトリの移動を出さない
 	 * @param section - 入力を足す節
 	 */
-	private renderDataAndUpdate(section: HTMLElement): void {
-		if (this.isPortable) {
-			const note       = document.createElement('p');
-			note.className   = 'tms-mde-settings-description';
-			note.textContent = 'ポータブル版では、設定・ログは TmsMdEditor.exe と同じ階層の data フォルダへ保存します。保存先は変更できません。';
-			section.appendChild(note);
-			this.addCheckbox(section, 'update.checkOnStartup', '起動時に更新を確認する');
+	private RenderDataAndUpdate(section: HTMLElement): void {
+		// ポータブル版は、保存先の説明と更新の確認だけを出す
+		if (this.IS_PORTABLE) {
+			// ポータブル版の補足
+			const NOTE       = document.createElement('p');
+			NOTE.className   = 'tms-mde-settings-description';
+			NOTE.textContent = 'ポータブル版では、設定・ログは TmsMdEditor.exe と同じ階層の data フォルダへ保存します。保存先は変更できません。';
+			section.appendChild(NOTE);
+			this.AddCheckbox(section, 'update.checkOnStartup', '起動時に更新を確認する');
 			return;
 		}
 
-		const dataDirRow            = document.createElement('div');
-		dataDirRow.className        = 'tms-mde-settings-row';
-		const label                 = document.createElement('span');
-		label.className             = 'tms-mde-settings-label';
-		label.textContent           = 'データ保存先 (dataDir)';
+		// データの保存先の行
+		const DATA_DIR_ROW          = document.createElement('div');
+		DATA_DIR_ROW.className      = 'tms-mde-settings-row';
+		// 行の見出し
+		const LABEL                 = document.createElement('span');
+		LABEL.className             = 'tms-mde-settings-label';
+		LABEL.textContent           = 'データ保存先 (dataDir)';
 		this.dataDirInput           = document.createElement('input');
 		this.dataDirInput.type      = 'text';
 		this.dataDirInput.readOnly  = true;
 		this.dataDirInput.value     = this.dataDirInfo.dataDir;
 		this.dataDirInput.className = 'tms-mde-settings-path';
 		this.dataDirInput.setAttribute('aria-label', '現在のデータ保存先');
-		const actions      = document.createElement('div');
-		actions.className  = 'tms-mde-settings-row-actions';
-		const browse       = document.createElement('button');
-		browse.type        = 'button';
-		browse.textContent = '参照';
+		// 行の右のボタンの欄
+		const ACTIONS      = document.createElement('div');
+		ACTIONS.className  = 'tms-mde-settings-row-actions';
+		// 「参照」のボタン。保存先のフォルダを選ばせる
+		const BROWSE       = document.createElement('button');
+		BROWSE.type        = 'button';
+		BROWSE.textContent = '参照';
 		// クリックでデータフォルダの選択を開く
-		browse.addEventListener('click', () => void this.changeDataDir());
-		const reset       = document.createElement('button');
-		reset.type        = 'button';
-		reset.textContent = '既定値へ戻す';
-		reset.disabled    = this.dataDirInfo.dataDir.toLowerCase() === this.dataDirInfo.defaultDataDir.toLowerCase();
+		BROWSE.addEventListener('click', () => void this.ChangeDataDir());
+		// 「既定値へ戻す」のボタン。既定の保存先と同じときは押せない
+		const RESET       = document.createElement('button');
+		RESET.type        = 'button';
+		RESET.textContent = '既定値へ戻す';
+		RESET.disabled    = this.dataDirInfo.dataDir.toLowerCase() === this.dataDirInfo.defaultDataDir.toLowerCase();
 		// クリックでデータフォルダを既定の場所へ戻す。既定と同じときはボタンが無効
-		reset.addEventListener('click', () => void this.resetDataDir());
-		this.dataDirResetButton = reset;
-		actions.append(browse, reset);
-		dataDirRow.append(label, this.dataDirInput, actions);
-		section.appendChild(dataDirRow);
+		RESET.addEventListener('click', () => void this.ResetDataDir());
+		this.dataDirResetButton = RESET;
+		ACTIONS.append(BROWSE, RESET);
+		DATA_DIR_ROW.append(LABEL, this.dataDirInput, ACTIONS);
+		section.appendChild(DATA_DIR_ROW);
 
-		const note       = document.createElement('p');
-		note.className   = 'tms-mde-settings-description';
-		note.textContent = '変更時は config・snippets・backups を新しい保存先へコピーします。移行元は削除しません。';
-		section.appendChild(note);
-		this.addCheckbox(section, 'update.checkOnStartup', '起動時に更新を確認する');
+		// この欄の補足
+		const NOTE       = document.createElement('p');
+		NOTE.className   = 'tms-mde-settings-description';
+		NOTE.textContent = '変更時は config・snippets・backups を新しい保存先へコピーします。移行元は削除しません。';
+		section.appendChild(NOTE);
+		this.AddCheckbox(section, 'update.checkOnStartup', '起動時に更新を確認する');
 	}
 
 	// ----------------------------------------------
@@ -1273,13 +1363,14 @@ export class SettingsModal {
 	 * @param label - 入力のラベル
 	 * @returns 足した行
 	 */
-	private addText(section: HTMLElement, key: string, label: string): HTMLDivElement {
-		const input = document.createElement('input');
-		input.type  = 'text';
-		input.value = String(this.getValue(key));
+	private AddText(section: HTMLElement, key: string, label: string): HTMLDivElement {
+		// 文字の入力欄
+		const INPUT = document.createElement('input');
+		INPUT.type  = 'text';
+		INPUT.value = String(this.GetValue(key));
 		// 入力を確定したときだけ、文字列のまま保存する
-		input.addEventListener('change', () => void this.saveValue(key, input.value, input));
-		return this.addControlRow(section, key, label, input);
+		INPUT.addEventListener('change', () => void this.SaveValue(key, INPUT.value, INPUT));
+		return this.AddControlRow(section, key, label, INPUT);
 	}
 
 	/**
@@ -1291,15 +1382,16 @@ export class SettingsModal {
 	 * @param max - 受け付ける最大値
 	 * @returns 足した行
 	 */
-	private addNumber(section: HTMLElement, key: string, label: string, min: number, max: number): HTMLDivElement {
-		const input = document.createElement('input');
-		input.type  = 'number';
-		input.min   = String(min);
-		input.max   = String(max);
-		input.value = String(this.getValue(key));
+	private AddNumber(section: HTMLElement, key: string, label: string, min: number, max: number): HTMLDivElement {
+		// 数の入力欄
+		const INPUT = document.createElement('input');
+		INPUT.type  = 'number';
+		INPUT.min   = String(min);
+		INPUT.max   = String(max);
+		INPUT.value = String(this.GetValue(key));
 		// 入力を確定したときだけ、数値にして保存する
-		input.addEventListener('change', () => void this.saveValue(key, Number(input.value), input));
-		return this.addControlRow(section, key, label, input);
+		INPUT.addEventListener('change', () => void this.SaveValue(key, Number(INPUT.value), INPUT));
+		return this.AddControlRow(section, key, label, INPUT);
 	}
 
 	/**
@@ -1311,48 +1403,55 @@ export class SettingsModal {
 	 * @param options - 空を許すかと、空のとき示す文言、カラーピッカーの代替色。省略時は空を許さない
 	 * @returns 足した行
 	 */
-	private addColor(section: HTMLElement, key: string, label: string, options?: { allowEmpty?: boolean; emptyPlaceholder?: string; pickerFallback?: string }): HTMLDivElement {
-		const allowEmpty     = options?.allowEmpty === true;
-		const pickerFallback = options?.pickerFallback ?? '#888888';
-		const current        = String(this.getValue(key) ?? '');
-		const wrap           = document.createElement('div');
-		wrap.className       = 'tms-mde-settings-color';
-		const picker         = document.createElement('input');
-		picker.type          = 'color';
-		picker.value         = toColorInputValue(current, pickerFallback);
-		picker.setAttribute('aria-label', `${label}の色見本`);
-		const input       = document.createElement('input');
-		input.type        = 'text';
-		input.value       = current;
-		input.spellcheck  = false;
-		input.placeholder = options?.emptyPlaceholder ?? '';
-		input.setAttribute('aria-label', label);
+	private AddColor(section: HTMLElement, key: string, label: string, options?: { allowEmpty?: boolean; emptyPlaceholder?: string; pickerFallback?: string }): HTMLDivElement {
+		// 空を許すか
+		const ALLOW_EMPTY     = options?.allowEmpty === true;
+		// 値が空か色でないときに色見本へ出す色
+		const PICKER_FALLBACK = options?.pickerFallback ?? '#888888';
+		// 今の値
+		const CURRENT         = String(this.GetValue(key) ?? '');
+		// 色見本と入力欄の囲み
+		const WRAP            = document.createElement('div');
+		WRAP.className        = 'tms-mde-settings-color';
+		// 色見本
+		const PICKER          = document.createElement('input');
+		PICKER.type           = 'color';
+		PICKER.value          = ToColorInputValue(CURRENT, PICKER_FALLBACK);
+		PICKER.setAttribute('aria-label', `${label}の色見本`);
+		// 色の値の入力欄
+		const INPUT       = document.createElement('input');
+		INPUT.type        = 'text';
+		INPUT.value       = CURRENT;
+		INPUT.spellcheck  = false;
+		INPUT.placeholder = options?.emptyPlaceholder ?? '';
+		INPUT.setAttribute('aria-label', label);
 		// 見本を動かしているあいだ、テキスト欄だけを同じ色へ追従させる。まだ保存しない
-		picker.addEventListener('input', () => {
-			input.value = picker.value;
+		PICKER.addEventListener('input', () => {
+			INPUT.value = PICKER.value;
 		});
 		// 見本を確定したとき、その色を保存する
-		picker.addEventListener('change', () => void this.saveValue(key, picker.value, input));
+		PICKER.addEventListener('change', () => void this.SaveValue(key, PICKER.value, INPUT));
 		// テキスト欄を確定したとき、空欄の許可と色の形式を見て保存する
-		input.addEventListener('change', () => {
-			const trimmed = input.value.trim();
+		INPUT.addEventListener('change', () => {
+			// 前後の空白を除いた値
+			const TRIMMED = INPUT.value.trim();
 			// hover色だけは空値をテーマ色指定として扱い、その他はCSS色形式を必須にする
-			if (allowEmpty && trimmed.length === 0) {
-				void this.saveValue(key, '', input);
+			if (ALLOW_EMPTY && TRIMMED.length === 0) {
+				void this.SaveValue(key, '', INPUT);
 				return;
 			}
 
 			// 空でないが、許可する16進色ではない。保存せず入力を戻す
-			if (!isCssHexColor(trimmed)) {
-				this.setStatus('色は #RGB / #RRGGBB / #RRGGBBAA で指定してください。', true);
-				this.syncControls();
+			if (!IsCssHexColor(TRIMMED)) {
+				this.SetStatus('色は #RGB / #RRGGBB / #RRGGBBAA で指定してください。', true);
+				this.SyncControls();
 				return;
 			}
 
-			void this.saveValue(key, trimmed, input);
+			void this.SaveValue(key, TRIMMED, INPUT);
 		});
-		wrap.append(picker, input);
-		return this.addControlRow(section, key, label, input, wrap);
+		WRAP.append(PICKER, INPUT);
+		return this.AddControlRow(section, key, label, INPUT, WRAP);
 	}
 
 	/**
@@ -1362,13 +1461,14 @@ export class SettingsModal {
 	 * @param label - チェックの文言
 	 * @returns 足した行
 	 */
-	private addCheckbox(section: HTMLElement, key: string, label: string): HTMLDivElement {
-		const input   = document.createElement('input');
-		input.type    = 'checkbox';
-		input.checked = Boolean(this.getValue(key));
+	private AddCheckbox(section: HTMLElement, key: string, label: string): HTMLDivElement {
+		// チェック
+		const INPUT   = document.createElement('input');
+		INPUT.type    = 'checkbox';
+		INPUT.checked = Boolean(this.GetValue(key));
 		// チェックの変更で、その真偽値を保存する
-		input.addEventListener('change', () => void this.saveValue(key, input.checked, input));
-		return this.addControlRow(section, key, label, input);
+		INPUT.addEventListener('change', () => void this.SaveValue(key, INPUT.checked, INPUT));
+		return this.AddControlRow(section, key, label, INPUT);
 	}
 
 	/**
@@ -1379,18 +1479,20 @@ export class SettingsModal {
 	 * @param options - 値と表示名の組。並びがリストの順
 	 * @returns 足した行
 	 */
-	private addSelect(section: HTMLElement, key: string, label: string, options: Array<[string, string]>): HTMLDivElement {
-		const select = document.createElement('select');
+	private AddSelect(section: HTMLElement, key: string, label: string, options: Array<[string, string]>): HTMLDivElement {
+		// 選択欄
+		const SELECT = document.createElement('select');
 		options.forEach(([value, text]) => {
-			const option       = document.createElement('option');
-			option.value       = value;
-			option.textContent = text;
-			select.appendChild(option);
+			// 選択肢
+			const OPTION       = document.createElement('option');
+			OPTION.value       = value;
+			OPTION.textContent = text;
+			SELECT.appendChild(OPTION);
 		});
-		select.value = String(this.getValue(key));
+		SELECT.value = String(this.GetValue(key));
 		// 選択を変えたとき、その値を保存する
-		select.addEventListener('change', () => void this.saveValue(key, select.value, select));
-		return this.addControlRow(section, key, label, select);
+		SELECT.addEventListener('change', () => void this.SaveValue(key, SELECT.value, SELECT));
+		return this.AddControlRow(section, key, label, SELECT);
 	}
 
 	/**
@@ -1402,28 +1504,31 @@ export class SettingsModal {
 	 * @param wrapper - 入力の代わりに行へ置く要素。色入力のように複数あるときだけ渡す
 	 * @returns 足した行
 	 */
-	private addControlRow(section: HTMLElement, key: string, labelText: string, control: SettingControl, wrapper?: HTMLElement): HTMLDivElement {
-		const row         = document.createElement('div');
-		row.className     = 'tms-mde-settings-row';
-		const label       = document.createElement('span');
-		label.className   = 'tms-mde-settings-label';
-		label.textContent = labelText;
-		const reset       = document.createElement('button');
-		reset.type        = 'button';
-		reset.className   = 'tms-mde-settings-reset';
-		reset.textContent = 'リセット';
-		reset.setAttribute('aria-label', `${labelText}をリセット`);
+	private AddControlRow(section: HTMLElement, key: string, labelText: string, control: SettingControl, wrapper?: HTMLElement): HTMLDivElement {
+		// 設定の行
+		const ROW         = document.createElement('div');
+		ROW.className     = 'tms-mde-settings-row';
+		// 行の見出し
+		const LABEL       = document.createElement('span');
+		LABEL.className   = 'tms-mde-settings-label';
+		LABEL.textContent = labelText;
+		// 「リセット」のボタン。この項目を既定値へ戻す
+		const RESET       = document.createElement('button');
+		RESET.type        = 'button';
+		RESET.className   = 'tms-mde-settings-reset';
+		RESET.textContent = 'リセット';
+		RESET.setAttribute('aria-label', `${labelText}をリセット`);
 		// クリックでこの項目だけを既定へ戻す。ボタンの送信は止める
-		reset.addEventListener('click', (event) => {
+		RESET.addEventListener('click', (event) => {
 			event.preventDefault();
-			void this.resetItem(key);
+			void this.ResetItem(key);
 		});
 		control.setAttribute('aria-label', labelText);
 
-		row.append(label, wrapper ?? control, reset);
-		section.appendChild(row);
-		this.bindings.push({ key, control });
-		return row;
+		ROW.append(LABEL, wrapper ?? control, RESET);
+		section.appendChild(ROW);
+		this.BINDINGS.push({ key, control });
+		return ROW;
 	}
 
 	/**
@@ -1433,20 +1538,20 @@ export class SettingsModal {
 	 * @param value - 保存する値
 	 * @param control - 成功と失敗のどちらでも表示を合わせる入力
 	 */
-	private async saveValue(key: string, value: unknown, control: SettingControl): Promise<void> {
+	private async SaveValue(key: string, value: unknown, control: SettingControl): Promise<void> {
 		// 同じ入力から保存を重ねないよう一時無効化し、応答の設定値で関連コントロールも同期する
 		control.disabled = true;
-		this.setStatus('保存中...');
+		this.SetStatus('保存中...');
 		try {
 			// 保存後に正規化された設定。失敗したときはここに来ない
-			const next    = await this.updateSettings(createNestedPatch(key, value));
-			this.settings = next;
-			this.syncControls();
-			this.updateExternalBrowserCommandVisibility();
-			this.setStatus('設定を保存しました。');
+			const NEXT    = await this.UpdateSettings(CreateNestedPatch(key, value));
+			this.settings = NEXT;
+			this.SyncControls();
+			this.UpdateExternalBrowserCommandVisibility();
+			this.SetStatus('設定を保存しました。');
 		} catch (error) {
-			this.syncControls();
-			this.setStatus(this.formatError(error), true);
+			this.SyncControls();
+			this.SetStatus(this.FormatError(error), true);
 		} finally {
 			control.disabled = false;
 			// 保存中にダイアログが閉じられた入力は、文書に残っていないのでフォーカスしない
@@ -1463,35 +1568,35 @@ export class SettingsModal {
 	 * @param shortcut - 入力されたショートカット。空なら保存しない
 	 * @param input - 失敗したときに元の値へ戻す入力
 	 */
-	private async saveKeybinding(definition: KeybindingDefinition, shortcut: string, input: HTMLInputElement): Promise<void> {
+	private async SaveKeybinding(definition: KeybindingDefinition, shortcut: string, input: HTMLInputElement): Promise<void> {
 		// 競合は利用者が意図して重複させる場合もあるため、禁止ではなく確認警告として扱う
 		// 他の割り当てと重なるキー。空なら競合は無い
-		const conflicts          = findShortcutConflicts(this.settings.keybindings as unknown as Record<string, string>, definition.key, shortcut);
+		const CONFLICTS          = FindShortcutConflicts(this.settings.keybindings as unknown as Record<string, string>, definition.key, shortcut);
 		// 変更できない操作と重なるキー。空なら固定側の競合は無い
-		const fixedConflicts     = findShortcutConflicts(FIXED_SHORTCUTS, '', shortcut);
+		const FIXED_CONFLICTS    = FindShortcutConflicts(FIXED_SHORTCUTS, '', shortcut);
 		// 確認ダイアログに出す警告。無ければ確認せず保存する
-		const warnings: string[] = [];
+		const WARNINGS: string[] = [];
 		// 変更できる操作と重なっているときだけ、相手の表示名を警告に足す
-		if (conflicts.length > 0) {
+		if (CONFLICTS.length > 0) {
 			// 定義が無いキーは、表示名の代わりにキー文字列を出す
-			const labels = conflicts.map((key) => KEYBINDING_DEFINITIONS.find((item) => item.key === key)?.label ?? key);
-			warnings.push(`「${labels.join('、')}」と競合します。`);
+			const LABELS = CONFLICTS.map((key) => KEYBINDING_DEFINITIONS.find((item) => item.key === key)?.label ?? key);
+			WARNINGS.push(`「${LABELS.join('、')}」と競合します。`);
 		}
 		// 固定操作と重なっている
-		if (fixedConflicts.length > 0) {
-			warnings.push(`固定操作「${fixedConflicts.join('、')}」と競合します。`);
+		if (FIXED_CONFLICTS.length > 0) {
+			WARNINGS.push(`固定操作「${FIXED_CONFLICTS.join('、')}」と競合します。`);
 		}
 		// Windows がアプリへ渡さない既知の組み合わせ
-		if (isKnownWindowsReservedShortcut(shortcut)) {
-			warnings.push('Ctrl+Shift+0 はWindowsで予約され、アプリへ届かない環境があります。');
+		if (IsKnownWindowsReservedShortcut(shortcut)) {
+			WARNINGS.push('Ctrl+Shift+0 はWindowsで予約され、アプリへ届かない環境があります。');
 		}
 		// 警告があり、かつ利用者が保存を拒んだ。片方だけではキャンセルしない
-		if (warnings.length > 0 && !window.confirm(`${warnings.join('\n')}\n\nこの割り当てを保存しますか？`)) {
-			this.setStatus('キーバインドの変更をキャンセルしました。');
+		if (WARNINGS.length > 0 && !window.confirm(`${WARNINGS.join('\n')}\n\nこの割り当てを保存しますか？`)) {
+			this.SetStatus('キーバインドの変更をキャンセルしました。');
 			return;
 		}
 
-		await this.saveValue(`keybindings.${definition.key}`, shortcut, input);
+		await this.SaveValue(`keybindings.${definition.key}`, shortcut, input);
 	}
 
 	/**
@@ -1500,99 +1605,99 @@ export class SettingsModal {
 	 * @returns 保存後の画面設定
 	 * @throws {Error} 保存に失敗したとき、C# のメッセージで reject する
 	 */
-	private async updateSettings(patch: Record<string, unknown>): Promise<AppSettings> {
+	private async UpdateSettings(patch: Record<string, unknown>): Promise<AppSettings> {
 		// C# が正規化した保存結果。失敗時は config が無い
-		const result = await invokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configUpdate, { settings: patch });
+		const RESULT = await InvokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configUpdate, { settings: patch });
 		// 失敗、または設定本体が無い。どちらかなら画面へ反映しない
-		if (!result.success || !result.config) {
-			throw new Error(result.message ?? '設定を保存できませんでした。');
+		if (!RESULT.success || !RESULT.config) {
+			throw new Error(RESULT.message ?? '設定を保存できませんでした。');
 		}
 		// ネイティブ側で既定値補完・正規化された設定を、モーダル外の実行状態にも反映する
-		this.options.onSettingsApplied(result.config.settings);
-		return result.config.settings;
+		this.OPTIONS.OnSettingsApplied(RESULT.config.settings);
+		return RESULT.config.settings;
 	}
 
 	/**
 	 * 1 つの設定キーを既定値へ戻し、入力と画面へ反映する
 	 * @param key - 戻す設定キー。ドット区切りもそのまま渡す
 	 */
-	private async resetItem(key: string): Promise<void> {
-		this.setStatus('リセット中...');
+	private async ResetItem(key: string): Promise<void> {
+		this.SetStatus('リセット中...');
 		try {
 			// 1 項目を既定へ戻したあとの設定。失敗時は config が無い
-			const result = await invokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetItem, { itemKey: key });
+			const RESULT = await InvokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetItem, { itemKey: key });
 			// 失敗、または設定本体が無い。どちらかなら画面は変えない
-			if (!result.success || !result.config) {
-				throw new Error(result.message ?? '設定をリセットできませんでした。');
+			if (!RESULT.success || !RESULT.config) {
+				throw new Error(RESULT.message ?? '設定をリセットできませんでした。');
 			}
-			this.settings = result.config.settings;
-			this.options.onSettingsApplied(this.settings);
-			this.syncControls();
-			this.renderContextMenuList('editor');
-			this.renderContextMenuList('tab');
-			this.updateExternalBrowserCommandVisibility();
+			this.settings = RESULT.config.settings;
+			this.OPTIONS.OnSettingsApplied(this.settings);
+			this.SyncControls();
+			this.RenderContextMenuList('editor');
+			this.RenderContextMenuList('tab');
+			this.UpdateExternalBrowserCommandVisibility();
 			// 有効一覧だけ戻しても、適用済みの CSS は残るので読み直す
 			if (key === 'cssSnippets.enabled') {
 				// 有効一覧のリセットはCSS本体の再適用まで行わないと画面に古いスタイルが残る
-				await this.reloadSnippets();
+				await this.ReloadSnippets();
 			}
-			this.setStatus('設定を既定値へ戻しました。');
+			this.SetStatus('設定を既定値へ戻しました。');
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
 	/**
 	 * すべての設定を既定へ戻し、ダイアログを描き直す
 	 */
-	private async resetAll(): Promise<void> {
+	private async ResetAll(): Promise<void> {
 		// 全項目を戻す前の確認。拒まれたら何も送らない
 		if (!window.confirm('dataDirを除くすべての設定を既定値へ戻します。よろしいですか？')) {
 			return;
 		}
-		this.setStatus('すべての設定をリセット中...');
+		this.SetStatus('すべての設定をリセット中...');
 		try {
 			// 全項目を既定へ戻したあとの設定。失敗時は config が無い
-			const result = await invokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetAll);
+			const RESULT = await InvokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetAll);
 			// 失敗、または設定本体が無い。どちらかなら画面は変えない
-			if (!result.success || !result.config) {
-				throw new Error(result.message ?? '設定をリセットできませんでした。');
+			if (!RESULT.success || !RESULT.config) {
+				throw new Error(RESULT.message ?? '設定をリセットできませんでした。');
 			}
-			this.settings = result.config.settings;
-			this.options.onSettingsApplied(this.settings);
-			this.syncControls();
-			this.renderContextMenuList('editor');
-			this.renderContextMenuList('tab');
-			this.updateExternalBrowserCommandVisibility();
-			await this.reloadSnippets();
-			this.setStatus('すべての設定を既定値へ戻しました。');
+			this.settings = RESULT.config.settings;
+			this.OPTIONS.OnSettingsApplied(this.settings);
+			this.SyncControls();
+			this.RenderContextMenuList('editor');
+			this.RenderContextMenuList('tab');
+			this.UpdateExternalBrowserCommandVisibility();
+			await this.ReloadSnippets();
+			this.SetStatus('すべての設定を既定値へ戻しました。');
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
 	/**
 	 * CSS スニペットを読み直し、一覧と状態行を更新する
 	 */
-	private async reloadSnippets(): Promise<void> {
-		this.setStatus('CSSスニペットを再読み込み中...');
+	private async ReloadSnippets(): Promise<void> {
+		this.SetStatus('CSSスニペットを再読み込み中...');
 		try {
-			this.cssSnippets = await invokeBridge<CssSnippetsResponse>(BRIDGE_METHOD.cssSnippetsList);
-			this.options.onCssSnippetsApplied(this.cssSnippets);
-			this.updateSnippetDirectoryInfo();
-			this.renderSnippetList();
+			this.cssSnippets = await InvokeBridge<CssSnippetsResponse>(BRIDGE_METHOD.cssSnippetsList);
+			this.OPTIONS.OnCssSnippetsApplied(this.cssSnippets);
+			this.UpdateSnippetDirectoryInfo();
+			this.RenderSnippetList();
 			// 読み込み結果の文言と、失敗として出すか。一覧が空でもエラーとは限らない
-			const status = getCssSnippetsReloadStatus(this.cssSnippets);
-			this.setStatus(status.message, status.isError);
+			const STATUS = GetCssSnippetsReloadStatus(this.cssSnippets);
+			this.SetStatus(STATUS.message, STATUS.isError);
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
 	/**
 	 * スニペットの有効チェックを、最新の一覧から描き直す
 	 */
-	private renderSnippetList(): void {
+	private RenderSnippetList(): void {
 		// 一覧の置き場所がまだ無い。描く前にセクションが閉じられたとき
 		if (!this.snippetsList) {
 			return;
@@ -1601,44 +1706,44 @@ export class SettingsModal {
 		// フォルダに CSS が無い。チェックは出さず説明だけ出す
 		if (this.cssSnippets.snippets.length === 0) {
 			// 空であることを示す段落
-			const empty       = document.createElement('p');
-			empty.className   = 'tms-mde-settings-description';
-			empty.textContent = '.css ファイルがありません。';
-			this.snippetsList.appendChild(empty);
+			const EMPTY       = document.createElement('p');
+			EMPTY.className   = 'tms-mde-settings-description';
+			EMPTY.textContent = '.css ファイルがありません。';
+			this.snippetsList.appendChild(EMPTY);
 			return;
 		}
 
 		this.cssSnippets.snippets.forEach((snippet) => {
 			// 1 ファイル分の行。チェックと名前を並べる
-			const label       = document.createElement('label');
-			label.className   = 'tms-mde-settings-snippet';
+			const LABEL       = document.createElement('label');
+			LABEL.className   = 'tms-mde-settings-snippet';
 			// そのファイルを有効にするチェック。読み込みエラーのあいだは操作できない
-			const checkbox    = document.createElement('input');
-			checkbox.type     = 'checkbox';
-			checkbox.checked  = snippet.enabled;
-			checkbox.disabled = Boolean(snippet.error);
+			const CHECKBOX    = document.createElement('input');
+			CHECKBOX.type     = 'checkbox';
+			CHECKBOX.checked  = snippet.enabled;
+			CHECKBOX.disabled = Boolean(snippet.error);
 			// チェックの変更で、そのスニペットの有効だけを保存する。読み込みエラーの項目は無効のまま
-			checkbox.addEventListener('change', () => void this.toggleSnippet(snippet.name, checkbox.checked, checkbox));
+			CHECKBOX.addEventListener('change', () => void this.ToggleSnippet(snippet.name, CHECKBOX.checked, CHECKBOX));
 			// ファイル名。パスは出さない
-			const name       = document.createElement('span');
-			name.textContent = snippet.name;
-			label.append(checkbox, name);
+			const NAME       = document.createElement('span');
+			NAME.textContent = snippet.name;
+			LABEL.append(CHECKBOX, NAME);
 			// そのファイルを読めなかった。理由を行の末尾に出す
 			if (snippet.error) {
 				// 読み込み失敗の理由
-				const error       = document.createElement('span');
-				error.className   = 'tms-mde-settings-inline-error';
-				error.textContent = snippet.error;
-				label.appendChild(error);
+				const ERROR       = document.createElement('span');
+				ERROR.className   = 'tms-mde-settings-inline-error';
+				ERROR.textContent = snippet.error;
+				LABEL.appendChild(ERROR);
 			}
-			this.snippetsList?.appendChild(label);
+			this.snippetsList?.appendChild(LABEL);
 		});
 	}
 
 	/**
 	 * スニペットフォルダのパスと、フォルダ自体のエラー表示を更新する
 	 */
-	private updateSnippetDirectoryInfo(): void {
+	private UpdateSnippetDirectoryInfo(): void {
 		// パス表示が描かれているときだけ文言を替える。セクション未描画なら何もしない
 		if (this.snippetDirectoryPath) {
 			this.snippetDirectoryPath.textContent = `現在参照しているフォルダ: ${this.cssSnippets.directoryPath}`;
@@ -1658,27 +1763,27 @@ export class SettingsModal {
 	 * @param enabled - 有効にするなら true
 	 * @param checkbox - 失敗したときに戻すチェックボックス
 	 */
-	private async toggleSnippet(name: string, enabled: boolean, checkbox: HTMLInputElement): Promise<void> {
+	private async ToggleSnippet(name: string, enabled: boolean, checkbox: HTMLInputElement): Promise<void> {
 		// Setで重複を避けながら対象名だけを増減し、保存後の一覧は実ファイル状態から再取得する
 		// 保存する有効ファイル名。同じ名前は 1 つにまとめる
-		const current = new Set(this.settings.cssSnippets.enabled);
+		const CURRENT = new Set(this.settings.cssSnippets.enabled);
 		// オンにしたファイルを一覧へ足す
 		if (enabled) {
-			current.add(name);
+			CURRENT.add(name);
 		} else {
-			current.delete(name);
+			CURRENT.delete(name);
 		}
 
 		checkbox.disabled = true;
 		try {
-			this.settings = await this.updateSettings({
-				cssSnippets: { enabled: [...current] }
+			this.settings = await this.UpdateSettings({
+				cssSnippets: { enabled: [...CURRENT] }
 			});
-			await this.reloadSnippets();
+			await this.ReloadSnippets();
 		} catch (error) {
 			// 保存失敗時はチェックだけ先に反転していたため、直前の状態へ戻す
 			checkbox.checked = !enabled;
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		} finally {
 			checkbox.disabled = false;
 		}
@@ -1687,12 +1792,12 @@ export class SettingsModal {
 	/**
 	 * スニペットフォルダを OS のエクスプローラーで開く
 	 */
-	private async openSnippetsFolder(): Promise<void> {
+	private async OpenSnippetsFolder(): Promise<void> {
 		try {
-			await invokeBridge(BRIDGE_METHOD.cssSnippetsOpenFolder);
-			this.setStatus('CSSスニペットフォルダを開きました。');
+			await InvokeBridge(BRIDGE_METHOD.cssSnippetsOpenFolder);
+			this.SetStatus('CSSスニペットフォルダを開きました。');
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
@@ -1700,79 +1805,79 @@ export class SettingsModal {
 	 * 新しいデータディレクトリを選び、設定の場所を移す
 	 * キャンセルと失敗では、いまの場所のままにする
 	 */
-	private async changeDataDir(): Promise<void> {
+	private async ChangeDataDir(): Promise<void> {
 		// ポータブル版は保存先を動かせない
-		if (this.isPortable) {
-			this.setStatus('ポータブル版ではデータ保存先を変更できません。', true);
+		if (this.IS_PORTABLE) {
+			this.SetStatus('ポータブル版ではデータ保存先を変更できません。', true);
 			return;
 		}
 		// 設定だけでなく複数ディレクトリをコピーするため、長時間処理の開始前に明示確認する
 		if (!window.confirm('データ保存先を変更し、config・snippets・backupsを移行します。移行元は削除されません。続行しますか？')) {
 			return;
 		}
-		this.setStatus('データを移行中です。アプリを終了しないでください...');
+		this.SetStatus('データを移行中です。アプリを終了しないでください...');
 		try {
 			// フォルダ選択と移行の結果。キャンセルも失敗として返る
-			const result = await invokeBridge<MigrateDataDirResponse>(BRIDGE_METHOD.configChangeDataDir);
+			const RESULT = await InvokeBridge<MigrateDataDirResponse>(BRIDGE_METHOD.configChangeDataDir);
 			// 移行できていない。キャンセルと失敗で出し分ける
-			if (!result.success) {
+			if (!RESULT.success) {
 				// 利用者がフォルダ選択を閉じた。保存先は変えない
-				if (result.message === 'キャンセルされました。') {
-					this.setStatus('dataDirの変更をキャンセルしました。');
+				if (RESULT.message === 'キャンセルされました。') {
+					this.SetStatus('dataDirの変更をキャンセルしました。');
 					return;
 				}
-				throw new Error(result.message ?? 'dataDirを変更できませんでした。');
+				throw new Error(RESULT.message ?? 'dataDirを変更できませんでした。');
 			}
-			await this.refreshAfterDataDirChange();
-			this.setStatus('dataDirを変更しました。移行元のデータは保持されています。');
+			await this.RefreshAfterDataDirChange();
+			this.SetStatus('dataDirを変更しました。移行元のデータは保持されています。');
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
 	/**
 	 * データディレクトリを既定の場所へ戻す
 	 */
-	private async resetDataDir(): Promise<void> {
+	private async ResetDataDir(): Promise<void> {
 		// ポータブル版は既定の場所へも戻せない
-		if (this.isPortable) {
-			this.setStatus('ポータブル版ではデータ保存先を変更できません。', true);
+		if (this.IS_PORTABLE) {
+			this.SetStatus('ポータブル版ではデータ保存先を変更できません。', true);
 			return;
 		}
 		// 移行の確認。拒まれたら送らない
 		if (!window.confirm('dataDirを既定の保存先へ戻し、データを移行します。移行元は削除されません。続行しますか？')) {
 			return;
 		}
-		this.setStatus('既定のdataDirへ移行中です...');
+		this.SetStatus('既定のdataDirへ移行中です...');
 		try {
 			// 既定の保存先へ戻した応答。設定本体が無くても成功なら再読込へ進む
-			const result = await invokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetItem, { itemKey: 'dataDir' });
+			const RESULT = await InvokeBridge<SaveConfigResponse>(BRIDGE_METHOD.configResetItem, { itemKey: 'dataDir' });
 			// 戻せなかった。画面の保存先は変えない
-			if (!result.success) {
-				throw new Error(result.message ?? 'dataDirを既定値へ戻せませんでした。');
+			if (!RESULT.success) {
+				throw new Error(RESULT.message ?? 'dataDirを既定値へ戻せませんでした。');
 			}
-			await this.refreshAfterDataDirChange();
-			this.setStatus('dataDirを既定の保存先へ戻しました。');
+			await this.RefreshAfterDataDirChange();
+			this.SetStatus('dataDirを既定の保存先へ戻しました。');
 		} catch (error) {
-			this.setStatus(this.formatError(error), true);
+			this.SetStatus(this.FormatError(error), true);
 		}
 	}
 
 	/**
 	 * データディレクトリを移したあと、設定とスニペットを読み直して描き直す
 	 */
-	private async refreshAfterDataDirChange(): Promise<void> {
+	private async RefreshAfterDataDirChange(): Promise<void> {
 		// 保存ルートが変わると設定とスニペットの参照先も変わるため、関連キャッシュを一括で再取得する
 		// 移したあとの設定、装飾、保存先情報
-		const config           = await invokeBridge<ConfigGetResponse>(BRIDGE_METHOD.configGet);
-		this.settings          = config.config.settings;
-		this.customDecorations = config.config.customDecorations.map((rule) => ({ ...rule }));
-		this.dataDirInfo       = config.dataDirInfo;
-		this.cssSnippets       = await invokeBridge<CssSnippetsResponse>(BRIDGE_METHOD.cssSnippetsList);
-		this.options.onSettingsApplied(this.settings);
-		this.options.onCustomDecorationsApplied(this.customDecorations);
-		this.options.onCssSnippetsApplied(this.cssSnippets);
-		this.syncControls();
+		const CONFIG           = await InvokeBridge<ConfigGetResponse>(BRIDGE_METHOD.configGet);
+		this.settings          = CONFIG.config.settings;
+		this.customDecorations = CONFIG.config.customDecorations.map((rule) => ({ ...rule }));
+		this.dataDirInfo       = CONFIG.dataDirInfo;
+		this.cssSnippets       = await InvokeBridge<CssSnippetsResponse>(BRIDGE_METHOD.cssSnippetsList);
+		this.OPTIONS.OnSettingsApplied(this.settings);
+		this.OPTIONS.OnCustomDecorationsApplied(this.customDecorations);
+		this.OPTIONS.OnCssSnippetsApplied(this.cssSnippets);
+		this.SyncControls();
 		// 保存先の入力が描かれているときだけ、移したあとのパスを入れる
 		if (this.dataDirInput) {
 			this.dataDirInput.value = this.dataDirInfo.dataDir;
@@ -1781,52 +1886,52 @@ export class SettingsModal {
 		if (this.dataDirResetButton) {
 			this.dataDirResetButton.disabled = this.dataDirInfo.dataDir.toLowerCase() === this.dataDirInfo.defaultDataDir.toLowerCase();
 		}
-		this.renderSnippetList();
-		this.renderCustomDecorationList();
-		this.renderContextMenuList('editor');
-		this.renderContextMenuList('tab');
-		this.updateSnippetDirectoryInfo();
-		this.updateExternalBrowserCommandVisibility();
+		this.RenderSnippetList();
+		this.RenderCustomDecorationList();
+		this.RenderContextMenuList('editor');
+		this.RenderContextMenuList('tab');
+		this.UpdateSnippetDirectoryInfo();
+		this.UpdateExternalBrowserCommandVisibility();
 	}
 
 	/**
 	 * 保持している設定値を、いま画面にある入力へ書き戻す
 	 */
-	private syncControls(): void {
+	private SyncControls(): void {
 		// 保存・リセット後の正規化値を全入力へ戻し、個別UIに古い値が残らないようにする
-		this.bindings.forEach(({ key, control }) => {
+		this.BINDINGS.forEach(({ key, control }) => {
 			// そのキーの保存値。階層が無いときは undefined
-			const value = this.getValue(key);
+			const VALUE = this.GetValue(key);
 			// チェックボックスだけ真偽で戻す。それ以外は文字列。種類が違う入力へは入れない
 			if (control instanceof HTMLInputElement && control.type === 'checkbox') {
-				control.checked = Boolean(value);
+				control.checked = Boolean(VALUE);
 			} else {
-				control.value = String(value ?? '');
+				control.value = String(VALUE ?? '');
 			}
 
 			// 同じ行の色選択。色以外の行には無い
-			const picker = control.parentElement?.querySelector<HTMLInputElement>('input[type="color"]');
+			const PICKER = control.parentElement?.querySelector<HTMLInputElement>('input[type="color"]');
 			// 色選択がある行だけ、空や不正な値をピッカーが受け取れる色へ替える
-			if (picker) {
+			if (PICKER) {
 				// 空のときのピッカー色。ホバー枠だけ青、ほかは灰
-				const fallback = key === 'imageBorder.hoverColor' ? '#2563eb' : '#888888';
-				picker.value   = toColorInputValue(String(value ?? ''), fallback);
+				const FALLBACK = key === 'imageBorder.hoverColor' ? '#2563eb' : '#888888';
+				PICKER.value   = ToColorInputValue(String(VALUE ?? ''), FALLBACK);
 			}
 		});
 		// 採番ルールの見本も、保存後の値へ合わせる
-		this.listNumberingSampleUpdaters.forEach((update) => update());
+		this.LIST_NUMBERING_SAMPLE_UPDATERS.forEach((update) => update());
 	}
 
 	/**
 	 * 外部ブラウザがカスタムのときだけ、コマンド入力を表示する
 	 */
-	private updateExternalBrowserCommandVisibility(): void {
+	private UpdateExternalBrowserCommandVisibility(): void {
 		// コマンド入力がまだ無い。外部ブラウザのセクションを描く前
 		if (!this.externalBrowserCommandInput) {
 			return;
 		}
 
-		this.externalBrowserCommandInput.disabled = this.getValue('externalBrowser.mode') !== 'custom';
+		this.externalBrowserCommandInput.disabled = this.GetValue('externalBrowser.mode') !== 'custom';
 	}
 
 	/**
@@ -1835,7 +1940,7 @@ export class SettingsModal {
 	 * @param key - ドット区切りの設定キー
 	 * @returns そのキーの値。階層が無いときは undefined
 	 */
-	private getValue(key: string): unknown {
+	private GetValue(key: string): unknown {
 		// ドット区切りキーを共通化し、各設定画面がネスト構造を個別にたどらずに済むようにする
 		return key.split('.').reduce<unknown>((current, part) => {
 			// 途中の階層が無い、またはオブジェクトではない。どちらかならそれ以上たどらない
@@ -1851,9 +1956,9 @@ export class SettingsModal {
 	 * @param message - 出す文言
 	 * @param error - 失敗として目立たせるか。省略時は false
 	 */
-	private setStatus(message: string, error = false): void {
-		this.status.textContent = message;
-		this.status.classList.toggle('is-error', error);
+	private SetStatus(message: string, error = false): void {
+		this.STATUS.textContent = message;
+		this.STATUS.classList.toggle('is-error', error);
 	}
 
 	/**
@@ -1861,7 +1966,7 @@ export class SettingsModal {
 	 * @param error - catch した値
 	 * @returns Error ならその message、それ以外は文字列化した値
 	 */
-	private formatError(error: unknown): string {
+	private FormatError(error: unknown): string {
 		return error instanceof Error ? error.message : String(error);
 	}
 
@@ -1869,8 +1974,8 @@ export class SettingsModal {
 	 * 背面ごとダイアログを文書から外す
 	 * 未保存の入力は捨てる。保存済みの値は呼び出し元に残っている
 	 */
-	private close(): void {
-		this.backdrop.remove();
+	private Close(): void {
+		this.BACKDROP.remove();
 	}
 }
 
@@ -1881,26 +1986,26 @@ export class SettingsModal {
  * @param value - そのキーへ保存する値
  * @returns 変更点だけを持つオブジェクト
  */
-function createNestedPatch(key: string, value: unknown): Record<string, unknown> {
+function CreateNestedPatch(key: string, value: unknown): Record<string, unknown> {
 	// config:updateが部分更新できるよう、ドット区切りキーを最小のネストオブジェクトへ展開する
 	// 部分更新の根。途中の階層だけを持つ
-	const root: Record<string, unknown> = {};
+	const ROOT: Record<string, unknown> = {};
 	// いま値を足している階層。最初は根
-	let current                         = root;
+	let current                         = ROOT;
 	// ドットで分けたキー。最後の部品だけが値を持つ
-	const parts                         = key.split('.');
+	const PARTS                         = key.split('.');
 
-	parts.forEach((part, index) => {
+	PARTS.forEach((part, index) => {
 		// 最後の部品。ここに保存値を置き、それより下は作らない
-		if (index === parts.length - 1) {
+		if (index === PARTS.length - 1) {
 			current[part] = value;
 			return;
 		}
 		// 次の階層。空のオブジェクトで作る
-		const child: Record<string, unknown> = {};
-		current[part]                        = child;
-		current                              = child;
+		const CHILD: Record<string, unknown> = {};
+		current[part]                        = CHILD;
+		current                              = CHILD;
 	});
 
-	return root;
+	return ROOT;
 }

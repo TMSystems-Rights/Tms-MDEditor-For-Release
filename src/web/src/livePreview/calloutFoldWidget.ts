@@ -303,10 +303,10 @@ export class CalloutCollapseWidget extends WidgetType {
 	 */
 	toDOM(): HTMLElement {
 		// 本文を潰す空要素。高さは estimatedHeight が 0
-		const span     = document.createElement('span');
-		span.className = 'cm-md-callout-collapsed';
-		span.setAttribute('aria-hidden', 'true');
-		return span;
+		const SPAN     = document.createElement('span');
+		SPAN.className = 'cm-md-callout-collapsed';
+		SPAN.setAttribute('aria-hidden', 'true');
+		return SPAN;
 	}
 
 	/**
@@ -330,7 +330,7 @@ export class CalloutCollapseWidget extends WidgetType {
  * 折りたたみ本文で共有する空ウィジェット
  * 表示が位置に依存しないため、モジュール内で 1 つだけ生成する
  */
-const calloutCollapseWidget = new CalloutCollapseWidget();
+const CALLOUT_COLLAPSE_WIDGET = new CalloutCollapseWidget();
 
 /**
  * コールアウトの折りたたみボタンを描くウィジェット
@@ -338,10 +338,10 @@ const calloutCollapseWidget = new CalloutCollapseWidget();
  */
 export class CalloutFoldWidget extends WidgetType {
 	/** 折りたたみ中なら true。生成後は変えない */
-	readonly collapsed: boolean;
+	readonly COLLAPSED: boolean;
 
 	/** blockquote の開始位置。クリック時に dataset へ文字列で載せる */
-	readonly calloutFrom: number;
+	readonly CALLOUT_FROM: number;
 
 	/**
 	 * 折りたたみ状態と、対象コールアウトの位置を固定する
@@ -350,8 +350,8 @@ export class CalloutFoldWidget extends WidgetType {
 	 */
 	constructor(collapsed: boolean, calloutFrom: number) {
 		super();
-		this.collapsed   = collapsed;
-		this.calloutFrom = calloutFrom;
+		this.COLLAPSED    = collapsed;
+		this.CALLOUT_FROM = calloutFrom;
 	}
 
 	/**
@@ -360,7 +360,7 @@ export class CalloutFoldWidget extends WidgetType {
 	 * @returns 相手も CalloutFoldWidget で collapsed と calloutFrom が一致すれば true
 	 */
 	eq(other: WidgetType): boolean {
-		return other instanceof CalloutFoldWidget && other.collapsed === this.collapsed && other.calloutFrom === this.calloutFrom;
+		return other instanceof CalloutFoldWidget && other.COLLAPSED === this.COLLAPSED && other.CALLOUT_FROM === this.CALLOUT_FROM;
 	}
 
 	/**
@@ -369,15 +369,15 @@ export class CalloutFoldWidget extends WidgetType {
 	 */
 	toDOM(): HTMLElement {
 		// 折りたたみボタン。折りたたみ中は `▶`、展開中は `▼`
-		const button       = document.createElement('span');
-		button.className   = 'cm-md-callout-fold';
-		button.textContent = this.collapsed ? '▶' : '▼';
-		button.title       = this.collapsed ? '展開' : '折りたたみ';
-		button.setAttribute('role', 'button');
-		button.setAttribute('aria-expanded', this.collapsed ? 'false' : 'true');
-		button.tabIndex            = 0;
-		button.dataset.calloutFrom = String(this.calloutFrom);
-		return button;
+		const BUTTON       = document.createElement('span');
+		BUTTON.className   = 'cm-md-callout-fold';
+		BUTTON.textContent = this.COLLAPSED ? '▶' : '▼';
+		BUTTON.title       = this.COLLAPSED ? '展開' : '折りたたみ';
+		BUTTON.setAttribute('role', 'button');
+		BUTTON.setAttribute('aria-expanded', this.COLLAPSED ? 'false' : 'true');
+		BUTTON.tabIndex            = 0;
+		BUTTON.dataset.calloutFrom = String(this.CALLOUT_FROM);
+		return BUTTON;
 	}
 
 	/**
@@ -396,7 +396,7 @@ export class CalloutFoldWidget extends WidgetType {
  */
 export class CalloutTypeLabelWidget extends WidgetType {
 	/** 描くアイコンの種別。CALLOUT_ICON_SHAPES のキー */
-	readonly calloutType: CalloutType;
+	readonly CALLOUT_TYPE: CalloutType;
 
 	/**
 	 * 表示するコールアウト種別を固定する
@@ -404,7 +404,7 @@ export class CalloutTypeLabelWidget extends WidgetType {
 	 */
 	constructor(calloutType: CalloutType) {
 		super();
-		this.calloutType = calloutType;
+		this.CALLOUT_TYPE = calloutType;
 	}
 
 	/**
@@ -413,7 +413,7 @@ export class CalloutTypeLabelWidget extends WidgetType {
 	 * @returns 相手も CalloutTypeLabelWidget で calloutType が一致すれば true
 	 */
 	eq(other: WidgetType): boolean {
-		return other instanceof CalloutTypeLabelWidget && other.calloutType === this.calloutType;
+		return other instanceof CalloutTypeLabelWidget && other.CALLOUT_TYPE === this.CALLOUT_TYPE;
 	}
 
 	/**
@@ -422,43 +422,43 @@ export class CalloutTypeLabelWidget extends WidgetType {
 	 */
 	toDOM(): HTMLElement {
 		// 種別アイコンの読み上げ名を持つ外枠
-		const span     = document.createElement('span');
-		span.className = 'cm-md-callout-type-label';
-		span.setAttribute('aria-label', this.calloutType);
-		span.title = this.calloutType;
+		const SPAN     = document.createElement('span');
+		SPAN.className = 'cm-md-callout-type-label';
+		SPAN.setAttribute('aria-label', this.CALLOUT_TYPE);
+		SPAN.title = this.CALLOUT_TYPE;
 
 		// viewBox 24 の線描画。読み上げとフォーカスは外枠へ任せる
-		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-		svg.setAttribute('viewBox', '0 0 24 24');
-		svg.setAttribute('aria-hidden', 'true');
-		svg.setAttribute('focusable', 'false');
+		const SVG = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		SVG.setAttribute('viewBox', '0 0 24 24');
+		SVG.setAttribute('aria-hidden', 'true');
+		SVG.setAttribute('focusable', 'false');
 
-		for (const shape of CALLOUT_ICON_SHAPES[this.calloutType]) {
+		for (const SHAPE of CALLOUT_ICON_SHAPES[this.CALLOUT_TYPE]) {
 			// 線の図形。円とは描き方を分ける
-			if (shape.kind === 'path') {
+			if (SHAPE.kind === 'path') {
 				// パスデータだけを持つ線
-				const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-				path.setAttribute('d', shape.d);
-				svg.appendChild(path);
+				const PATH = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+				PATH.setAttribute('d', SHAPE.d);
+				SVG.appendChild(PATH);
 				continue;
 			}
 
 			// 点の円。fill が無いときは線のまま
-			const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-			circle.setAttribute('cx', String(shape.cx));
-			circle.setAttribute('cy', String(shape.cy));
-			circle.setAttribute('r', String(shape.r));
+			const CIRCLE = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			CIRCLE.setAttribute('cx', String(SHAPE.cx));
+			CIRCLE.setAttribute('cy', String(SHAPE.cy));
+			CIRCLE.setAttribute('r', String(SHAPE.r));
 			// 塗りつぶし指定がある円だけ、線を消して currentColor で塗る
-			if (shape.fill) {
-				circle.setAttribute('fill', 'currentColor');
-				circle.setAttribute('stroke', 'none');
+			if (SHAPE.fill) {
+				CIRCLE.setAttribute('fill', 'currentColor');
+				CIRCLE.setAttribute('stroke', 'none');
 			}
 
-			svg.appendChild(circle);
+			SVG.appendChild(CIRCLE);
 		}
 
-		span.appendChild(svg);
-		return span;
+		SPAN.appendChild(SVG);
+		return SPAN;
 	}
 
 	/**
@@ -478,7 +478,7 @@ export class CalloutTypeLabelWidget extends WidgetType {
  * @param collapsed - 折りたたみ中なら true
  * @param calloutFrom - blockquote の開始位置。クリック後の上書き先
  */
-export function pushCalloutFoldWidget(entries: DecorationEntry[], pos: number, collapsed: boolean, calloutFrom: number): void {
+export function PushCalloutFoldWidget(entries: DecorationEntry[], pos: number, collapsed: boolean, calloutFrom: number): void {
 	// 文字を置き換えない折りたたみボタン。指定位置の後ろ側へ挿入する
 	entries.push({
 		// 挿入位置。点装飾なので終端と同じ
@@ -502,7 +502,7 @@ export function pushCalloutFoldWidget(entries: DecorationEntry[], pos: number, c
  * @param pos - アイコンを挿入する文書位置
  * @param calloutType - 描くアイコンの種別
  */
-export function pushCalloutTypeLabel(entries: DecorationEntry[], pos: number, calloutType: CalloutType): void {
+export function PushCalloutTypeLabel(entries: DecorationEntry[], pos: number, calloutType: CalloutType): void {
 	// 文字を置き換えない種別アイコン。指定位置の後ろ側へ挿入する
 	entries.push({
 		// 挿入位置。点装飾なので終端と同じ
@@ -526,7 +526,7 @@ export function pushCalloutTypeLabel(entries: DecorationEntry[], pos: number, ca
  * @param from - 潰す範囲の開始。タイトル行末
  * @param to - 潰す範囲の終端。コールアウト末尾。from 以上なら追加しない
  */
-export function pushCalloutCollapseReplace(entries: DecorationEntry[], from: number, to: number): void {
+export function PushCalloutCollapseReplace(entries: DecorationEntry[], from: number, to: number): void {
 	// 開始が終端以上なら潰す本文が無い。空範囲の replace は足さない
 	if (from >= to) {
 		return;
@@ -540,7 +540,7 @@ export function pushCalloutCollapseReplace(entries: DecorationEntry[], from: num
 		to,
 		// 共有の空ウィジェット。ブロック装飾は使わない
 		decoration: Decoration.replace({
-			widget: calloutCollapseWidget
+			widget: CALLOUT_COLLAPSE_WIDGET
 		})
 	});
 }
@@ -555,7 +555,7 @@ export function pushCalloutCollapseReplace(entries: DecorationEntry[], from: num
  * @param widget - 装飾が持つウィジェット。ウィジェットでなければ false
  * @returns CalloutCollapseWidget または TableWidget なら true
  */
-function isMultiLineReplaceWidget(widget: unknown): boolean {
+function IsMultiLineReplaceWidget(widget: unknown): boolean {
 	return widget instanceof CalloutCollapseWidget || widget instanceof TableWidget;
 }
 
@@ -565,10 +565,10 @@ function isMultiLineReplaceWidget(widget: unknown): boolean {
  * @param entries - 選別前の装飾。この配列は変更せず、新しい配列を返す
  * @returns 範囲の内部に入っていない装飾。複数行 replace が無ければ入力と同じ配列
  */
-export function filterEntriesOutsideCollapseRanges(entries: DecorationEntry[]): DecorationEntry[] {
+export function FilterEntriesOutsideCollapseRanges(entries: DecorationEntry[]): DecorationEntry[] {
 	// 複数行 replace の範囲。無ければ入力をそのまま返す
-	const collapseRanges = entries
-		.filter((entry) => isMultiLineReplaceWidget(entry.decoration.spec.widget))
+	const COLLAPSE_RANGES = entries
+		.filter((entry) => IsMultiLineReplaceWidget(entry.decoration.spec.widget))
 		.map((entry) => ({
 			// 複数行 replace の開始。文書上の文字位置
 			from: entry.from,
@@ -577,28 +577,28 @@ export function filterEntriesOutsideCollapseRanges(entries: DecorationEntry[]): 
 		}));
 
 	// 折りたたみも表も無いときは、選別せず同じ配列を返す
-	if (collapseRanges.length === 0) {
+	if (COLLAPSE_RANGES.length === 0) {
 		return entries;
 	}
 
 	return entries.filter((entry) => {
 		// 複数行 replace 自身は残す。中に食い込む装飾だけを落とす
-		if (isMultiLineReplaceWidget(entry.decoration.spec.widget)) {
+		if (IsMultiLineReplaceWidget(entry.decoration.spec.widget)) {
 			return true;
 		}
 
-		for (const range of collapseRanges) {
+		for (const RANGE of COLLAPSE_RANGES) {
 			// 範囲と重なるか。端が接するだけでは false
-			const intersects  = entry.from < range.to && entry.to > range.from;
+			const INTERSECTS    = entry.from < RANGE.to && entry.to > RANGE.from;
 			// 点装飾が範囲の端にちょうど乗っているか。内部の点は false
-			const pointOnEdge = entry.from === entry.to && (entry.from === range.from || entry.from === range.to);
+			const POINT_ON_EDGE = entry.from === entry.to && (entry.from === RANGE.from || entry.from === RANGE.to);
 			// 範囲と重なり、かつ端の点でない装飾は落とす。どちらか一方が欠けても残す
-			if (intersects && !pointOnEdge) {
+			if (INTERSECTS && !POINT_ON_EDGE) {
 				return false;
 			}
 
 			// 点であり、範囲の開始より後で、終端より前のときだけ落とす。どれか一つが欠けても残す
-			if (entry.from === entry.to && entry.from > range.from && entry.from < range.to) {
+			if (entry.from === entry.to && entry.from > RANGE.from && entry.from < RANGE.to) {
 				return false;
 			}
 		}

@@ -18,31 +18,31 @@ public class CssSnippetServiceTests : IDisposable
 	/// <summary>
 	/// スニペットと設定を置く一時ルート。テストごとに作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// 有効なスニペット名を保持する実設定ストア。コンストラクタで初期ファイルを作る
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// 検証対象。設定ストアが指す snippets ディレクトリを読む
 	/// </summary>
-	private readonly CssSnippetService _service;
+	private readonly CssSnippetService SERVICE;
 
 	/// <summary>
 	/// AppData を一時ディレクトリへ差し替え、設定を初期化してからスニペットを読める状態にする
 	/// </summary>
 	public CssSnippetServiceTests()
 	{
-		_tempRoot = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-snippets-test-{Guid.NewGuid():N}");
-		AppPaths.SetOverrideAppDataRoot(_tempRoot);
+		TEMP_ROOT = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-snippets-test-{Guid.NewGuid():N}");
+		AppPaths.SetOverrideAppDataRoot(TEMP_ROOT);
 
 		// 設定とスニペットサービスの両方へ渡すログ。ファイルへは書かない
 		var logger = new Logger();
-		_configStore = new ConfigStore(logger, new BootstrapConfigStore(logger));
-		_configStore.Load();
-		_service = new CssSnippetService(_configStore, logger);
+		CONFIG_STORE = new ConfigStore(logger, new BootstrapConfigStore(logger));
+		CONFIG_STORE.Load();
+		SERVICE = new CssSnippetService(CONFIG_STORE, logger);
 	}
 
 	/// <summary>
@@ -53,9 +53,9 @@ public class CssSnippetServiceTests : IDisposable
 		AppPaths.SetOverrideAppDataRoot(null);
 
 		// 一時ディレクトリが残っているときだけ削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot))
+		if (Directory.Exists(TEMP_ROOT))
 		{
-			Directory.Delete(_tempRoot, recursive: true);
+			Directory.Delete(TEMP_ROOT, recursive: true);
 		}
 	}
 
@@ -66,17 +66,17 @@ public class CssSnippetServiceTests : IDisposable
 	public void List_reads_css_files_and_marks_enabled_entries()
 	{
 		// 一覧が返す snippets の実ディレクトリ。css と txt をここに置く
-		string snippetsDirectory = _service.GetDirectoryPath();
+		string snippetsDirectory = SERVICE.GetDirectoryPath();
 		File.WriteAllText(Path.Combine(snippetsDirectory, "sample.css"), ":root { --sample: red; }");
 		File.WriteAllText(Path.Combine(snippetsDirectory, "other.txt"), "ignored");
 
 		// 有効リストへ sample.css だけを入れた保存結果。失敗すると Success が false
-		SaveConfigResult update = _configStore.UpdateSettings(
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
 			System.Text.Json.JsonDocument.Parse("""{"cssSnippets":{"enabled":["sample.css"]}}""").RootElement);
 		Assert.True(update.Success, update.Message);
 
 		// css だけを含む一覧。txt は載らない
-		CssSnippetsResponse response = _service.List();
+		CssSnippetsResponse response = SERVICE.List();
 
 		// 一覧の唯一の要素。有効で、中身があり、Error は null
 		CssSnippetInfo snippet = Assert.Single(response.Snippets);
@@ -93,12 +93,12 @@ public class CssSnippetServiceTests : IDisposable
 	public void List_orders_names_case_insensitively()
 	{
 		// 大文字小文字が混ざる css を置くディレクトリ
-		string snippetsDirectory = _service.GetDirectoryPath();
+		string snippetsDirectory = SERVICE.GetDirectoryPath();
 		File.WriteAllText(Path.Combine(snippetsDirectory, "z.css"), "z {}");
 		File.WriteAllText(Path.Combine(snippetsDirectory, "A.css"), "a {}");
 
 		// 名前順を見る一覧。有効指定はしていない
-		CssSnippetsResponse response = _service.List();
+		CssSnippetsResponse response = SERVICE.List();
 
 		Assert.Equal(["A.css", "z.css"], response.Snippets.Select(item => item.Name));
 	}
@@ -110,12 +110,12 @@ public class CssSnippetServiceTests : IDisposable
 	public void List_does_not_recreate_snippets_directory_when_custom_data_directory_was_renamed()
 	{
 		// 設定の保存先にする、まだ無い data ディレクトリ
-		string customDataDir = Path.Combine(_tempRoot, "custom-data");
-		Assert.True(_configStore.MigrateDataDir(customDataDir).Success);
-		Directory.Move(customDataDir, Path.Combine(_tempRoot, "custom-data-renamed"));
+		string customDataDir = Path.Combine(TEMP_ROOT, "custom-data");
+		Assert.True(CONFIG_STORE.MigrateDataDir(customDataDir).Success);
+		Directory.Move(customDataDir, Path.Combine(TEMP_ROOT, "custom-data-renamed"));
 
 		// 移動後に読む一覧。フォルダが無いので空で、Error に理由がある
-		CssSnippetsResponse response = _service.List();
+		CssSnippetsResponse response = SERVICE.List();
 
 		Assert.Empty(response.Snippets);
 		Assert.Contains("CSSスニペットフォルダが見つかりません", response.Error);

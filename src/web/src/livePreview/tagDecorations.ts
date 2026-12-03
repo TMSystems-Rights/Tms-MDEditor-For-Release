@@ -7,7 +7,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { isPreviewLineNumber, collectSourceLineNumbers } from './cursorLine';
+import { IsPreviewLineNumber, CollectSourceLineNumbers } from './cursorLine';
 import type { DecorationEntry } from './inlineDecorations';
 
 // ----------------------------------------------
@@ -50,7 +50,7 @@ const TAG_EXCLUDED_NODE_NAMES = new Set(['Autolink', 'CodeBlock', 'FencedCode', 
  * @param character - 判定する 1 文字。サロゲートペアを含む Unicode 文字
  * @returns タグ本文に続けられるなら true
  */
-function isTagCharacter(character: string): boolean {
+function IsTagCharacter(character: string): boolean {
 	// 階層区切りのスラッシュは、ASCII 記号でも本文に続ける
 	if (character === '/') {
 		return true;
@@ -71,7 +71,7 @@ function isTagCharacter(character: string): boolean {
  * @param hashIndex - `#` の UTF-16 位置。行頭なら 0
  * @returns エスケープされていれば true
  */
-function isEscapedHash(lineText: string, hashIndex: number): boolean {
+function IsEscapedHash(lineText: string, hashIndex: number): boolean {
 	// `#` の直前に続くバックスラッシュの個数。0 ならエスケープではない
 	let slashCount = 0;
 	for (let index = hashIndex - 1; index >= 0 && lineText[index] === '\\'; index -= 1) {
@@ -88,15 +88,15 @@ function isEscapedHash(lineText: string, hashIndex: number): boolean {
  * @param hashIndex - `#` の UTF-16 位置。行頭なら境界として認める
  * @returns タグを始めてよい位置なら true
  */
-function hasTagBoundary(lineText: string, hashIndex: number): boolean {
+function HasTagBoundary(lineText: string, hashIndex: number): boolean {
 	// 行頭の `#` は単語の途中ではないので、新しいタグを始めてよい
 	if (hashIndex === 0) {
 		return true;
 	}
 
 	// `#` の直前の1文字。取れなければ空文字で、境界として扱う
-	const previous = Array.from(lineText.slice(0, hashIndex)).at(-1) ?? '';
-	return previous !== '#' && !isTagCharacter(previous);
+	const PREVIOUS = Array.from(lineText.slice(0, hashIndex)).at(-1) ?? '';
+	return PREVIOUS !== '#' && !IsTagCharacter(PREVIOUS);
 }
 
 /**
@@ -105,7 +105,7 @@ function hasTagBoundary(lineText: string, hashIndex: number): boolean {
  * @param body - `#` を除いたタグ本文
  * @returns 数字と `/` 以外の文字が 1 つでもあれば true
  */
-function hasNonNumericTagCharacter(body: string): boolean {
+function HasNonNumericTagCharacter(body: string): boolean {
 	return Array.from(body).some((character) => character !== '/' && !NUMERIC_CHARACTER.test(character));
 }
 
@@ -116,7 +116,7 @@ function hasNonNumericTagCharacter(body: string): boolean {
  * @param position - `#` の文書上の文字位置
  * @returns 除外構文の中なら true
  */
-function isExcludedSyntaxPosition(state: EditorState, position: number): boolean {
+function IsExcludedSyntaxPosition(state: EditorState, position: number): boolean {
 	// 位置の最も内側のノード。親をたどり、根の先は null
 	let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, 1);
 	while (node) {
@@ -143,27 +143,27 @@ function isExcludedSyntaxPosition(state: EditorState, position: number): boolean
  * @param lineFrom - その行の文書上の開始位置。タグ位置へ足す
  * @param entries - 装飾を追加する配列。見つかったタグを末尾へ push する
  */
-function collectTagsFromLine(state: EditorState, lineText: string, lineFrom: number, entries: DecorationEntry[]): void {
+function CollectTagsFromLine(state: EditorState, lineText: string, lineFrom: number, entries: DecorationEntry[]): void {
 	// 行内の次の `#` の UTF-16 位置。無ければ -1 で走査を終える
 	let hashIndex = lineText.indexOf('#');
 	while (hashIndex >= 0) {
 		// エスケープでなく、境界があり、除外構文の外であるときだけ本文を読む。どれか一つが欠けてもタグにしない
-		if (!isEscapedHash(lineText, hashIndex) && hasTagBoundary(lineText, hashIndex) && !isExcludedSyntaxPosition(state, lineFrom + hashIndex)) {
+		if (!IsEscapedHash(lineText, hashIndex) && HasTagBoundary(lineText, hashIndex) && !IsExcludedSyntaxPosition(state, lineFrom + hashIndex)) {
 			// 本文の終端。行内の UTF-16 位置。`#` の直後から、使えない文字の手前まで
 			let bodyTo = hashIndex + 1;
-			for (const character of lineText.slice(bodyTo)) {
+			for (const CHARACTER of lineText.slice(bodyTo)) {
 				// 本文に使えない文字でタグを打ち切る
-				if (!isTagCharacter(character)) {
+				if (!IsTagCharacter(CHARACTER)) {
 					break;
 				}
 
-				bodyTo += character.length;
+				bodyTo += CHARACTER.length;
 			}
 
 			// `#` を除いた本文。空ならタグにしない
-			const body = lineText.slice(hashIndex + 1, bodyTo);
+			const BODY = lineText.slice(hashIndex + 1, bodyTo);
 			// 本文があり、先頭が `/` でなく、数字以外の文字もあるときだけ装飾する。どれか一つが欠けても mark を足さない
-			if (body.length > 0 && !body.startsWith('/') && hasNonNumericTagCharacter(body)) {
+			if (BODY.length > 0 && !BODY.startsWith('/') && HasNonNumericTagCharacter(BODY)) {
 				// この `#` から本文末までをタグ色にする mark
 				entries.push({
 					// タグの開始。行頭からの `#` 位置を文書位置へ足したもの
@@ -187,20 +187,20 @@ function collectTagsFromLine(state: EditorState, lineText: string, lineFrom: num
  * @param sourceLineNumbers - ソース表示の行番号。1 始まり。省略時は選択から作る
  * @returns タグ範囲の mark 装飾。該当が無ければ空
  */
-export function collectTagDecorationEntries(state: EditorState, sourceLineNumbers: Set<number> = collectSourceLineNumbers(state)): DecorationEntry[] {
+export function CollectTagDecorationEntries(state: EditorState, sourceLineNumbers: Set<number> = CollectSourceLineNumbers(state)): DecorationEntry[] {
 	// 集めたタグの mark。該当が無ければ空配列
-	const entries: DecorationEntry[] = [];
+	const ENTRIES: DecorationEntry[] = [];
 
 	for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber += 1) {
 		// ソース表示の行はタグ装飾を足さない
-		if (!isPreviewLineNumber(lineNumber, sourceLineNumbers)) {
+		if (!IsPreviewLineNumber(lineNumber, sourceLineNumbers)) {
 			continue;
 		}
 
 		// プレビュー行。from はタグ位置へ足す文書上の開始
-		const line = state.doc.line(lineNumber);
-		collectTagsFromLine(state, line.text, line.from, entries);
+		const LINE = state.doc.line(lineNumber);
+		CollectTagsFromLine(state, LINE.text, LINE.from, ENTRIES);
 	}
 
-	return entries;
+	return ENTRIES;
 }

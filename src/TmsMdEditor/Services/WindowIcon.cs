@@ -15,7 +15,7 @@ internal static class WindowIcon
 	/// <summary>
 	/// exe 隣で探すアイコンのファイル名。ディレクトリは含まない
 	/// </summary>
-	public const string FileName = "icon.ico";
+	public const string FILE_NAME = "icon.ico";
 
 	/// <summary>
 	/// 実行中プロセスの基底ディレクトリと exe パスからアイコンを読む
@@ -37,7 +37,7 @@ internal static class WindowIcon
 		try
 		{
 			// exe 隣の icon.ico。実在しなければ exe の関連アイコンへ落ちる
-			string iconPath = Path.Combine(baseDirectory, FileName);
+			string iconPath = Path.Combine(baseDirectory, FILE_NAME);
 			// 隣のファイルがあるときだけそれを読む。壊れていれば catch で null
 			if (File.Exists(iconPath))
 			{

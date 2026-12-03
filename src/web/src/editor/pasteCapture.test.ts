@@ -4,14 +4,14 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { shouldSkipEditorPasteCapture } from './pasteCapture';
+import { ShouldSkipEditorPasteCapture } from './pasteCapture';
 
 /**
  * closest が指定セレクタに一致する貼り付けイベントを作る
  * @param selectors - closest が空でない値を返すセレクタ。空配列のときはどの UI にも属さない
  * @returns target.closest だけを持つ ClipboardEvent のモック
  */
-function pasteEvent(selectors: string[]): ClipboardEvent {
+function PasteEvent(selectors: string[]): ClipboardEvent {
 	// closest の一致だけで UI 所属を表す貼り付けイベント。実 DOM は使わない
 	return {
 		// 実ノードではなく、closest だけを持つ target
@@ -30,12 +30,12 @@ function pasteEvent(selectors: string[]): ClipboardEvent {
 
 describe('pasteCapture', () => {
 	it('表セルと検索欄では横取りしない', () => {
-		expect(shouldSkipEditorPasteCapture(pasteEvent(['.cm-md-table']))).toBe(true);
-		expect(shouldSkipEditorPasteCapture(pasteEvent(['.cm-search']))).toBe(true);
-		expect(shouldSkipEditorPasteCapture(pasteEvent(['.tms-mde-settings-backdrop']))).toBe(true);
+		expect(ShouldSkipEditorPasteCapture(PasteEvent(['.cm-md-table']))).toBe(true);
+		expect(ShouldSkipEditorPasteCapture(PasteEvent(['.cm-search']))).toBe(true);
+		expect(ShouldSkipEditorPasteCapture(PasteEvent(['.tms-mde-settings-backdrop']))).toBe(true);
 	});
 
 	it('エディタ本文では横取りする', () => {
-		expect(shouldSkipEditorPasteCapture(pasteEvent([]))).toBe(false);
+		expect(ShouldSkipEditorPasteCapture(PasteEvent([]))).toBe(false);
 	});
 });

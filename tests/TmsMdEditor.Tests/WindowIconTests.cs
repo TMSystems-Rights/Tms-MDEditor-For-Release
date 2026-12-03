@@ -18,15 +18,15 @@ public sealed class WindowIconTests : IDisposable
 	/// このテストが icon.ico を置く一時ディレクトリ
 	/// コンストラクタで作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// 空の一時ディレクトリを作る。アイコンはまだ置かない
 	/// </summary>
 	public WindowIconTests()
 	{
-		_tempRoot = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-icon-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(_tempRoot);
+		TEMP_ROOT = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-icon-{Guid.NewGuid():N}");
+		Directory.CreateDirectory(TEMP_ROOT);
 	}
 
 	/// <summary>
@@ -35,9 +35,9 @@ public sealed class WindowIconTests : IDisposable
 	public void Dispose()
 	{
 		// 一時ディレクトリが残っているときだけ中身ごと削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot))
+		if (Directory.Exists(TEMP_ROOT))
 		{
-			Directory.Delete(_tempRoot, recursive: true);
+			Directory.Delete(TEMP_ROOT, recursive: true);
 		}
 	}
 
@@ -51,11 +51,11 @@ public sealed class WindowIconTests : IDisposable
 		string source = ResolveRepoIconPath();
 		Assert.True(File.Exists(source), $"build/icon.ico が見つかりません: {source}");
 		// exe の隣に見立てて一時ディレクトリへ複製した icon.ico
-		string copy = Path.Combine(_tempRoot, WindowIcon.FileName);
+		string copy = Path.Combine(TEMP_ROOT, WindowIcon.FILE_NAME);
 		File.Copy(source, copy);
 
 		// 複製を置いたディレクトリから読んだアイコン。見つからなければ null
-		object? icon = WindowIcon.Load(_tempRoot, executablePath: null);
+		object? icon = WindowIcon.Load(TEMP_ROOT, executablePath: null);
 
 		Assert.NotNull(icon);
 		(icon as IDisposable)?.Dispose();
@@ -67,7 +67,7 @@ public sealed class WindowIconTests : IDisposable
 	[Fact]
 	public void Load_returns_null_when_icon_sources_are_missing()
 	{
-		Assert.Null(WindowIcon.Load(_tempRoot, executablePath: Path.Combine(_tempRoot, "missing.exe")));
+		Assert.Null(WindowIcon.Load(TEMP_ROOT, executablePath: Path.Combine(TEMP_ROOT, "missing.exe")));
 	}
 
 	/// <summary>

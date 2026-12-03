@@ -5,13 +5,13 @@
  */
 import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import type { ChangeSpec, EditorState, Line, StateCommand, Transaction } from '@codemirror/state';
-import { adjustOrderedMarkerSpacing, parseListLine } from './listIndent';
+import { AdjustOrderedMarkerSpacing, ParseListLine } from './listIndent';
 
 /**
  * CodeMirror 標準の継続コマンド
  * 空のマーカー行ではレベルを解除する。非タイト化のための空行は挿入しない
  */
-const codeMirrorContinueListMarkup = insertNewlineContinueMarkupCommand({
+const CODE_MIRROR_CONTINUE_LIST_MARKUP = insertNewlineContinueMarkupCommand({
 	// 継続時に空行を挟まない。false のあいだは、項目のあいだを非タイトなリストにしない
 	nonTightLists: false
 });
@@ -27,19 +27,19 @@ const BLANK_CONTINUATION_LINE = /^[\s>]*$/;
  * @param transaction - CodeMirror の継続コマンドが作ったトランザクション
  * @returns 足された空行。継続後の文書の行。足していなければ null
  */
-function findInsertedBlankLine(state: EditorState, transaction: Transaction): Line | null {
+function FindInsertedBlankLine(state: EditorState, transaction: Transaction): Line | null {
 	// Enter を押した行の番号。1 始まり
-	const sourceNumber = state.doc.lineAt(state.selection.main.head).number;
+	const SOURCE_NUMBER = state.doc.lineAt(state.selection.main.head).number;
 	// 継続後のキャレットがある行の番号。空行を足したときは元の行の 2 行下
-	const caretNumber  = transaction.state.doc.lineAt(transaction.state.selection.main.head).number;
+	const CARET_NUMBER  = transaction.state.doc.lineAt(transaction.state.selection.main.head).number;
 	// 行が 2 行増えて、キャレットが 2 行下にあるときだけ空行を足している。どちらか一方でも違えば足していない
-	if (transaction.state.doc.lines !== state.doc.lines + 2 || caretNumber !== sourceNumber + 2) {
+	if (transaction.state.doc.lines !== state.doc.lines + 2 || CARET_NUMBER !== SOURCE_NUMBER + 2) {
 		return null;
 	}
 
 	// 元の行とキャレット行のあいだの行
-	const between = transaction.state.doc.line(sourceNumber + 1);
-	return BLANK_CONTINUATION_LINE.test(between.text) ? between : null;
+	const BETWEEN = transaction.state.doc.line(SOURCE_NUMBER + 1);
+	return BLANK_CONTINUATION_LINE.test(BETWEEN.text) ? BETWEEN : null;
 }
 
 /**
@@ -51,44 +51,44 @@ function findInsertedBlankLine(state: EditorState, transaction: Transaction): Li
  * @param transaction - CodeMirror の継続コマンドが作ったトランザクション
  * @returns 継続後の文書に対する変更。直す必要が無いときは null
  */
-function buildContinuedLineFix(state: EditorState, transaction: Transaction): ChangeSpec | null {
+function BuildContinuedLineFix(state: EditorState, transaction: Transaction): ChangeSpec | null {
 	// Enter を押した行
-	const sourceLine = state.doc.lineAt(state.selection.main.head);
+	const SOURCE_LINE = state.doc.lineAt(state.selection.main.head);
 	// その行のリスト分解。引用の中の項目やリストでない行は null
-	const sourceInfo = parseListLine(sourceLine.text);
+	const SOURCE_INFO = ParseListLine(SOURCE_LINE.text);
 	// 継続後のキャレットがある行。兄弟の項目を続けたときは次の行になる
-	const nextLine   = transaction.state.doc.lineAt(transaction.state.selection.main.head);
+	const NEXT_LINE   = transaction.state.doc.lineAt(transaction.state.selection.main.head);
 	// 継続後の行のリスト分解。リストでなければ null
-	const nextInfo   = parseListLine(nextLine.text);
+	const NEXT_INFO   = ParseListLine(NEXT_LINE.text);
 	// 元の行と継続後の行のあいだに CodeMirror が足した空行の数。この空行は fixContinuedListIndent が取り除く
-	const blankLines = findInsertedBlankLine(state, transaction) ? 1 : 0;
+	const BLANK_LINES = FindInsertedBlankLine(state, transaction) ? 1 : 0;
 	// 元の行か継続後の行がリストでない、または次の行へ進んでいない。空の項目の解除などは補正しない。どれか一つでも当たれば直さない
-	if (!sourceInfo || !nextInfo || nextLine.number !== sourceLine.number + 1 + blankLines) {
+	if (!SOURCE_INFO || !NEXT_INFO || NEXT_LINE.number !== SOURCE_LINE.number + 1 + BLANK_LINES) {
 		return null;
 	}
 
 	// 番号付きと箇条書きが入れ替わった継続は、同じ階層の兄弟とはみなさない
-	if (sourceInfo.isOrdered !== nextInfo.isOrdered) {
+	if (SOURCE_INFO.isOrdered !== NEXT_INFO.isOrdered) {
 		return null;
 	}
 
 	// 記号の後ろの空白。番号付きは、桁数が変わっても元の行と本文の開始位置がそろうよう増減する
-	const after  = sourceInfo.isOrdered ? adjustOrderedMarkerSpacing(sourceInfo.numberText, sourceInfo.after, nextInfo.numberText) : nextInfo.after;
+	const AFTER  = SOURCE_INFO.isOrdered ? AdjustOrderedMarkerSpacing(SOURCE_INFO.numberText, SOURCE_INFO.after, NEXT_INFO.numberText) : NEXT_INFO.after;
 	// 記号そのもの。番号付きは CodeMirror が付けた番号と区切り、箇条書きは記号
-	const marker = nextInfo.isOrdered ? `${nextInfo.numberText}${nextInfo.separator}` : nextInfo.bullet;
+	const MARKER = NEXT_INFO.isOrdered ? `${NEXT_INFO.numberText}${NEXT_INFO.separator}` : NEXT_INFO.bullet;
 	// インデントも空白も元の行どおりなら直さない。幅が同じでもタブを空白に変えた行は、元の行の書き方へそろえる
-	if (sourceInfo.indent === nextInfo.indent && after === nextInfo.after) {
+	if (SOURCE_INFO.indent === NEXT_INFO.indent && AFTER === NEXT_INFO.after) {
 		return null;
 	}
 
 	// 継続後の行の、行頭から記号の後ろの空白までの置き換え
 	return {
 		// 継続後の行の行頭
-		from: nextLine.from,
+		from: NEXT_LINE.from,
 		// 記号の後ろの空白の終わり。本文は含めない
-		to: nextLine.from + nextInfo.indent.length + marker.length + nextInfo.after.length,
+		to: NEXT_LINE.from + NEXT_INFO.indent.length + MARKER.length + NEXT_INFO.after.length,
 		// 元の行のインデント、記号、そろえた空白。タブはタブのまま残す
-		insert: `${sourceInfo.indent}${marker}${after}`
+		insert: `${SOURCE_INFO.indent}${MARKER}${AFTER}`
 	};
 }
 
@@ -99,51 +99,51 @@ function buildContinuedLineFix(state: EditorState, transaction: Transaction): Ch
  * @param transaction - CodeMirror の継続コマンドが作ったトランザクション
  * @returns 継続後の文書に対する変更。無ければ空
  */
-function buildRenumberedLineFixes(state: EditorState, transaction: Transaction): ChangeSpec[] {
+function BuildRenumberedLineFixes(state: EditorState, transaction: Transaction): ChangeSpec[] {
 	// 継続後の文書でキャレットがある行の終わり。これより後ろの変更だけを番号の振り直しとみなす
-	const caretLineEnd        = transaction.state.doc.lineAt(transaction.state.selection.main.head).to;
+	const CARET_LINE_END      = transaction.state.doc.lineAt(transaction.state.selection.main.head).to;
 	// 直す変更。継続後の文書の位置で持つ
-	const fixes: ChangeSpec[] = [];
+	const FIXES: ChangeSpec[] = [];
 	transaction.changes.iterChangedRanges((fromA, _toA, fromB) => {
 		// 改行と新しい記号の挿入は、キャレット行までにある。振り直しではないので見ない
-		if (fromB <= caretLineEnd) {
+		if (fromB <= CARET_LINE_END) {
 			return;
 		}
 
 		// 振り直した行。継続後の文書
-		const line    = transaction.state.doc.lineAt(fromB);
+		const LINE     = transaction.state.doc.lineAt(fromB);
 		// 振り直す前の同じ行
-		const oldLine = state.doc.lineAt(fromA);
+		const OLD_LINE = state.doc.lineAt(fromA);
 		// 振り直したあとのリスト分解。リストでなければ null
-		const info    = parseListLine(line.text);
+		const INFO     = ParseListLine(LINE.text);
 		// 振り直す前のリスト分解。リストでなければ null
-		const oldInfo = parseListLine(oldLine.text);
+		const OLD_INFO = ParseListLine(OLD_LINE.text);
 		// どちらかが番号付きでない、または番号の桁数が同じ。どれか一つでも当たれば直さない
-		if (!info?.isOrdered || !oldInfo?.isOrdered || info.numberText.length === oldInfo.numberText.length) {
+		if (!INFO?.isOrdered || !OLD_INFO?.isOrdered || INFO.numberText.length === OLD_INFO.numberText.length) {
 			return;
 		}
 
 		// 本文の開始位置を保つ空白
-		const after = adjustOrderedMarkerSpacing(oldInfo.numberText, oldInfo.after, info.numberText);
+		const AFTER = AdjustOrderedMarkerSpacing(OLD_INFO.numberText, OLD_INFO.after, INFO.numberText);
 		// 既にその空白なら直さない
-		if (after === info.after) {
+		if (AFTER === INFO.after) {
 			return;
 		}
 
 		// 記号の後ろの空白の開始
-		const from = line.from + info.indent.length + info.numberText.length + info.separator.length;
+		const FROM = LINE.from + INFO.indent.length + INFO.numberText.length + INFO.separator.length;
 		// 記号の後ろの空白の置き換え
-		fixes.push({
+		FIXES.push({
 			// 空白の開始
-			from,
+			from: FROM,
 			// 空白の終わり。本文の直前
-			to: from + info.after.length,
+			to: FROM + INFO.after.length,
 			// 本文の開始位置を保つ空白
-			insert: after
+			insert: AFTER
 		});
 	});
 
-	return fixes;
+	return FIXES;
 }
 
 /**
@@ -153,22 +153,22 @@ function buildRenumberedLineFixes(state: EditorState, transaction: Transaction):
  * @param transaction - CodeMirror の継続コマンドが作ったトランザクション
  * @returns 直したトランザクション。直す必要が無いときは null
  */
-export function fixContinuedListIndent(state: EditorState, transaction: Transaction): Transaction | null {
+export function FixContinuedListIndent(state: EditorState, transaction: Transaction): Transaction | null {
 	// 複数カーソルは補正しない。各行の対応を取らず、CodeMirror の結果をそのまま使う
 	if (state.selection.ranges.length !== 1 || transaction.state.selection.ranges.length !== 1) {
 		return null;
 	}
 
 	// CodeMirror が足した空行。足していなければ null
-	const blankLine = findInsertedBlankLine(state, transaction);
+	const BLANK_LINE = FindInsertedBlankLine(state, transaction);
 	// 空行を、その改行ごと取り除く変更。足していなければ無し
-	const blankFix  = blankLine ? [{ from: blankLine.from, to: blankLine.to + 1 }] : [];
+	const BLANK_FIX  = BLANK_LINE ? [{ from: BLANK_LINE.from, to: BLANK_LINE.to + 1 }] : [];
 	// 継続した行の修正。直さないときは null
-	const lineFix   = buildContinuedLineFix(state, transaction);
+	const LINE_FIX   = BuildContinuedLineFix(state, transaction);
 	// 継続後の文書に対する変更の並び。どれも同じ文書の位置で、範囲は重ならない
-	const fixes     = [...blankFix, ...(lineFix ? [lineFix] : []), ...buildRenumberedLineFixes(state, transaction)];
+	const FIXES      = [...BLANK_FIX, ...(LINE_FIX ? [LINE_FIX] : []), ...BuildRenumberedLineFixes(state, transaction)];
 	// 直すところが無ければ CodeMirror の結果のまま
-	if (fixes.length === 0) {
+	if (FIXES.length === 0) {
 		return null;
 	}
 
@@ -185,7 +185,7 @@ export function fixContinuedListIndent(state: EditorState, transaction: Transact
 		},
 		{
 			// 継続した行と、振り直した行の修正
-			changes: fixes,
+			changes: FIXES,
 			// 位置は 1 つ目の変更を当てたあとの文書で数える
 			sequential: true
 		}
@@ -203,11 +203,11 @@ export function fixContinuedListIndent(state: EditorState, transaction: Transact
  * @param target.dispatch - 継続のトランザクションを適用する先
  * @returns リストや引用として継続したとき true。それ以外は false で、後続の改行に任せる
  */
-export const continueListMarkup: StateCommand = ({ state, dispatch }) => {
+export const CONTINUE_LIST_MARKUP: StateCommand = ({ state, dispatch }) => {
 	// CodeMirror が作った継続。呼ばれなければ null
 	let continued: Transaction | null = null;
 	// 継続できたか。false のときは何も適用しない
-	const handled                     = codeMirrorContinueListMarkup({
+	const HANDLED                     = CODE_MIRROR_CONTINUE_LIST_MARKUP({
 		// Enter を押す前の状態
 		state,
 		/**
@@ -219,10 +219,10 @@ export const continueListMarkup: StateCommand = ({ state, dispatch }) => {
 		}
 	});
 	// 継続しなかった、またはトランザクションを受け取れなかった。どちらか一方でも補正しない
-	if (!handled || !continued) {
-		return handled;
+	if (!HANDLED || !continued) {
+		return HANDLED;
 	}
 
-	dispatch(fixContinuedListIndent(state, continued) ?? continued);
+	dispatch(FixContinuedListIndent(state, continued) ?? continued);
 	return true;
 };

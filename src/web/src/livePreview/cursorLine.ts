@@ -14,7 +14,7 @@ import type { Text } from '@codemirror/state';
  * @param assoc - 行境界の帰属。0 以下は前行、正は次行。省略時は次行
  * @returns 行番号。1 始まり
  */
-export function lineNumberAtPosition(doc: Text, pos: number, assoc: number = 1): number {
+export function LineNumberAtPosition(doc: Text, pos: number, assoc: number = 1): number {
 	// 文書の先頭以前は行境界を解決しない。常に先頭行
 	if (pos <= 0) {
 		return 1;
@@ -26,18 +26,18 @@ export function lineNumberAtPosition(doc: Text, pos: number, assoc: number = 1):
 	}
 
 	// 位置が属する行。行境界では lineAt の既定で次行側
-	const line = doc.lineAt(pos);
+	const LINE = doc.lineAt(pos);
 	// 2行目以降、行頭、かつ前行側の帰属が揃ったときだけ前行を見る。どれか一つが欠けても入らない
-	if (line.number > 1 && pos === line.from && assoc <= 0) {
+	if (LINE.number > 1 && pos === LINE.from && assoc <= 0) {
 		// 直前の行。行頭がこの行の終端と一致するか調べる
-		const previousLine = doc.line(line.number - 1);
+		const PREVIOUS_LINE = doc.line(LINE.number - 1);
 		// 行頭が前行の終端と同じ境界なら、その前行に帰属させる
-		if (pos === previousLine.to) {
-			return previousLine.number;
+		if (pos === PREVIOUS_LINE.to) {
+			return PREVIOUS_LINE.number;
 		}
 	}
 
-	return line.number;
+	return LINE.number;
 }
 
 /**
@@ -46,26 +46,26 @@ export function lineNumberAtPosition(doc: Text, pos: number, assoc: number = 1):
  * @param state - 選択範囲を読むエディタ状態。文書の変更はしない
  * @returns ソース表示する行番号。1 始まり。選択が空ならカーソル行だけ
  */
-export function collectSourceLineNumbers(state: EditorState): Set<number> {
+export function CollectSourceLineNumbers(state: EditorState): Set<number> {
 	// ソース表示する行番号。1始まり。選択が空ならカーソル行だけが入る
-	const lines = new Set<number>();
+	const LINES = new Set<number>();
 
-	for (const range of state.selection.ranges) {
+	for (const RANGE of state.selection.ranges) {
 		// アンカー側の行番号。1始まり。空選択は assoc、範囲選択は端の外側へ帰属させる
-		const anchorLine = lineNumberAtPosition(state.doc, range.anchor, range.anchor === range.head ? (range.assoc ?? 1) : range.anchor < range.head ? -1 : 1);
+		const ANCHOR_LINE = LineNumberAtPosition(state.doc, RANGE.anchor, RANGE.anchor === RANGE.head ? (RANGE.assoc ?? 1) : RANGE.anchor < RANGE.head ? -1 : 1);
 		// ヘッド側の行番号。1始まり。空選択は assoc、範囲選択は端の外側へ帰属させる
-		const headLine   = lineNumberAtPosition(state.doc, range.head, range.empty ? (range.assoc ?? 1) : range.head >= range.anchor ? 1 : -1);
+		const HEAD_LINE   = LineNumberAtPosition(state.doc, RANGE.head, RANGE.empty ? (RANGE.assoc ?? 1) : RANGE.head >= RANGE.anchor ? 1 : -1);
 		// 選択が覆う最初の行番号。1始まり
-		const start      = Math.min(anchorLine, headLine);
+		const START       = Math.min(ANCHOR_LINE, HEAD_LINE);
 		// 選択が覆う最後の行番号。1始まり。start と同じなら 1 行だけ
-		const end        = Math.max(anchorLine, headLine);
+		const END         = Math.max(ANCHOR_LINE, HEAD_LINE);
 
-		for (let lineNumber = start; lineNumber <= end; lineNumber += 1) {
-			lines.add(lineNumber);
+		for (let lineNumber = START; lineNumber <= END; lineNumber += 1) {
+			LINES.add(lineNumber);
 		}
 	}
 
-	return lines;
+	return LINES;
 }
 
 /**
@@ -75,8 +75,8 @@ export function collectSourceLineNumbers(state: EditorState): Set<number> {
  * @param lineNumber - 判定する行番号。1 始まり
  * @returns カーソルまたは選択がその行を含むなら true
  */
-export function isSourceLine(state: EditorState, lineNumber: number): boolean {
-	return collectSourceLineNumbers(state).has(lineNumber);
+export function IsSourceLine(state: EditorState, lineNumber: number): boolean {
+	return CollectSourceLineNumbers(state).has(lineNumber);
 }
 
 /**
@@ -86,8 +86,8 @@ export function isSourceLine(state: EditorState, lineNumber: number): boolean {
  * @param lineNumber - 判定する行番号。1 始まり
  * @returns ソース行でなければ true
  */
-export function isPreviewLine(state: EditorState, lineNumber: number): boolean {
-	return !isSourceLine(state, lineNumber);
+export function IsPreviewLine(state: EditorState, lineNumber: number): boolean {
+	return !IsSourceLine(state, lineNumber);
 }
 
 /**
@@ -97,7 +97,7 @@ export function isPreviewLine(state: EditorState, lineNumber: number): boolean {
  * @param sourceLineNumbers - collectSourceLineNumbers が返した行番号
  * @returns 集合に含まれなければ true
  */
-export function isPreviewLineNumber(lineNumber: number, sourceLineNumbers: Set<number>): boolean {
+export function IsPreviewLineNumber(lineNumber: number, sourceLineNumbers: Set<number>): boolean {
 	return !sourceLineNumbers.has(lineNumber);
 }
 
@@ -110,7 +110,7 @@ export function isPreviewLineNumber(lineNumber: number, sourceLineNumbers: Set<n
  * @param to - 範囲の終端。リスト記号、またはタスク記法の終わり
  * @returns どれか 1 つの選択が範囲に触れていれば true
  */
-export function selectionTouchesListMarker(state: EditorState, from: number, to: number): boolean {
+export function SelectionTouchesListMarker(state: EditorState, from: number, to: number): boolean {
 	return state.selection.ranges.some((range) => {
 		// 空選択は、キャレットが行頭から記号の終わりまでにあれば触れている。両端も含める
 		if (range.empty) {
@@ -129,7 +129,7 @@ export function selectionTouchesListMarker(state: EditorState, from: number, to:
  * @param to - 判定範囲の終端。from 以上なら交差しない
  * @returns 空選択が範囲の内側にある、または非空選択が範囲と重なれば true
  */
-export function selectionIntersectsRange(state: EditorState, from: number, to: number): boolean {
+export function SelectionIntersectsRange(state: EditorState, from: number, to: number): boolean {
 	// 判定範囲が空なら交差しない。境界上のカーソルも対象にしない
 	if (from >= to) {
 		return false;
@@ -142,9 +142,9 @@ export function selectionIntersectsRange(state: EditorState, from: number, to: n
 		}
 
 		// 選択の開始。from と to の小さい方。文字位置
-		const selectionFrom = Math.min(range.from, range.to);
+		const SELECTION_FROM = Math.min(range.from, range.to);
 		// 選択の終端。from と to の大きい方。文字位置
-		const selectionTo   = Math.max(range.from, range.to);
-		return selectionFrom < to && selectionTo > from;
+		const SELECTION_TO   = Math.max(range.from, range.to);
+		return SELECTION_FROM < to && SELECTION_TO > from;
 	});
 }

@@ -234,10 +234,10 @@ export type BridgeEventName = typeof BRIDGE_EVENT[keyof typeof BRIDGE_EVENT];
 // prettier-ignore
 /** 要求 ID から、まだ応答が来ていない Promise の完了関数。応答後は削除する */
 // prettier-ignore
-const pendingRequests     = new Map<string, PendingRequest>();
+const PENDING_REQUESTS     = new Map<string, PendingRequest>();
 
 /** イベント名から購読関数。登録順に呼ぶ */
-const bridgeEventHandlers = new Map<string, BridgeEventHandler[]>();
+const BRIDGE_EVENT_HANDLERS = new Map<string, BridgeEventHandler[]>();
 
 /**
  * WebView2 からのメッセージを受信する
@@ -245,7 +245,7 @@ const bridgeEventHandlers = new Map<string, BridgeEventHandler[]>();
  * @throws {SyntaxError} 文字列メッセージが JSON でない
  */
 // prettier-ignore
-function initializeBridgeListener(): void {
+function InitializeBridgeListener(): void {
 	// window が無い、または WebView2 が無いときは受信を登録しない。どちらか一方だけでも中断する
 	if (typeof window === 'undefined' || !window.chrome?.webview) {
 		return;
@@ -254,35 +254,35 @@ function initializeBridgeListener(): void {
 	// C# からのメッセージを、イベント通知と要求の応答に振り分ける。JSON が壊れていれば SyntaxError がそのまま出る
 	window.chrome.webview.addEventListener('message', (event: MessageEvent<string | BridgeResponse<unknown> | BridgeEvent>) => {
 		// 受信した JSON。文字列のときはパースし、オブジェクトならそのまま使う。壊れた文字列はここで例外になる
-		const data = typeof event.data === 'string' ? JSON.parse(event.data) as BridgeResponse<unknown> | BridgeEvent : event.data;
+		const DATA = typeof event.data === 'string' ? JSON.parse(event.data) as BridgeResponse<unknown> | BridgeEvent : event.data;
 
 		// event を持つ通知は要求の応答ではないので購読側へ渡す。応答の処理には入らない
-		if ('event' in data) {
-			handleBridgeEvent(data);
+		if ('event' in DATA) {
+			HandleBridgeEvent(DATA);
 			return;
 		}
 
 		// 応答 ID が無いメッセージは待っている要求と結び付かないので捨てる。イベントは上で戻っている
-		if (!data.id) {
+		if (!DATA.id) {
 			return;
 		}
 
 		// この ID で待っている完了関数。未知の ID や応答済みは undefined で、二重には解決しない
-		const pending = pendingRequests.get(data.id);
+		const PENDING = PENDING_REQUESTS.get(DATA.id);
 		// 待ちが無い ID は何もしない。応答済みの再送を二重に解決しない
-		if (!pending) {
+		if (!PENDING) {
 			return;
 		}
 
-		pendingRequests.delete(data.id);
+		PENDING_REQUESTS.delete(DATA.id);
 
 		// C# が error を返したときは result を使わず Promise を失敗させる
-		if (data.error) {
-			pending.reject(new Error(data.error.message));
+		if (DATA.error) {
+			PENDING.reject(new Error(DATA.error.message));
 			return;
 		}
 
-		pending.resolve(data.result);
+		PENDING.resolve(DATA.result);
 	});
 }
 
@@ -292,11 +292,11 @@ function initializeBridgeListener(): void {
  * @param eventName - 購読するイベント名
  * @param handler - ペイロードを受け取る関数。ペイロードの形はイベントごとに異なる
  */
-export function onBridgeEvent(eventName: BridgeEventName, handler: BridgeEventHandler): void {
+export function OnBridgeEvent(eventName: BridgeEventName, handler: BridgeEventHandler): void {
 	// このイベントの購読一覧。未登録のときは空配列から始め、今回の関数を加える
-	const handlers = bridgeEventHandlers.get(eventName) ?? [];
-	handlers.push(handler);
-	bridgeEventHandlers.set(eventName, handlers);
+	const HANDLERS = BRIDGE_EVENT_HANDLERS.get(eventName) ?? [];
+	HANDLERS.push(handler);
+	BRIDGE_EVENT_HANDLERS.set(eventName, HANDLERS);
 }
 
 /**
@@ -305,7 +305,7 @@ export function onBridgeEvent(eventName: BridgeEventName, handler: BridgeEventHa
  * @param eventData - 受信したイベント名とペイロード
  */
 // prettier-ignore
-function handleBridgeEvent(eventData: BridgeEvent): void {
+function HandleBridgeEvent(eventData: BridgeEvent): void {
 	// 起動完了のときだけ文書へ tms-mde-app-ready を出す。他のイベントは購読関数だけを呼ぶ
 	if (eventData.event === BRIDGE_EVENT.appReady) {
 		document.dispatchEvent(new CustomEvent('tms-mde-app-ready',
@@ -318,8 +318,8 @@ function handleBridgeEvent(eventData: BridgeEvent): void {
 	}
 
 	// このイベント名の購読関数。未登録のときは空配列で、誰も呼ばない
-	const handlers = bridgeEventHandlers.get(eventData.event) ?? [];
-	handlers.forEach((handler) => handler(eventData.payload));
+	const HANDLERS = BRIDGE_EVENT_HANDLERS.get(eventData.event) ?? [];
+	HANDLERS.forEach((handler) => handler(eventData.payload));
 }
 
 /**
@@ -332,18 +332,18 @@ function handleBridgeEvent(eventData: BridgeEvent): void {
  * @throws {Error} C# がエラー応答を返したとき、そのメッセージで reject する
  */
 // prettier-ignore
-export async function invokeBridge<T>(method: BridgeMethodName, params?: Record<string, unknown>): Promise<T> {
+export async function InvokeBridge<T>(method: BridgeMethodName, params?: Record<string, unknown>): Promise<T> {
 	// WebView2 が無いときは要求を送らずに失敗させる。ブラウザ単体では C# を呼べない
 	if (!window.chrome?.webview) {
 		throw new Error('WebView2 bridge is not available.');
 	}
 
 	// この要求と応答を結ぶ ID。応答が来ないまま残ると待ち続ける
-	const id = crypto.randomUUID();
+	const ID = crypto.randomUUID();
 
 	return new Promise<T>((resolve, reject) => {
 		// postMessage より先に登録する。応答が先に届いても待ちを取り逃さない
-		pendingRequests.set(id, {
+		PENDING_REQUESTS.set(ID, {
 			// 成功時の result を、呼び出し元の型として Promise を解決する。形の検証はしない
 			/**
 			 * 応答の result を、呼び出し元が期待する型として完了させる
@@ -356,22 +356,22 @@ export async function invokeBridge<T>(method: BridgeMethodName, params?: Record<
 		});
 
 		// C# へ送る要求。params が undefined のときはキーを載せない。null や空オブジェクトは省略しない
-		const message = params === undefined
+		const MESSAGE = params === undefined
 			? {
 				// 応答を結びつける ID
-				id,
+				id: ID,
 				// 呼び出すメソッド名
 				method
 			}
 			: {
 				// 応答を結びつける ID。params の有無では変えない
-				id,
+				id: ID,
 				// 呼び出すメソッド名
 				method,
 				// メソッド引数。この分岐では undefined ではない
 				params
 			};
-		window.chrome!.webview!.postMessage(message);
+		window.chrome!.webview!.postMessage(MESSAGE);
 	});
 }
 
@@ -385,8 +385,8 @@ export async function invokeBridge<T>(method: BridgeMethodName, params?: Record<
  * @throws {Error} C# がエラー応答を返したとき、そのメッセージで reject する
  */
 // prettier-ignore
-export async function writeLog(level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR', message: string): Promise<void> {
-	await invokeBridge(BRIDGE_METHOD.logWrite, {
+export async function WriteLog(level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR', message: string): Promise<void> {
+	await InvokeBridge(BRIDGE_METHOD.logWrite, {
 		// ログレベル。DEBUG、INFO、WARN、ERROR のいずれか
 		level,
 		// 出力元。Web 層からの転送は web 固定
@@ -403,16 +403,16 @@ export async function writeLog(level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR', messa
  * @throws {Error} `postMessageWithAdditionalObjects` が無い
  */
 // prettier-ignore
-export function postDroppedFiles(files: FileList | File[]): void {
+export function PostDroppedFiles(files: FileList | File[]): void {
 	// File を一緒に送る API が無いホストでは送らずに失敗させる。通常の postMessage ではパスが取れない
 	if (!window.chrome?.webview?.postMessageWithAdditionalObjects) {
 		throw new Error('WebView2 postMessageWithAdditionalObjects is not available.');
 	}
 
 	// ドロップされた File の配列。0 件なら C# へは送らない
-	const fileArray = Array.from(files);
+	const FILE_ARRAY = Array.from(files);
 	// ファイルが 0 件のときは空の通知を送らない。パス解決する対象が無い
-	if (fileArray.length === 0) {
+	if (FILE_ARRAY.length === 0) {
 		return;
 	}
 
@@ -422,11 +422,11 @@ export function postDroppedFiles(files: FileList | File[]): void {
 			// C# の file:drop。パスは第二引数の File から取る
 			method: BRIDGE_METHOD.fileDrop
 		},
-		fileArray,
+		FILE_ARRAY,
 	);
 }
 
-initializeBridgeListener();
+InitializeBridgeListener();
 
 declare global {
 	/**

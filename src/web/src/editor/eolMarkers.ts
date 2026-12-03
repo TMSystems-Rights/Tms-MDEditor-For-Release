@@ -16,13 +16,13 @@ import type { EolKind } from '../types/app';
  * 行単位の EOL マップをエディタ状態へ反映する Effect
  * 値は行番号順の配列。該当行に改行が無いときは null
  */
-export const setLineEolsEffect = StateEffect.define<Array<EolKind | null>>();
+export const SET_LINE_EOLS_EFFECT = StateEffect.define<Array<EolKind | null>>();
 
 /**
  * エディタ状態に保持する行単位 EOL マップ
  * インデックスは行番号から 1 を引いた位置。未設定の行は null
  */
-export const lineEolsField = StateField.define<Array<EolKind | null>>({
+export const LINE_EOLS_FIELD = StateField.define<Array<EolKind | null>>({
 	/**
 	 * マップの初期値を空配列にする
 	 * 実データは init か setLineEolsEffect で後から入る
@@ -39,10 +39,10 @@ export const lineEolsField = StateField.define<Array<EolKind | null>>({
 	 * @returns 置き換え後のマップ。Effect が無いときは value
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 行単位の EOL を差し替える Effect のとき、その配列でマップを置き換える。null の行は改行が無い
-			if (effect.is(setLineEolsEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_LINE_EOLS_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -59,7 +59,7 @@ export const lineEolsField = StateField.define<Array<EolKind | null>>({
  * @param eol - 行の改行種別。class 名の接尾辞にそのまま使う
  * @returns 共通 class と種別 class を空白区切りで並べた文字列
  */
-function eolToMarkerClass(eol: EolKind): string {
+function EolToMarkerClass(eol: EolKind): string {
 	return `cm-eol-marker-line cm-eol-marker-${eol}`;
 }
 
@@ -69,42 +69,42 @@ function eolToMarkerClass(eol: EolKind): string {
  * @param state - 行装飾の対象文書。lineEolsField が無いときはマーカーを付けない
  * @returns 改行がある行だけの行装飾。改行が無い文書は空
  */
-function buildEolDecorations(state: EditorState): DecorationSet {
+function BuildEolDecorations(state: EditorState): DecorationSet {
 	// 行番号順の改行種別。フィールドが無いときは空配列で、どの行にもマーカーを付けない
-	const lineEols  = state.field(lineEolsField, false) ?? [];
+	const LINE_EOLS  = state.field(LINE_EOLS_FIELD, false) ?? [];
 	// 行装飾の蓄積。改行が無い行は加えず、空のまま finish すると空集合
-	const builder   = new RangeSetBuilder<Decoration>();
+	const BUILDER    = new RangeSetBuilder<Decoration>();
 	// 文書の行数。マップが短くても、この行数まで見る
-	const lineCount = state.doc.lines;
+	const LINE_COUNT = state.doc.lines;
 
-	for (let lineNumber = 1; lineNumber <= lineCount; lineNumber += 1) {
+	for (let lineNumber = 1; lineNumber <= LINE_COUNT; lineNumber += 1) {
 		// その行の改行種別。マップが短い、または要素が null の行は改行が無い
-		const eol = lineEols[lineNumber - 1] ?? null;
+		const EOL = LINE_EOLS[lineNumber - 1] ?? null;
 		// 改行が無い行は疑似要素を出さない
-		if (!eol) {
+		if (!EOL) {
 			continue;
 		}
 
 		// 装飾を付ける論理行。範囲は行頭の点で、本文の文字は覆わない
-		const line = state.doc.line(lineNumber);
-		builder.add(line.from, line.from, Decoration.line({ class: eolToMarkerClass(eol) }));
+		const LINE = state.doc.line(lineNumber);
+		BUILDER.add(LINE.from, LINE.from, Decoration.line({ class: EolToMarkerClass(EOL) }));
 	}
 
-	return builder.finish();
+	return BUILDER.finish();
 }
 
 /**
  * 改行コード表示用の行装飾
  * EOL マップが変わったときだけ作り直し、通常の編集では既存の装飾を差分へ追従させる
  */
-export const eolMarkersField = StateField.define<DecorationSet>({
+export const EOL_MARKERS_FIELD = StateField.define<DecorationSet>({
 	/**
 	 * 初期の行装飾を、現在の EOL マップから作る
 	 * @param state - 初期文書
 	 * @returns 開いた直後の行装飾
 	 */
 	create(state) {
-		return buildEolDecorations(state);
+		return BuildEolDecorations(state);
 	},
 	/**
 	 * EOL マップの更新時だけ装飾を作り直し、通常の編集では既存の行装飾を変更範囲へ追従させる
@@ -115,10 +115,10 @@ export const eolMarkersField = StateField.define<DecorationSet>({
 	 */
 	update(value, transaction) {
 		// このトランザクションが EOL マップの差し替えを含むか。含むときだけ装飾を最初から作り直す
-		const lineEolsChanged = transaction.effects.some((effect) => effect.is(setLineEolsEffect));
+		const LINE_EOLS_CHANGED = transaction.effects.some((effect) => effect.is(SET_LINE_EOLS_EFFECT));
 		// マップが変わったときは class の付け替えが必要なので作り直す。通常の編集では差分追従に留める
-		if (lineEolsChanged) {
-			return buildEolDecorations(transaction.state);
+		if (LINE_EOLS_CHANGED) {
+			return BuildEolDecorations(transaction.state);
 		}
 
 		return value.map(transaction.changes);
@@ -140,6 +140,6 @@ export const eolMarkersField = StateField.define<DecorationSet>({
  * @param initialLineEols - 初期の行単位 EOL。行番号順。呼び出し後に配列を変更しても、状態へはコピー済みの内容だけが残る
  * @returns マップの初期化と行装飾を含む Extension の配列
  */
-export function createEolMarkerExtensions(initialLineEols: Array<EolKind | null>): Extension[] {
-	return [lineEolsField.init(() => [...initialLineEols]), eolMarkersField];
+export function CreateEolMarkerExtensions(initialLineEols: Array<EolKind | null>): Extension[] {
+	return [LINE_EOLS_FIELD.init(() => [...initialLineEols]), EOL_MARKERS_FIELD];
 }

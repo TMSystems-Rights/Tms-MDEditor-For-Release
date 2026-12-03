@@ -18,32 +18,32 @@ public class NoteViewPositionStoreTests : IDisposable
 	/// <summary>
 	/// 表示位置ファイルを置く一時ルート。テストごとに作り、Dispose で削除する
 	/// </summary>
-	private readonly string _tempRoot;
+	private readonly string TEMP_ROOT;
 
 	/// <summary>
 	/// 表示位置の保存先ディレクトリを決める実設定ストア。コンストラクタで初期ファイルを作る
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// 検証対象。設定ストアが指す data ディレクトリへ表示位置を書く
 	/// </summary>
-	private readonly NoteViewPositionStore _store;
+	private readonly NoteViewPositionStore STORE;
 
 	/// <summary>
 	/// AppData を一時ディレクトリへ差し替え、設定を初期化してから表示位置を操作できる状態にする
 	/// </summary>
 	public NoteViewPositionStoreTests()
 	{
-		_tempRoot = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-viewpos-test-{Guid.NewGuid():N}");
-		AppPaths.SetOverrideAppDataRoot(_tempRoot);
+		TEMP_ROOT = Path.Combine(Path.GetTempPath(), $"tms-mdeditor-viewpos-test-{Guid.NewGuid():N}");
+		AppPaths.SetOverrideAppDataRoot(TEMP_ROOT);
 		// 設定と表示位置の両方へ渡すログ。ファイルへは書かない
 		var logger = new Logger();
 		// データディレクトリのポインタ。このテストでは既定の data を指す
 		var bootstrapConfigStore = new BootstrapConfigStore(logger);
-		_configStore = new ConfigStore(logger, bootstrapConfigStore);
-		_store       = new NoteViewPositionStore(logger, _configStore);
-		_configStore.Load();
+		CONFIG_STORE = new ConfigStore(logger, bootstrapConfigStore);
+		STORE       = new NoteViewPositionStore(logger, CONFIG_STORE);
+		CONFIG_STORE.Load();
 	}
 
 	/// <summary>
@@ -53,7 +53,7 @@ public class NoteViewPositionStoreTests : IDisposable
 	{
 		AppPaths.SetOverrideAppDataRoot(null);
 		// 一時ディレクトリが残っているときだけ削除する。無いときは何もしない
-		if (Directory.Exists(_tempRoot)) Directory.Delete(_tempRoot, recursive: true);
+		if (Directory.Exists(TEMP_ROOT)) Directory.Delete(TEMP_ROOT, recursive: true);
 	}
 
 	/// <summary>
@@ -81,9 +81,9 @@ public class NoteViewPositionStoreTests : IDisposable
 			""");
 
 		// 保存の成否。失敗時は Success が false で Message に理由がある
-		NoteViewPositionSaveResult save = _store.Save(document.RootElement);
+		NoteViewPositionSaveResult save = STORE.Save(document.RootElement);
 		// data ディレクトリから読み戻した表示位置。失敗時は Success が false
-		NoteViewPositionLoadResult load = _store.Load();
+		NoteViewPositionLoadResult load = STORE.Load();
 
 		Assert.True(save.Success, save.Message);
 		Assert.True(load.Success);
@@ -92,7 +92,7 @@ public class NoteViewPositionStoreTests : IDisposable
 		Assert.Equal(120, entry.GetProperty("anchor").GetInt32());
 		Assert.Equal(-8.5, entry.GetProperty("yMargin").GetDouble());
 		Assert.Equal("C:\\docs\\one.md", entry.GetProperty("filePath").GetString());
-		Assert.Equal(NoteViewPositionStore.CurrentSchemaVersion, load.Document.GetProperty("schemaVersion").GetInt32());
+		Assert.Equal(NoteViewPositionStore.CURRENT_SCHEMA_VERSION, load.Document.GetProperty("schemaVersion").GetInt32());
 		Assert.Empty(entry.GetProperty("collapsedHeadingFroms").EnumerateArray());
 	}
 
@@ -122,7 +122,7 @@ public class NoteViewPositionStoreTests : IDisposable
 			""");
 
 		// 読み戻した表示位置。折りたたみは先頭エントリにある
-		NoteViewPositionLoadResult load = _store.Load();
+		NoteViewPositionLoadResult load = STORE.Load();
 		// 重複を除いて昇順にした折りたたみ位置。空なら保存に失敗している
 		JsonElement collapsed = load.Document.GetProperty("entries")[0].GetProperty("collapsedHeadingFroms");
 
@@ -183,7 +183,7 @@ public class NoteViewPositionStoreTests : IDisposable
 			""");
 
 		// 新しい順に並んだ保存後の表示位置
-		NoteViewPositionLoadResult load = _store.Load();
+		NoteViewPositionLoadResult load = STORE.Load();
 		Assert.True(save.Success, save.Message);
 		// 先頭が b.md、2件目の anchor は上書きされず 3 のまま
 		JsonElement entries = load.Document.GetProperty("entries");
@@ -200,7 +200,7 @@ public class NoteViewPositionStoreTests : IDisposable
 	{
 		// 上限より1件多いエントリ JSON。index が大きいほど新しい
 		List<string> entries = [];
-		for (int index = 0; index < NoteViewPositionStore.MaxEntries + 1; index++)
+		for (int index = 0; index < NoteViewPositionStore.MAX_ENTRIES + 1; index++)
 		{
 			// 基準時刻から index 秒後の更新時刻。文字列はラウンドトリップ形式
 			string updatedAt = DateTimeOffset.Parse("2026-10-04T00:00:00Z").AddSeconds(index).ToString("o");
@@ -220,14 +220,14 @@ public class NoteViewPositionStoreTests : IDisposable
 		// 上限超過の一覧を保存した結果。失敗時は Success が false
 		NoteViewPositionSaveResult save = Save($$"""{"schemaVersion":1,"entries":[{{string.Join(',', entries)}}]}""");
 		// 保存後に読み戻した表示位置
-		NoteViewPositionLoadResult load = _store.Load();
+		NoteViewPositionLoadResult load = STORE.Load();
 
 		Assert.True(save.Success, save.Message);
 		// 新しい方から上限件だけ残したエントリ。最も古い anchor 0 は含まない
 		JsonElement stored = load.Document.GetProperty("entries");
-		Assert.Equal(NoteViewPositionStore.MaxEntries, stored.GetArrayLength());
+		Assert.Equal(NoteViewPositionStore.MAX_ENTRIES, stored.GetArrayLength());
 		// 残すのは新しい方から上限件で、最も古い anchor 0 は落ちる
-		Assert.Equal(NoteViewPositionStore.MaxEntries, stored[0].GetProperty("anchor").GetInt32());
+		Assert.Equal(NoteViewPositionStore.MAX_ENTRIES, stored[0].GetProperty("anchor").GetInt32());
 		Assert.All(stored.EnumerateArray(), entry => Assert.NotEqual(0, entry.GetProperty("anchor").GetInt32()));
 	}
 
@@ -241,7 +241,7 @@ public class NoteViewPositionStoreTests : IDisposable
 		using JsonDocument document = JsonDocument.Parse("""{"schemaVersion":99,"entries":[]}""");
 
 		// 拒否された保存結果。Success は false で、ファイルは作らない
-		NoteViewPositionSaveResult result = _store.Save(document.RootElement);
+		NoteViewPositionSaveResult result = STORE.Save(document.RootElement);
 
 		Assert.False(result.Success);
 		Assert.False(File.Exists(AppPaths.GetNoteViewPositionsPath(AppPaths.DefaultDataDir)));
@@ -258,7 +258,7 @@ public class NoteViewPositionStoreTests : IDisposable
 		File.WriteAllText(path, "{broken");
 
 		// 壊れたファイルの読込結果。Success は false で、エントリは空
-		NoteViewPositionLoadResult result = _store.Load();
+		NoteViewPositionLoadResult result = STORE.Load();
 
 		Assert.False(result.Success);
 		Assert.Equal(0, result.Document.GetProperty("entries").GetArrayLength());
@@ -274,6 +274,6 @@ public class NoteViewPositionStoreTests : IDisposable
 	{
 		// 渡した JSON を要素へした保存入力。不正な JSON はこの前に失敗する
 		using JsonDocument document = JsonDocument.Parse(json);
-		return _store.Save(document.RootElement);
+		return STORE.Save(document.RootElement);
 	}
 }

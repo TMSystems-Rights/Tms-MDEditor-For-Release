@@ -16,29 +16,29 @@ internal static class StartupArguments
 	/// <summary>
 	/// 単一インスタンスを抜けて新しいウィンドウを開く印。値は持たない
 	/// </summary>
-	private const string ForceNewWindowOption = "--force-new-window";
+	private const string FORCE_NEW_WINDOW_OPTION = "--force-new-window";
 
 	/// <summary>
 	/// 次の引数が切り離しタブ状態ファイルのパスである印。ファイルの存在はここでは見ない
 	/// </summary>
-	private const string DetachedTabOption     = "--detached-tab";
+	private const string DETACHED_TAB_OPTION     = "--detached-tab";
 
 	/// <summary>
 	/// 次の引数がドロップ位置の水平座標である印。単位は px
 	/// </summary>
-	private const string WindowXOption         = "--window-x";
+	private const string WINDOW_X_OPTION         = "--window-x";
 
 	/// <summary>
 	/// 次の引数がドロップ位置の垂直座標である印。単位は px
 	/// </summary>
-	private const string WindowYOption         = "--window-y";
+	private const string WINDOW_Y_OPTION         = "--window-y";
 
 	/// <summary>
 	/// 新規ウィンドウを強制する印が含まれるかを返す。大文字小文字は無視する
 	/// </summary>
 	/// <param name="args">起動引数。オプションの値は見ない</param>
 	/// <returns>印があれば true</returns>
-	public static bool IsForceNewWindow(string[] args) => args.Contains(ForceNewWindowOption, StringComparer.OrdinalIgnoreCase);
+	public static bool IsForceNewWindow(string[] args) => args.Contains(FORCE_NEW_WINDOW_OPTION, StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// 内部オプションとその値を除き、実在するファイルだけを絶対パスで返す
@@ -55,15 +55,15 @@ internal static class StartupArguments
 			string arg = args[index];
 			// 内部オプションの値をファイルパスと誤認しないよう、オプションと次の1要素をまとめて飛ばす
 			// 値を持つ印のどれか一つに一致すれば入る。どれでもなければファイル候補へ進む
-			if (string.Equals(arg, DetachedTabOption, StringComparison.OrdinalIgnoreCase)
-				|| string.Equals(arg, WindowXOption, StringComparison.OrdinalIgnoreCase)
-				|| string.Equals(arg, WindowYOption, StringComparison.OrdinalIgnoreCase))
+			if (string.Equals(arg, DETACHED_TAB_OPTION, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(arg, WINDOW_X_OPTION, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(arg, WINDOW_Y_OPTION, StringComparison.OrdinalIgnoreCase))
 			{
 				index++;
 				continue;
 			}
 			// 新規ウィンドウの印は値を持たないので、その要素だけファイルにしない
-			if (string.Equals(arg, ForceNewWindowOption, StringComparison.OrdinalIgnoreCase)) continue;
+			if (string.Equals(arg, FORCE_NEW_WINDOW_OPTION, StringComparison.OrdinalIgnoreCase)) continue;
 
 			// 前後の引用符を外した候補。実在しなければ捨てる
 			string path = arg.Trim('"');
@@ -81,7 +81,7 @@ internal static class StartupArguments
 	public static string? GetDetachedTabPath(string[] args)
 	{
 		// 切り離し印の位置。無ければ -1 で null を返す
-		int markerIndex = Array.FindIndex(args, arg => string.Equals(arg, DetachedTabOption, StringComparison.OrdinalIgnoreCase));
+		int markerIndex = Array.FindIndex(args, arg => string.Equals(arg, DETACHED_TAB_OPTION, StringComparison.OrdinalIgnoreCase));
 		return markerIndex >= 0 && markerIndex + 1 < args.Length ? args[markerIndex + 1].Trim('"') : null;
 	}
 
@@ -93,9 +93,9 @@ internal static class StartupArguments
 	public static Point? GetDetachedWindowPoint(string[] args)
 	{
 		// 水平座標の文字列。単位は px。オプションや値が無ければ null で点にしない
-		string? x = GetOptionValue(args, WindowXOption);
+		string? x = GetOptionValue(args, WINDOW_X_OPTION);
 		// 垂直座標の文字列。単位は px。null や整数でないときは点にしない
-		string? y = GetOptionValue(args, WindowYOption);
+		string? y = GetOptionValue(args, WINDOW_Y_OPTION);
 		return int.TryParse(x, out int screenX) && int.TryParse(y, out int screenY)
 			? new Point(screenX, screenY)
 			: null;

@@ -15,7 +15,7 @@ export type ToastAction = {
 	/** ボタンに出す文言 */
 	label: string;
 	/** ボタンを押したときに行う処理。閉じた後に呼ぶ */
-	onClick: () => void;
+	OnClick: () => void;
 };
 
 /**
@@ -28,16 +28,16 @@ export type ToastHandle = {
 	 * 空白だけの指定は無視する
 	 * @param message - 新しい文言。前後の空白は除く
 	 */
-	updateMessage: (message: string) => void;
+	UpdateMessage: (message: string) => void;
 	/** 通知を閉じる。すでに閉じていれば何もしない */
-	dismiss: () => void;
+	Dismiss: () => void;
 };
 
 /**
  * 空の通知ハンドルで文言更新を受けても何もしない
  * 空メッセージでは DOM を作らないため、呼び出し側が分岐しなくてよい
  */
-function noopUpdateMessage(): void {
+function NoopUpdateMessage(): void {
 	// no-op
 }
 
@@ -45,7 +45,7 @@ function noopUpdateMessage(): void {
  * 空の通知ハンドルで閉じるを受けても何もしない
  * 表示していない通知を閉じてもホストは残さない
  */
-function noopDismiss(): void {
+function NoopDismiss(): void {
 	// no-op
 }
 
@@ -55,7 +55,7 @@ function noopDismiss(): void {
  * @returns 通知の親要素。`aria-live` は polite
  */
 // prettier-ignore
-function ensureToastHost(): HTMLElement {
+function EnsureToastHost(): HTMLElement {
 	// 作ったホストが残っていて、かつ body に付いているときだけそれを返す。どちらか一方が欠けても作り直す
 	if (toastHost && document.body.contains(toastHost)) {
 		return toastHost;
@@ -75,8 +75,8 @@ function ensureToastHost(): HTMLElement {
  * @param durationMs - 自動で閉じるまでの時間。単位はミリ秒。省略時は 5000。0 以下は閉じない
  * @returns 文言更新と閉じる操作。表示しなかったときも同じ形
  */
-export function showToast(message: string, durationMs: number = 5000): ToastHandle {
-	return showToastInternal(message, durationMs);
+export function ShowToast(message: string, durationMs: number = 5000): ToastHandle {
+	return ShowToastInternal(message, durationMs);
 }
 
 /**
@@ -86,8 +86,8 @@ export function showToast(message: string, durationMs: number = 5000): ToastHand
  * @param actions - 通知に並べるボタン。空配列でも自動では閉じない
  * @returns 文言更新と閉じる操作
  */
-export function showActionToast(message: string, actions: ToastAction[]): ToastHandle {
-	return showToastInternal(message, 0, actions);
+export function ShowActionToast(message: string, actions: ToastAction[]): ToastHandle {
+	return ShowToastInternal(message, 0, actions);
 }
 
 /**
@@ -99,58 +99,58 @@ export function showActionToast(message: string, actions: ToastAction[]): ToastH
  * @returns その通知のハンドル
  */
 // prettier-ignore
-function showToastInternal(message: string, durationMs: number, actions: ToastAction[] = []): ToastHandle {
+function ShowToastInternal(message: string, durationMs: number, actions: ToastAction[] = []): ToastHandle {
 	// ----- 空文言 -----
 
 	// 前後の空白を除いた表示文言。空なら要素を作らず、空操作のハンドルを返す
-	const text = message.trim();
+	const TEXT = message.trim();
 	// 表示する文字が残っていないときは DOM を作らない。空白だけの指定もここへ入る
-	if (!text) {
+	if (!TEXT) {
 		// 表示しなかったときの空操作。呼び出し側は表示したときと同じ形で扱う
 		return {
 			// 文言更新を受けても捨てる。表示中の要素が無い
-			updateMessage: noopUpdateMessage,
+			UpdateMessage: NoopUpdateMessage,
 			// 閉じるを受けてもホストは残さない。表示していない
-			dismiss      : noopDismiss
+			Dismiss      : NoopDismiss
 		};
 	}
 
 	// ----- 通知要素 -----
 
 	// 通知を積む親。無ければ作って body の末尾へ足す
-	const host                 = ensureToastHost();
+	const HOST                  = EnsureToastHost();
 	// この 1 件の通知。非表示クラスを付けてから外す
-	const item                 = document.createElement('div');
-	item.className             = 'tms-mde-toast';
+	const ITEM                  = document.createElement('div');
+	ITEM.className              = 'tms-mde-toast';
 	// 文言を出す子要素。後からの文言更新はここの textContent だけを差し替える
-	const messageElement       = document.createElement('div');
-	messageElement.className   = 'tms-mde-toast-message';
-	messageElement.textContent = text;
-	item.appendChild(messageElement);
+	const MESSAGE_ELEMENT       = document.createElement('div');
+	MESSAGE_ELEMENT.className   = 'tms-mde-toast-message';
+	MESSAGE_ELEMENT.textContent = TEXT;
+	ITEM.appendChild(MESSAGE_ELEMENT);
 
 	// ----- 操作ボタン -----
 
 	// ボタンが 1 件以上あるときだけ操作欄を足す。0 件なら文言だけで、自動で閉じるかは durationMs に従う
 	if (actions.length > 0) {
 		// ボタンを横に並べる領域。0 件のときは作らない
-		const actionHost     = document.createElement('div');
-		actionHost.className = 'tms-mde-toast-actions';
-		for (const action of actions) {
+		const ACTION_HOST     = document.createElement('div');
+		ACTION_HOST.className = 'tms-mde-toast-actions';
+		for (const ACTION of actions) {
 			// この操作のボタン。表示文言は action.label
-			const button       = document.createElement('button');
-			button.type        = 'button';
-			button.className   = 'tms-mde-toast-action';
-			button.textContent = action.label;
+			const BUTTON       = document.createElement('button');
+			BUTTON.type        = 'button';
+			BUTTON.className   = 'tms-mde-toast-action';
+			BUTTON.textContent = ACTION.label;
 			// 通知を閉じてから、このボタンの onClick を呼ぶ
-			button.addEventListener('click', () => {
-				dismissToast(item, host);
-				action.onClick();
+			BUTTON.addEventListener('click', () => {
+				DismissToast(ITEM, HOST);
+				ACTION.OnClick();
 			});
-			actionHost.appendChild(button);
+			ACTION_HOST.appendChild(BUTTON);
 		}
-		item.appendChild(actionHost);
+		ITEM.appendChild(ACTION_HOST);
 	}
-	host.appendChild(item);
+	HOST.appendChild(ITEM);
 
 	// ----- 閉じる操作 -----
 
@@ -162,12 +162,12 @@ function showToastInternal(message: string, durationMs: number, actions: ToastAc
 	 * 空白だけは無視し、表示中の文字を残す
 	 * @param nextMessage - 新しい文言。前後の空白は除く
 	 */
-	function updateMessage(nextMessage: string): void {
+	function UpdateMessage(nextMessage: string): void {
 		// 前後の空白を除いた新しい文言。空なら表示中の文字を残す
-		const nextText = nextMessage.trim();
+		const NEXT_TEXT = nextMessage.trim();
 		// 空白以外が残っているときだけ表示を差し替える。空なら今の文言を維持する
-		if (nextText) {
-			messageElement.textContent = nextText;
+		if (NEXT_TEXT) {
+			MESSAGE_ELEMENT.textContent = NEXT_TEXT;
 		}
 	}
 
@@ -175,37 +175,37 @@ function showToastInternal(message: string, durationMs: number, actions: ToastAc
 	 * この通知を閉じる
 	 * 自動クローズのタイマーが残っていれば先に解除する
 	 */
-	function dismiss(): void {
+	function Dismiss(): void {
 		// 自動クローズがまだ発火していないときだけタイマーを解除する。null なら要素を閉じるだけ
 		if (hideTimer !== null) {
 			window.clearTimeout(hideTimer);
 			// 解除済み。同じ通知を再度閉じても clearTimeout しない
 			hideTimer = null;
 		}
-		dismissToast(item, host);
+		DismissToast(ITEM, HOST);
 	}
 
 	// 呼び出し側へ返す更新と閉じる。自動クローズのタイマーは、表示時間が正のときだけこの後で付ける
-	const handle: ToastHandle = {
+	const HANDLE: ToastHandle = {
 		// 空白以外のときだけ表示中の文字を差し替える
-		updateMessage,
+		UpdateMessage,
 		// タイマーがあれば先に解除してから要素を外す
-		dismiss
+		Dismiss
 	};
 
 	// 0 以下は操作されるまで残す。ボタンの有無では判断しない
 	if (durationMs <= 0) {
-		return handle;
+		return HANDLE;
 	}
 
 	// 表示時間後に閉じるタイマー ID。単位はミリ秒。手動で閉じたときは dismiss が解除する
 	hideTimer = window.setTimeout(() => {
-		handle.dismiss();
+		HANDLE.Dismiss();
 		// 発火済み。dismiss が同じ ID を再度 clearTimeout しない
 		hideTimer = null;
 	}, durationMs);
 
-	return handle;
+	return HANDLE;
 }
 
 /**
@@ -214,7 +214,7 @@ function showToastInternal(message: string, durationMs: number, actions: ToastAc
  * @param item - 閉じる通知要素
  * @param host - その通知の親。子が無くなったら外す
  */
-function dismissToast(item: HTMLElement, host: HTMLElement): void {
+function DismissToast(item: HTMLElement, host: HTMLElement): void {
 	// すでに DOM から外れている通知は、非表示アニメーションを重ねない
 	if (!item.isConnected) {
 		return;

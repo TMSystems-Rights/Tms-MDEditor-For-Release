@@ -18,7 +18,7 @@ internal sealed class RecentFilesService
 	/// <summary>
 	/// 一覧に残す件数の上限。超えた分は古い方から捨てる
 	/// </summary>
-	public const int MaxRecentFiles = 15;
+	public const int MAX_RECENT_FILES = 15;
 
 	/// <summary>
 	/// 空白だけのパスを除いた一覧を、保存されている順のまま返す。存在確認はしない
@@ -65,9 +65,9 @@ internal sealed class RecentFilesService
 		recentFiles.Insert(0, normalizedPath);
 
 		// 上限を超えたとき、古い末尾を捨てて 15 件にする。ちょうど 15 件では入らない
-		if (recentFiles.Count > MaxRecentFiles)
+		if (recentFiles.Count > MAX_RECENT_FILES)
 		{
-			recentFiles = recentFiles.Take(MaxRecentFiles).ToList();
+			recentFiles = recentFiles.Take(MAX_RECENT_FILES).ToList();
 		}
 
 		// 他の項目は引き継ぎ、recentFiles だけ差し替えた保存用の設定

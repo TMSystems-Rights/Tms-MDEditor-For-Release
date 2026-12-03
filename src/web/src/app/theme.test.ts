@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { applyTheme, syncOsThemeAttribute } from './theme';
+import { ApplyTheme, SyncOsThemeAttribute } from './theme';
 
 /** テーマ適用先の html と body だけを持つ document */
 type ThemeDom = {
@@ -35,9 +35,11 @@ type ThemeDom = {
  * テーマ反映テスト用の簡易 DOM モックを生成する
  * @returns クラスと属性を記録する document モック
  */
-function createThemeDom(): ThemeDom {
-	const htmlAttrs   = new Map<string, string>();
-	const bodyClasses = new Set<string>();
+function CreateThemeDom(): ThemeDom {
+	// html 要素に付けた属性の記録
+	const HTML_ATTRS   = new Map<string, string>();
+	// body 要素に付けたクラスの記録
+	const BODY_CLASSES = new Set<string>();
 
 	return {
 		documentElement: {
@@ -46,21 +48,21 @@ function createThemeDom(): ThemeDom {
 			 * @param name - 属性名
 			 * @returns 記録した値。無いときは null
 			 */
-			getAttribute: (name) => htmlAttrs.get(name) ?? null,
+			getAttribute: (name) => HTML_ATTRS.get(name) ?? null,
 			/**
 			 * html 属性を設定する
 			 * @param name - 属性名
 			 * @param value - 記録する値
 			 */
 			setAttribute: (name, value) => {
-				htmlAttrs.set(name, value);
+				HTML_ATTRS.set(name, value);
 			},
 			/**
 			 * html 属性を削除する
 			 * @param name - 外す属性名
 			 */
 			removeAttribute: (name) => {
-				htmlAttrs.delete(name);
+				HTML_ATTRS.delete(name);
 			}
 		},
 		body: {
@@ -70,15 +72,15 @@ function createThemeDom(): ThemeDom {
 				 * @param name - 追加するクラス名
 				 */
 				add: (name) => {
-					bodyClasses.add(name);
+					BODY_CLASSES.add(name);
 				},
 				/**
 				 * body からクラスを削除する
 				 * @param names - 外すクラス名。複数指定できる
 				 */
 				remove: (...names) => {
-					for (const name of names) {
-						bodyClasses.delete(name);
+					for (const NAME of names) {
+						BODY_CLASSES.delete(NAME);
 					}
 				},
 				/**
@@ -86,7 +88,7 @@ function createThemeDom(): ThemeDom {
 				 * @param name - 調べるクラス名
 				 * @returns 付いていれば true
 				 */
-				contains: (name) => bodyClasses.has(name)
+				contains: (name) => BODY_CLASSES.has(name)
 			}
 		}
 	};
@@ -94,10 +96,11 @@ function createThemeDom(): ThemeDom {
 
 describe('theme', () => {
 	let dom: ThemeDom;
+	// OS の設定がダークかのモック
 	let prefersDark = false;
 
 	beforeEach(() => {
-		dom         = createThemeDom();
+		dom         = CreateThemeDom();
 		prefersDark = false;
 		vi.stubGlobal('document', dom);
 		vi.stubGlobal('window', {
@@ -114,25 +117,25 @@ describe('theme', () => {
 	});
 
 	it('applyTheme(dark) は body にダーククラスを付ける', () => {
-		applyTheme('dark');
+		ApplyTheme('dark');
 		expect(dom.body.classList.contains('tms-mde-theme-dark')).toBe(true);
 	});
 
 	it('applyTheme(light) は body にライトクラスを付ける', () => {
-		applyTheme('light');
+		ApplyTheme('light');
 		expect(dom.body.classList.contains('tms-mde-theme-light')).toBe(true);
 	});
 
 	it('applyTheme(system) は OS ダーク時に data-os-theme を付ける', () => {
 		prefersDark = true;
-		applyTheme('system');
+		ApplyTheme('system');
 		expect(dom.body.classList.contains('tms-mde-theme-dark')).toBe(false);
 		expect(dom.documentElement.getAttribute('data-os-theme')).toBe('dark');
 	});
 
 	it('syncOsThemeAttribute は OS ライト時に data-os-theme を外す', () => {
 		dom.documentElement.setAttribute('data-os-theme', 'dark');
-		syncOsThemeAttribute();
+		SyncOsThemeAttribute();
 		expect(dom.documentElement.getAttribute('data-os-theme')).toBeNull();
 	});
 });

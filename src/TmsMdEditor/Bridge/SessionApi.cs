@@ -18,12 +18,12 @@ internal sealed class SessionApi
 	/// <summary>
 	/// セッション JSON の保存先。API より長く生きる
 	/// </summary>
-	private readonly SessionStore _sessionStore;
+	private readonly SessionStore SESSION_STORE;
 
 	/// <summary>
 	/// このウィンドウが復元セッションの所有者か。false のあいだは保存しない。生成後は変えない
 	/// </summary>
-	private readonly bool _isSessionOwner;
+	private readonly bool IS_SESSION_OWNER;
 
 	/// <summary>
 	/// セッション保存 API を作る。ストアは借用し、ここでは破棄しない
@@ -32,8 +32,8 @@ internal sealed class SessionApi
 	/// <param name="isSessionOwner">true のときだけ保存する。副ウィンドウは false</param>
 	public SessionApi(SessionStore sessionStore, bool isSessionOwner)
 	{
-		_sessionStore   = sessionStore;
-		_isSessionOwner = isSessionOwner;
+		SESSION_STORE   = sessionStore;
+		IS_SESSION_OWNER = isSessionOwner;
 	}
 
 	/// <summary>
@@ -45,7 +45,7 @@ internal sealed class SessionApi
 	public SessionSaveResult Save(JsonElement paramsElement)
 	{
 		// 副ウィンドウの部分的なタブ構成で、主ウィンドウの復元セッションを上書きしない
-		if (!_isSessionOwner)
+		if (!IS_SESSION_OWNER)
 		{
 			// 保存しなかった結果。Web 層は失敗として扱い、ディスクのセッションは残る
 			return new SessionSaveResult
@@ -57,6 +57,6 @@ internal sealed class SessionApi
 			};
 		}
 
-		return _sessionStore.Save(paramsElement);
+		return SESSION_STORE.Save(paramsElement);
 	}
 }

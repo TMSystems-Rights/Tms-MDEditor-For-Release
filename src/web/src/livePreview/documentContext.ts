@@ -31,13 +31,13 @@ const DEFAULT_DOCUMENT_CONTEXT: DocumentContext = {
  * ドキュメント文脈を丸ごと置き換える StateEffect
  * 部分更新はせず、渡した DocumentContext が次の値になる
  */
-export const setDocumentContextEffect = StateEffect.define<DocumentContext>();
+export const SET_DOCUMENT_CONTEXT_EFFECT = StateEffect.define<DocumentContext>();
 
 /**
  * ドキュメント文脈の読み取り口
  * 複数提供されたときは最後の値を採用し、無ければ既定値を返す
  */
-export const documentContextFacet = Facet.define<DocumentContext, DocumentContext>({
+export const DOCUMENT_CONTEXT_FACET = Facet.define<DocumentContext, DocumentContext>({
 	/**
 	 * 提供された文脈のうち、最後の1件を現在値にする
 	 * @param values - この Facet へ提供された文脈。空なら既定値
@@ -52,7 +52,7 @@ export const documentContextFacet = Facet.define<DocumentContext, DocumentContex
  * ドキュメント文脈を保持し、Facet へ提供する StateField
  * setDocumentContextEffect 以外のトランザクションでは値を変えない
  */
-export const documentContextField = StateField.define<DocumentContext>({
+export const DOCUMENT_CONTEXT_FIELD = StateField.define<DocumentContext>({
 	/**
 	 * 未設定の文脈を返す
 	 * @returns filePath が null で、リモート画像の読み込みを許可する値
@@ -68,10 +68,10 @@ export const documentContextField = StateField.define<DocumentContext>({
 	 * @returns 最後に見つかった Effect の値。無ければ value
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 文脈の置き換えが見つかった時点で、その値を次の文脈にする。他の Effect では値を変えない
-			if (effect.is(setDocumentContextEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_DOCUMENT_CONTEXT_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -82,7 +82,7 @@ export const documentContextField = StateField.define<DocumentContext>({
 	 * @param field - 文脈を保持する StateField
 	 * @returns Facet へ値を流す拡張
 	 */
-	provide: (field) => documentContextFacet.from(field)
+	provide: (field) => DOCUMENT_CONTEXT_FACET.from(field)
 });
 
 /**
@@ -91,8 +91,8 @@ export const documentContextField = StateField.define<DocumentContext>({
  * @param initial - エディタ生成時の文脈。未保存なら filePath は null
  * @returns documentContextField を初期化する拡張の配列
  */
-export function createDocumentContextExtensions(initial: DocumentContext): Extension[] {
-	return [documentContextField.init(() => initial)];
+export function CreateDocumentContextExtensions(initial: DocumentContext): Extension[] {
+	return [DOCUMENT_CONTEXT_FIELD.init(() => initial)];
 }
 
 /**
@@ -100,6 +100,6 @@ export function createDocumentContextExtensions(initial: DocumentContext): Exten
  * モジュール内の既定オブジェクトは変更しない
  * @returns filePath が null で、リモート画像の読み込みを許可する新しいオブジェクト
  */
-export function getDefaultDocumentContext(): DocumentContext {
+export function GetDefaultDocumentContext(): DocumentContext {
 	return { ...DEFAULT_DOCUMENT_CONTEXT };
 }

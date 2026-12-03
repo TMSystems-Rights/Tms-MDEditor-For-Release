@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { EditorView } from '@codemirror/view';
-import { NOTE_VIEW_POSITION_LIMIT, captureNoteViewPosition, isRestoredScrollLayoutReady, captureNoteViewPositionFromMetrics, computeRestoredScrollTop, mergeNoteViewPositionRecords, normalizeNoteViewPositionDocument, NoteViewPositionMemory, selectionFromNoteViewPosition, type NoteViewPositionRecord } from './noteViewPosition';
+import { NOTE_VIEW_POSITION_LIMIT, CaptureNoteViewPosition, IsRestoredScrollLayoutReady, CaptureNoteViewPositionFromMetrics, ComputeRestoredScrollTop, MergeNoteViewPositionRecords, NormalizeNoteViewPositionDocument, NoteViewPositionMemory, SelectionFromNoteViewPosition, type NoteViewPositionRecord } from './noteViewPosition';
 
 /**
  * テスト用の表示位置記録を作る
@@ -13,7 +13,7 @@ import { NOTE_VIEW_POSITION_LIMIT, captureNoteViewPosition, isRestoredScrollLayo
  * @param overrides - 差し替える項目。未指定時はすべて固定値
  * @returns 固定値に overrides を重ねた記録
  */
-function record(overrides: Partial<NoteViewPositionRecord> = {}): NoteViewPositionRecord {
+function CreateRecord(overrides: Partial<NoteViewPositionRecord> = {}): NoteViewPositionRecord {
 	// 固定値に overrides を重ねた記録。未指定の項目はテスト用の定数
 	return {
 		// 固定のノートパス。overrides が無いときのキー
@@ -41,7 +41,7 @@ describe('noteViewPosition', () => {
 	it('ビューポート上端の行と選択範囲を記録する', () => {
 		// 上端の行と選択。スクロールは行の途中
 		expect(
-			captureNoteViewPositionFromMetrics({
+			CaptureNoteViewPositionFromMetrics({
 				// 縦スクロール。px。行の上端より下
 				scrollTop: 100,
 				// 横スクロール。px。左端ではない
@@ -77,7 +77,7 @@ describe('noteViewPosition', () => {
 
 	it('文書長を超える選択と行位置を切り詰める', () => {
 		// 文書長 20 を超える行位置と選択。はみ出しは文書末尾へ切り詰める
-		const position = captureNoteViewPositionFromMetrics({
+		const POSITION = CaptureNoteViewPositionFromMetrics({
 			// 縦スクロール。px。先頭
 			scrollTop: 0,
 			// 横スクロール。px。負は左端へ戻す
@@ -93,10 +93,10 @@ describe('noteViewPosition', () => {
 			// 文書長。これを超える位置は末尾になる
 			docLength: 20
 		});
-		expect(position.anchor).toBe(20);
-		expect(position.scrollLeft).toBe(0);
+		expect(POSITION.anchor).toBe(20);
+		expect(POSITION.scrollLeft).toBe(0);
 		// 切り詰めたあとの選択。起点と終点はどちらも文書末尾
-		expect(selectionFromNoteViewPosition(position, 20)).toEqual({
+		expect(SelectionFromNoteViewPosition(POSITION, 20)).toEqual({
 			// 選択の起点。文書末尾
 			anchor: 20,
 			// 選択の終点。空のキャレット
@@ -106,7 +106,7 @@ describe('noteViewPosition', () => {
 
 	it('高さマップ上の行を記録し、計測の強制実行はしない', () => {
 		// 高さマップ上の 2 行。2 行目の上端がスクロール位置に重なる
-		const blocks = [
+		const BLOCKS = [
 			{
 				// 1 行目の開始。文書先頭
 				from: 0,
@@ -131,7 +131,7 @@ describe('noteViewPosition', () => {
 		// 高さからの検索を呼んだ印。false のままなら強制計測していない
 		let flushed  = false;
 		// 行塊とスクロールだけを持つビュー。描画はしない
-		const view   = {
+		const VIEW   = {
 			// 接続済みのスクロール要素。縦 100px、横 4px
 			scrollDOM: {
 				// 文書へ接続済み。外れていると記録しない
@@ -147,7 +147,7 @@ describe('noteViewPosition', () => {
 			 * @returns from、to、top、bottom を持つ行塊
 			 */
 			lineBlockAt(pos: number) {
-				return blocks.find((block) => pos >= block.from && pos <= block.to) ?? blocks[blocks.length - 1];
+				return BLOCKS.find((block) => pos >= block.from && pos <= block.to) ?? BLOCKS[BLOCKS.length - 1];
 			},
 			/**
 			 * 高さからの検索は、このテストではレイアウトを走らせた印として失敗させる
@@ -173,7 +173,7 @@ describe('noteViewPosition', () => {
 		} as unknown as EditorView;
 
 		// 高さマップから記録した位置。強制計測はしていない
-		expect(captureNoteViewPosition(view)).toEqual({
+		expect(CaptureNoteViewPosition(VIEW)).toEqual({
 			// 見えている行。2 行目の開始
 			anchor: 11,
 			// 行上端からスクロール位置までのずれ。px。負は行が上にはみ出す
@@ -191,27 +191,27 @@ describe('noteViewPosition', () => {
 	});
 
 	it('行アンカーをスクロール範囲内の scrollTop へ戻す', () => {
-		expect(computeRestoredScrollTop(200, -24, 1000)).toBe(224);
-		expect(computeRestoredScrollTop(10, 40, 1000)).toBe(0);
-		expect(computeRestoredScrollTop(500, -100, 300)).toBe(300);
-		expect(isRestoredScrollLayoutReady(8000, -20, 7500)).toBe(false);
-		expect(isRestoredScrollLayoutReady(8000, -20, 8020)).toBe(true);
+		expect(ComputeRestoredScrollTop(200, -24, 1000)).toBe(224);
+		expect(ComputeRestoredScrollTop(10, 40, 1000)).toBe(0);
+		expect(ComputeRestoredScrollTop(500, -100, 300)).toBe(300);
+		expect(IsRestoredScrollLayoutReady(8000, -20, 7500)).toBe(false);
+		expect(IsRestoredScrollLayoutReady(8000, -20, 8020)).toBe(true);
 	});
 
 	it('壊れた記録を捨て、同じパスは新しい方を残す', () => {
 		// 同じパスの新旧と、壊れた記録。残るのは新しい 1 件
-		const records = normalizeNoteViewPositionDocument({
+		const RECORDS = NormalizeNoteViewPositionDocument({
 			// 読める版。これ以外は空になる
 			schemaVersion: 1,
 			// 古い記録、新しい記録、項目不足、空白パス
 			entries: [
-				record({
+				CreateRecord({
 					// 古い更新時刻
 					updatedAt: '2026-10-04T01:00:00.000Z',
 					// 古い行位置。新しい記録に負ける
 					anchor: 1
 				}),
-				record({
+				CreateRecord({
 					// 同じノート。区切りだけが違う
 					filePath: 'c:/docs/note.md',
 					// 新しい更新時刻。こちらを残す
@@ -223,7 +223,7 @@ describe('noteViewPosition', () => {
 					// 時刻も行位置も無い。壊れた記録として捨てる
 					filePath: 'C:\\docs\\broken.md'
 				},
-				record({
+				CreateRecord({
 					// 空白だけのパス。記録にしない
 					filePath: ' ',
 					// 時刻があってもパスが空なら捨てる
@@ -232,9 +232,9 @@ describe('noteViewPosition', () => {
 			]
 		});
 
-		expect(records).toHaveLength(1);
+		expect(RECORDS).toHaveLength(1);
 		// 残った記録。パスと行位置だけを見る
-		expect(records[0]).toMatchObject({
+		expect(RECORDS[0]).toMatchObject({
 			// 新しい方のパス
 			filePath: 'c:/docs/note.md',
 			// 新しい方の行位置
@@ -242,7 +242,7 @@ describe('noteViewPosition', () => {
 		});
 		// 未知の版。entries が空でなくても読まない
 		expect(
-			normalizeNoteViewPositionDocument({
+			NormalizeNoteViewPositionDocument({
 				// 対応していない版
 				schemaVersion: 99,
 				// 中身は見ない
@@ -251,12 +251,12 @@ describe('noteViewPosition', () => {
 		).toEqual([]);
 		// 版 1 は折りたたみを保存しない。渡しても空になる
 		expect(
-			normalizeNoteViewPositionDocument({
+			NormalizeNoteViewPositionDocument({
 				// 折りたたみを持たない版
 				schemaVersion: 1,
 				// 版 1 の記録。折りたたみは捨てる
 				entries: [
-					record({
+					CreateRecord({
 						// 版 1 では捨てる折りたたみ位置
 						collapsedHeadingFroms: [4]
 					})
@@ -265,12 +265,12 @@ describe('noteViewPosition', () => {
 		).toEqual([]);
 		// 版 2 は折りたたみを昇順かつ重複なしで残す
 		expect(
-			normalizeNoteViewPositionDocument({
+			NormalizeNoteViewPositionDocument({
 				// 折りたたみを保存する版
 				schemaVersion: 2,
 				// 版 2 の記録。折りたたみを残す
 				entries: [
-					record({
+					CreateRecord({
 						// 順不同で重複がある折りたたみ位置
 						collapsedHeadingFroms: [8, 4, 8]
 					})
@@ -281,8 +281,8 @@ describe('noteViewPosition', () => {
 
 	it('他ウィンドウの新しい記録を残し、上限を超えた古い記録を捨てる', () => {
 		// 今のウィンドウの記録。a は相手より新しい
-		const current  = [
-			record({
+		const CURRENT  = [
+			CreateRecord({
 				// 同じノート
 				filePath: 'C:\\docs\\a.md',
 				// 残す側の更新時刻
@@ -292,8 +292,8 @@ describe('noteViewPosition', () => {
 			})
 		];
 		// 他ウィンドウ。a は古く、b は新しい
-		const incoming = [
-			record({
+		const INCOMING = [
+			CreateRecord({
 				// 今の記録より古い a
 				filePath: 'C:\\docs\\a.md',
 				// 捨てる側の更新時刻
@@ -301,7 +301,7 @@ describe('noteViewPosition', () => {
 				// 捨てる行位置
 				anchor: 1
 			}),
-			record({
+			CreateRecord({
 				// 今の記録に無いノート
 				filePath: 'C:\\docs\\b.md',
 				// 追加する更新時刻
@@ -311,7 +311,7 @@ describe('noteViewPosition', () => {
 			})
 		];
 		// 新しい順。b が先、a は今のウィンドウの行位置
-		expect(mergeNoteViewPositionRecords(current, incoming)).toEqual([
+		expect(MergeNoteViewPositionRecords(CURRENT, INCOMING)).toEqual([
 			expect.objectContaining({
 				// 追加されたノート
 				filePath: 'C:\\docs\\b.md',
@@ -327,8 +327,8 @@ describe('noteViewPosition', () => {
 		]);
 
 		// 上限より 5 件多い記録。古い方から捨てる
-		const many   = Array.from({ length: NOTE_VIEW_POSITION_LIMIT + 5 }, (_, index) =>
-			record({
+		const MANY   = Array.from({ length: NOTE_VIEW_POSITION_LIMIT + 5 }, (_, index) =>
+			CreateRecord({
 				// 連番のパス。0 が最も古い
 				filePath: `C:\\docs\\${index}.md`,
 				// 秒だけが増える更新時刻。大きい index が新しい
@@ -336,10 +336,10 @@ describe('noteViewPosition', () => {
 			})
 		);
 		// 空の記録置き場。replace で上限まで入れる
-		const memory = new NoteViewPositionMemory();
-		memory.replace(many);
-		expect(memory.toDocument().entries).toHaveLength(NOTE_VIEW_POSITION_LIMIT);
-		expect(memory.get('C:\\docs\\0.md')).toBeNull();
-		expect(memory.get(`C:\\docs\\${NOTE_VIEW_POSITION_LIMIT + 4}.md`)).toMatchObject({ anchor: 120 });
+		const MEMORY = new NoteViewPositionMemory();
+		MEMORY.Replace(MANY);
+		expect(MEMORY.ToDocument().entries).toHaveLength(NOTE_VIEW_POSITION_LIMIT);
+		expect(MEMORY.Get('C:\\docs\\0.md')).toBeNull();
+		expect(MEMORY.Get(`C:\\docs\\${NOTE_VIEW_POSITION_LIMIT + 4}.md`)).toMatchObject({ anchor: 120 });
 	});
 });

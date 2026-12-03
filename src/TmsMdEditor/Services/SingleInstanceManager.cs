@@ -24,37 +24,37 @@ internal sealed class SingleInstanceManager : IDisposable
 	/// <summary>
 	/// Mutex 名の接頭辞。後ろへインスタンス範囲を付ける。Local スコープなので同一セッション内だけ
 	/// </summary>
-	private const string MutexPrefix = "Local\\TMS-MDEditor-";
+	private const string MUTEX_PREFIX = "Local\\TMS-MDEditor-";
 
 	/// <summary>
 	/// 名前付きパイプの接頭辞。Mutex と同じ範囲を後ろへ付け、別形態のプロセスへは渡さない
 	/// </summary>
-	private const string PipePrefix  = "TMS-MDEditor-";
+	private const string PIPE_PREFIX  = "TMS-MDEditor-";
 
 	/// <summary>
 	/// 後続プロセスが接続を試す回数。超えたら転送失敗として返す
 	/// </summary>
-	private const int ConnectRetryCount = 10;
+	private const int CONNECT_RETRY_COUNT = 10;
 
 	/// <summary>
 	/// 1 回の接続待ちと、失敗後の再試行間隔。単位はミリ秒
 	/// </summary>
-	private const int ConnectTimeoutMs  = 200;
+	private const int CONNECT_TIMEOUT_MS  = 200;
 
 	/// <summary>
 	/// このプロセスが取る Mutex 名。生成後は変えない
 	/// </summary>
-	private readonly string _mutexName;
+	private readonly string MUTEX_NAME;
 
 	/// <summary>
 	/// 起動引数を流すパイプ名。Mutex と同じ範囲から作る
 	/// </summary>
-	private readonly string _pipeName;
+	private readonly string PIPE_NAME;
 
 	/// <summary>
 	/// 転送失敗と待受エラーを記録するログ。Mutex の成否は戻り値で返す
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// 所有を判定した Mutex。TryBecomePrimary まで null。破棄時に解放する
@@ -105,9 +105,9 @@ internal sealed class SingleInstanceManager : IDisposable
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(scope);
 
-		_logger    = logger;
-		_mutexName = $"{MutexPrefix}{scope}";
-		_pipeName  = $"{PipePrefix}{scope}";
+		LOGGER    = logger;
+		MUTEX_NAME = $"{MUTEX_PREFIX}{scope}";
+		PIPE_NAME  = $"{PIPE_PREFIX}{scope}";
 	}
 
 	// ==============================================
@@ -127,7 +127,7 @@ internal sealed class SingleInstanceManager : IDisposable
 		}
 
 		// 新規作成できたか。false は既存プロセスがあり、このプロセスは所有しない
-		_mutex = new Mutex(initiallyOwned: true, _mutexName, out bool createdNew);
+		_mutex = new Mutex(initiallyOwned: true, MUTEX_NAME, out bool createdNew);
 		_ownsMutex = createdNew;
 		_mutexOwnerThreadId = createdNew ? Environment.CurrentManagedThreadId : 0;
 		return _ownsMutex;
@@ -173,17 +173,17 @@ internal sealed class SingleInstanceManager : IDisposable
 			Args = args.Where(arg => !string.IsNullOrWhiteSpace(arg)).ToArray(),
 		});
 
-		for (int attempt = 0; attempt < ConnectRetryCount; attempt++)
+		for (int attempt = 0; attempt < CONNECT_RETRY_COUNT; attempt++)
 		{
 			try
 			{
 				// 既存プロセスへの送信側。サーバーは 1 本だけ
 				using var client = new NamedPipeClientStream(
 					".",
-					_pipeName,
+					PIPE_NAME,
 					PipeDirection.Out,
 					PipeOptions.None);
-				client.Connect(ConnectTimeoutMs);
+				client.Connect(CONNECT_TIMEOUT_MS);
 
 				// BOM 無し UTF-8 で 1 行書いて閉じる。Flush は行のたびに行う
 				using var writer = new StreamWriter(client, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: false)
@@ -196,16 +196,16 @@ internal sealed class SingleInstanceManager : IDisposable
 			catch (Exception ex) when (ex is IOException or TimeoutException)
 			{
 				// 再試行の最後だけ失敗を記録して false を返す。途中の失敗では入らず、待ってから次を試す
-				if (attempt == ConnectRetryCount - 1)
+				if (attempt == CONNECT_RETRY_COUNT - 1)
 				{
-					_logger.Warn(LogCategory.Instance, "既存インスタンスへの起動要求転送に失敗しました", new Dictionary<string, object?>
+					LOGGER.Warn(LogCategory.INSTANCE, "既存インスタンスへの起動要求転送に失敗しました", new Dictionary<string, object?>
 					{
-						[LogProperty.Error] = ex.Message,
+						[LogProperty.ERROR] = ex.Message,
 					});
 					return false;
 				}
 
-				Thread.Sleep(ConnectTimeoutMs);
+				Thread.Sleep(CONNECT_TIMEOUT_MS);
 			}
 		}
 
@@ -260,7 +260,7 @@ internal sealed class SingleInstanceManager : IDisposable
 			{
 				// 1 接続だけの受信側。次のループで作り直す
 				using var server = new NamedPipeServerStream(
-					_pipeName,
+					PIPE_NAME,
 					PipeDirection.In,
 					1,
 					PipeTransmissionMode.Byte,
@@ -288,9 +288,9 @@ internal sealed class SingleInstanceManager : IDisposable
 			}
 			catch (Exception ex)
 			{
-				_logger.Warn(LogCategory.Instance, "単一インスタンスの Named Pipe 待受でエラーが発生しました", new Dictionary<string, object?>
+				LOGGER.Warn(LogCategory.INSTANCE, "単一インスタンスの Named Pipe 待受でエラーが発生しました", new Dictionary<string, object?>
 				{
-					[LogProperty.Error] = ex.Message,
+					[LogProperty.ERROR] = ex.Message,
 				});
 			}
 		}

@@ -37,22 +37,22 @@ internal static class PortalUrl
 	/// <summary>
 	/// パッケージ版で開発ポータルへ誘導する環境変数名。値は development のときだけ開発扱いにする
 	/// </summary>
-	public const string PortalEnvVariableName = "TMS_MDEDITOR_PORTAL_ENV";
+	public const string PORTAL_ENV_VARIABLE_NAME = "TMS_MDEDITOR_PORTAL_ENV";
 
 	/// <summary>
 	/// 開発ポータル URL を渡す環境変数名。ソースには URL を埋め込まない
 	/// </summary>
-	public const string DevelopmentPortalUrlVariableName = "TMS_PORTAL_DEVELOPMENT_URL";
+	public const string DEVELOPMENT_PORTAL_URL_VARIABLE_NAME = "TMS_PORTAL_DEVELOPMENT_URL";
 
 	/// <summary>
 	/// 本番環境の公式ページ。開発 URL が未設定または不正なときの代替にも使う
 	/// </summary>
-	public const string ProductionPortalUrl = "https://tm-systems.jp/#apps";
+	public const string PRODUCTION_PORTAL_URL = "https://tm-systems.jp/#apps";
 
 	/// <summary>
 	/// 公式ページで許すフラグメント。これ以外のハッシュは拒否する
 	/// </summary>
-	private const string AllowedHash = "#apps";
+	private const string ALLOWED_HASH = "#apps";
 
 	// ==============================================
 	// 環境と起動
@@ -103,14 +103,14 @@ internal static class PortalUrl
 		// 開発以外は本番 URL を返し、開発 URL は読まない
 		if (environment != PortalEnvironment.Development)
 		{
-			return ProductionPortalUrl;
+			return PRODUCTION_PORTAL_URL;
 		}
 
 		// 引数が null のときだけ環境変数を読む。空文字は未設定とは別に不正として本番へ落とす
 		string? configured = developmentUrl ?? ReadDevelopmentPortalUrl();
 		return TryNormalizeDevelopmentPortalUrl(configured, out string normalized)
 			? normalized
-			: ProductionPortalUrl;
+			: PRODUCTION_PORTAL_URL;
 	}
 
 	/// <summary>
@@ -184,7 +184,7 @@ internal static class PortalUrl
 	/// <returns>空白を除いた値。未設定なら null</returns>
 	public static string? ReadPortalEnvValue()
 	{
-		return ReadProcessOrUserEnvironmentVariable(PortalEnvVariableName);
+		return ReadProcessOrUserEnvironmentVariable(PORTAL_ENV_VARIABLE_NAME);
 	}
 
 	/// <summary>
@@ -193,7 +193,7 @@ internal static class PortalUrl
 	/// <returns>空白を除いた URL。未設定なら null</returns>
 	public static string? ReadDevelopmentPortalUrl()
 	{
-		return ReadProcessOrUserEnvironmentVariable(DevelopmentPortalUrlVariableName);
+		return ReadProcessOrUserEnvironmentVariable(DEVELOPMENT_PORTAL_URL_VARIABLE_NAME);
 	}
 
 	/// <summary>
@@ -259,7 +259,7 @@ internal static class PortalUrl
 		}
 
 		// フラグメントがあるときは #apps だけを許す。空なら通り、別のハッシュでは入って拒否する。両方の条件が揃わないと入らない
-		if (!string.IsNullOrEmpty(parsed.Fragment) && !string.Equals("#" + parsed.Fragment.TrimStart('#'), AllowedHash, StringComparison.Ordinal))
+		if (!string.IsNullOrEmpty(parsed.Fragment) && !string.Equals("#" + parsed.Fragment.TrimStart('#'), ALLOWED_HASH, StringComparison.Ordinal))
 		{
 			return false;
 		}

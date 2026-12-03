@@ -4,42 +4,42 @@
  */
 
 import { describe, expect, it, beforeEach } from 'vitest';
-import { adjustUiZoom, computeZoomedFontSize, formatUiZoomPercent, getUiZoom, handleUiZoomKeydown, isUiZoomInKey, isUiZoomOutKey, setUiZoom, UI_ZOOM_MAX, UI_ZOOM_MIN } from './uiZoom';
+import { AdjustUiZoom, ComputeZoomedFontSize, FormatUiZoomPercent, GetUiZoom, HandleUiZoomKeydown, IsUiZoomInKey, IsUiZoomOutKey, SetUiZoom, UI_ZOOM_MAX, UI_ZOOM_MIN } from './uiZoom';
 
 describe('uiZoom', () => {
 	beforeEach(() => {
-		setUiZoom(1);
+		SetUiZoom(1);
 	});
 
 	it('setUiZoom は範囲内にクランプする', () => {
-		expect(setUiZoom(UI_ZOOM_MIN - 0.5)).toBe(true);
-		expect(getUiZoom()).toBe(UI_ZOOM_MIN);
+		expect(SetUiZoom(UI_ZOOM_MIN - 0.5)).toBe(true);
+		expect(GetUiZoom()).toBe(UI_ZOOM_MIN);
 
-		expect(setUiZoom(UI_ZOOM_MAX + 1)).toBe(true);
-		expect(getUiZoom()).toBe(UI_ZOOM_MAX);
+		expect(SetUiZoom(UI_ZOOM_MAX + 1)).toBe(true);
+		expect(GetUiZoom()).toBe(UI_ZOOM_MAX);
 	});
 
 	it('adjustUiZoom は 0.1 刻みで増減する', () => {
-		expect(adjustUiZoom(0.1)).toBe(true);
-		expect(getUiZoom()).toBe(1.1);
+		expect(AdjustUiZoom(0.1)).toBe(true);
+		expect(GetUiZoom()).toBe(1.1);
 	});
 
 	it('computeZoomedFontSize はベースサイズに倍率を掛ける', () => {
-		setUiZoom(1.2);
-		expect(computeZoomedFontSize(15)).toBe(18);
+		SetUiZoom(1.2);
+		expect(ComputeZoomedFontSize(15)).toBe(18);
 	});
 
 	it('formatUiZoomPercent はパーセント表記を返す', () => {
-		expect(formatUiZoomPercent(1)).toBe('100%');
-		expect(formatUiZoomPercent(1.1)).toBe('110%');
-		expect(formatUiZoomPercent(0.5)).toBe('50%');
+		expect(FormatUiZoomPercent(1)).toBe('100%');
+		expect(FormatUiZoomPercent(1.1)).toBe('110%');
+		expect(FormatUiZoomPercent(0.5)).toBe('50%');
 	});
 
 	it('isUiZoomInKey / isUiZoomOutKey を判定する', () => {
-		expect(isUiZoomInKey({ ctrlKey: true, altKey: false, key: '=' } as KeyboardEvent)).toBe(true);
-		expect(isUiZoomOutKey({ ctrlKey: true, altKey: false, key: '-' } as KeyboardEvent)).toBe(true);
+		expect(IsUiZoomInKey({ ctrlKey: true, altKey: false, key: '=' } as KeyboardEvent)).toBe(true);
+		expect(IsUiZoomOutKey({ ctrlKey: true, altKey: false, key: '-' } as KeyboardEvent)).toBe(true);
 		expect(
-			isUiZoomOutKey({
+			IsUiZoomOutKey({
 				ctrlKey: true,
 				altKey: false,
 				shiftKey: true,
@@ -49,7 +49,8 @@ describe('uiZoom', () => {
 	});
 
 	it('handleUiZoomKeydown は Ctrl+= でズームインする', () => {
-		const event = {
+		// Ctrl+= のキーの入力のモック
+		const EVENT = {
 			ctrlKey: true,
 			altKey: false,
 			shiftKey: false,
@@ -60,7 +61,7 @@ describe('uiZoom', () => {
 			preventDefault() {}
 		} as KeyboardEvent;
 
-		expect(handleUiZoomKeydown(event)).toBe(true);
-		expect(getUiZoom()).toBe(1.1);
+		expect(HandleUiZoomKeydown(EVENT)).toBe(true);
+		expect(GetUiZoom()).toBe(1.1);
 	});
 });

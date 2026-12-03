@@ -3,7 +3,7 @@
  * エディタ状態は持たず、style と class の危険な値は htmlSanitizer に任せる
  * @file
  */
-import { ALLOWED_HTML_TAGS, sanitizeClassValue, sanitizeStyleValue } from './htmlSanitizer';
+import { ALLOWED_HTML_TAGS, SanitizeClassValue, SanitizeStyleValue } from './htmlSanitizer';
 
 // ----------------------------------------------
 // 表として残すタグ
@@ -67,7 +67,7 @@ const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed
  * @param text - 判定する HTML ブロック
  * @returns 先頭が table 開始タグなら true
  */
-export function isHtmlTableBlock(text: string): boolean {
+export function IsHtmlTableBlock(text: string): boolean {
 	return /^\s*<table\b/i.test(text);
 }
 
@@ -77,17 +77,17 @@ export function isHtmlTableBlock(text: string): boolean {
  * @param html - サニタイズ前の HTML。表の前後の文章は捨てる
  * @returns サニタイズ済みの表。取り出せなければ null
  */
-export function sanitizeHtmlTable(html: string): string | null {
+export function SanitizeHtmlTable(html: string): string | null {
 	// 入れ子を含めて取り出した table。無ければ空配列
-	const tables = extractTableFragments(html);
+	const TABLES = ExtractTableFragments(html);
 	// 表が1件も無ければ null。前後の文章は返さない
-	if (tables.length === 0) {
+	if (TABLES.length === 0) {
 		return null;
 	}
 
 	// 空になった断片を除いた表 HTML。全部空なら空配列
-	const sanitized = tables.map((fragment) => sanitizeTableFragment(fragment)).filter((fragment) => fragment.length > 0);
-	return sanitized.length > 0 ? sanitized.join('\n') : null;
+	const SANITIZED = TABLES.map((fragment) => SanitizeTableFragment(fragment)).filter((fragment) => fragment.length > 0);
+	return SANITIZED.length > 0 ? SANITIZED.join('\n') : null;
 }
 
 /**
@@ -96,35 +96,35 @@ export function sanitizeHtmlTable(html: string): string | null {
  * @param html - 検索する HTML 全文
  * @returns 表ごとの HTML。1 件も無ければ空
  */
-function extractTableFragments(html: string): string[] {
+function ExtractTableFragments(html: string): string[] {
 	// 表ごとの HTML。1件も無ければ空
-	const fragments: string[] = [];
+	const FRAGMENTS: string[] = [];
 	// 検索する全文。cursor はこの文字列上の位置
-	const source              = html;
+	const SOURCE              = html;
 	// 次に探す開始位置。文字位置。末尾に達したら終了
 	let cursor                = 0;
-	while (cursor < source.length) {
+	while (cursor < SOURCE.length) {
 		// cursor 以降の `<table` の相対位置。無ければ -1
-		const start = source.slice(cursor).search(/<table\b/i);
+		const START = SOURCE.slice(cursor).search(/<table\b/i);
 		// これより後ろに表が無いので走査を終える
-		if (start < 0) {
+		if (START < 0) {
 			break;
 		}
 
 		// `<table` の開始。文字位置
-		const from      = cursor + start;
+		const FROM      = cursor + START;
 		// 入れ子が閉じるまでの表。閉じが壊れていれば null
-		const extracted = readBalancedTable(source, from);
+		const EXTRACTED = ReadBalancedTable(SOURCE, FROM);
 		// 釣り合わない表に当たったので、そこから先は取らない
-		if (!extracted) {
+		if (!EXTRACTED) {
 			break;
 		}
 
-		fragments.push(extracted.html);
-		cursor = extracted.end;
+		FRAGMENTS.push(EXTRACTED.html);
+		cursor = EXTRACTED.end;
 	}
 
-	return fragments;
+	return FRAGMENTS;
 }
 
 /**
@@ -134,16 +134,16 @@ function extractTableFragments(html: string): string[] {
  * @param from - `<table` の開始位置
  * @returns html は取り出した表、end はその直後の位置。開始タグが閉じられない形なら null
  */
-function readBalancedTable(source: string, from: number): { html: string; end: number } | null {
+function ReadBalancedTable(source: string, from: number): { html: string; end: number } | null {
 	// table の入れ子の深さ。0 に戻ったら外側の表が閉じた
 	let depth  = 0;
 	// 次にタグを探す位置。文字位置
 	let cursor = from;
 	while (cursor < source.length) {
 		// cursor 以降の table 開始または終了の相対位置。無ければ -1
-		const next = source.slice(cursor).search(/<\/?table\b/i);
+		const NEXT = source.slice(cursor).search(/<\/?table\b/i);
 		// これより後ろに table タグが無い。深さが残っていれば末尾までを表にし、最初から深さ 0 なら null
-		if (next < 0) {
+		if (NEXT < 0) {
 			// 閉じタグが残りの文書に無い表。深さが 0 のままなら開始タグとして閉じていないので null
 			return depth > 0
 				? {
@@ -156,13 +156,13 @@ function readBalancedTable(source: string, from: number): { html: string; end: n
 		}
 
 		// 見つかった table タグの開始。文字位置
-		const index   = cursor + next;
+		const INDEX    = cursor + NEXT;
 		// そのタグが終了タグなら true。開始なら false
-		const isClose = /^<\s*\//.test(source.slice(index));
+		const IS_CLOSE = /^<\s*\//.test(source.slice(INDEX));
 		// タグを閉じる `>` の位置。無ければ -1
-		const tagEnd  = source.indexOf('>', index);
+		const TAG_END  = source.indexOf('>', INDEX);
 		// `>` が文書末まで無いので、残り全部を表として返す
-		if (tagEnd < 0) {
+		if (TAG_END < 0) {
 			// `>` が無いので、開始から文書末までを表として返す
 			return {
 				// 開始から文書末までの HTML
@@ -173,9 +173,9 @@ function readBalancedTable(source: string, from: number): { html: string; end: n
 		}
 
 		// 終了タグなら深さを1段戻す。0 以下になったら外側の表が閉じた
-		if (isClose) {
+		if (IS_CLOSE) {
 			depth -= 1;
-			cursor = tagEnd + 1;
+			cursor = TAG_END + 1;
 			// 外側の table が閉じたので、開始からこの終了タグの直後までを表にする
 			if (depth <= 0) {
 				// 外側の表が閉じた範囲。終了タグの直後まで
@@ -188,7 +188,7 @@ function readBalancedTable(source: string, from: number): { html: string; end: n
 			}
 		} else {
 			depth += 1;
-			cursor = tagEnd + 1;
+			cursor = TAG_END + 1;
 		}
 	}
 
@@ -211,95 +211,95 @@ function readBalancedTable(source: string, from: number): { html: string; end: n
  * @param fragment - 1 つの table 要素の HTML
  * @returns 許可タグだけをつないだ文字列。空なら空文字
  */
-function sanitizeTableFragment(fragment: string): string {
+function SanitizeTableFragment(fragment: string): string {
 	// コメント、タグ、テキストの断片。一致が無ければ空配列
-	const tokens              = fragment.match(TOKEN_PATTERN) ?? [];
+	const TOKENS               = fragment.match(TOKEN_PATTERN) ?? [];
 	// 書き戻す HTML 片。不許可の中身は入れない
-	const parts: string[]     = [];
+	const PARTS: string[]      = [];
 	// 中身ごと落とすタグ名。空ならテキストも残す
-	const skipStack: string[] = [];
+	const SKIP_STACK: string[] = [];
 
-	for (const token of tokens) {
+	for (const TOKEN of TOKENS) {
 		// HTML コメントは表に残さない
-		if (token.startsWith('<!--')) {
+		if (TOKEN.startsWith('<!--')) {
 			continue;
 		}
 
 		// 終了タグの一致。終了タグでなければ null
-		const close = CLOSE_TAG_PATTERN.exec(token.trim());
+		const CLOSE = CLOSE_TAG_PATTERN.exec(TOKEN.trim());
 		// 終了タグは、落とす範囲の終わりか、許可タグの閉じとして書く
-		if (close) {
+		if (CLOSE) {
 			// 小文字の終了タグ名
-			const name = close[1]!.toLowerCase();
+			const NAME = CLOSE[1]!.toLowerCase();
 			// 落とす範囲の内側では、対応する終了まで文字を書かない
-			if (skipStack.length > 0) {
+			if (SKIP_STACK.length > 0) {
 				// 落とす範囲の終了タグなら、その1段だけを戻す。違う名前の終了では深さを変えない
-				if (skipStack[skipStack.length - 1] === name) {
-					skipStack.pop();
+				if (SKIP_STACK[SKIP_STACK.length - 1] === NAME) {
+					SKIP_STACK.pop();
 				}
 
 				continue;
 			}
 
 			// 表の構造か許可インラインなら閉じタグを残す。どちらでもなければ捨てる
-			if (TABLE_TAGS.has(name) || ALLOWED_HTML_TAGS.has(name)) {
-				parts.push(`</${name}>`);
+			if (TABLE_TAGS.has(NAME) || ALLOWED_HTML_TAGS.has(NAME)) {
+				PARTS.push(`</${NAME}>`);
 			}
 
 			continue;
 		}
 
 		// 開始タグの一致。自己閉じの末尾は照合前に除く。開始でなければ null
-		const open = OPEN_TAG_PATTERN.exec(token.trim().replace(/\/\s*>$/, '>'));
+		const OPEN = OPEN_TAG_PATTERN.exec(TOKEN.trim().replace(/\/\s*>$/, '>'));
 		// 開始タグは、落とすか、許可属性だけを残して書く
-		if (open) {
+		if (OPEN) {
 			// 小文字の開始タグ名
-			const name = open[1]!.toLowerCase();
+			const NAME = OPEN[1]!.toLowerCase();
 			// 落とす範囲の内側では書き出さず、入れ子の開始だけ深さを増やす
-			if (skipStack.length > 0) {
+			if (SKIP_STACK.length > 0) {
 				// void でなく、かつ自己閉じでもないときだけ深さを増やす。どちらか一方でも増やさない
-				if (!VOID_TAGS.has(name) && !token.trim().endsWith('/>')) {
-					skipStack.push(name);
+				if (!VOID_TAGS.has(NAME) && !TOKEN.trim().endsWith('/>')) {
+					SKIP_STACK.push(NAME);
 				}
 
 				continue;
 			}
 
 			// script や style などはタグも中身も落とす
-			if (DROP_WITH_CONTENT.has(name)) {
+			if (DROP_WITH_CONTENT.has(NAME)) {
 				// void でなく、かつ自己閉じでもないときだけ、中身を落とす深さを増やす
-				if (!VOID_TAGS.has(name) && !token.trim().endsWith('/>')) {
-					skipStack.push(name);
+				if (!VOID_TAGS.has(NAME) && !TOKEN.trim().endsWith('/>')) {
+					SKIP_STACK.push(NAME);
 				}
 
 				continue;
 			}
 
 			// 表でも許可インラインでもない開始は中身ごと落とす。どちらか一方に該当すればこの分岐には入らない
-			if (!TABLE_TAGS.has(name) && !ALLOWED_HTML_TAGS.has(name)) {
+			if (!TABLE_TAGS.has(NAME) && !ALLOWED_HTML_TAGS.has(NAME)) {
 				// void でなく、かつ自己閉じでもないときだけ深さを増やす
-				if (!VOID_TAGS.has(name) && !token.trim().endsWith('/>')) {
-					skipStack.push(name);
+				if (!VOID_TAGS.has(NAME) && !TOKEN.trim().endsWith('/>')) {
+					SKIP_STACK.push(NAME);
 				}
 
 				continue;
 			}
 
 			// 残してよい属性だけの文字列。残らなければ空文字。先頭に空白が付く
-			const attrs = sanitizeTableAttributes(name, parseAttributes(open[2] ?? ''));
+			const ATTRS = SanitizeTableAttributes(NAME, ParseAttributes(OPEN[2] ?? ''));
 			// 自己閉じの印。void でも末尾スラッシュでも、書き戻す文字は空のまま
-			const slash = VOID_TAGS.has(name) || token.trim().endsWith('/>') ? '' : '';
-			parts.push(`<${name}${attrs}${slash}>`);
+			const SLASH = VOID_TAGS.has(NAME) || TOKEN.trim().endsWith('/>') ? '' : '';
+			PARTS.push(`<${NAME}${ATTRS}${SLASH}>`);
 			continue;
 		}
 
 		// 落とす範囲の外のテキストだけをエスケープして残す。範囲内のテキストは捨てる
-		if (skipStack.length === 0) {
-			parts.push(escapeHtmlText(token));
+		if (SKIP_STACK.length === 0) {
+			PARTS.push(EscapeHtmlText(TOKEN));
 		}
 	}
 
-	return parts.join('').trim();
+	return PARTS.join('').trim();
 }
 
 /**
@@ -308,26 +308,26 @@ function sanitizeTableFragment(fragment: string): string {
  * @param attributeText - タグ名より後ろの属性部分。末尾のスラッシュは無視する
  * @returns 属性名から値への対応。属性が無ければ空
  */
-function parseAttributes(attributeText: string): Record<string, string> {
+function ParseAttributes(attributeText: string): Record<string, string> {
 	// 属性名から値。無ければ空
-	const attributes: Record<string, string> = {};
+	const ATTRIBUTES: Record<string, string> = {};
 	// 末尾の自己閉じスラッシュを除いた属性部分。空白だけなら空文字
-	const text                               = attributeText.trim().replace(/\/\s*$/, '');
+	const TEXT                               = attributeText.trim().replace(/\/\s*$/, '');
 	ATTR_PATTERN.lastIndex                   = 0;
 	// 次の属性の一致。無ければ null で走査を終える
-	let match: RegExpExecArray | null        = ATTR_PATTERN.exec(text);
+	let match: RegExpExecArray | null        = ATTR_PATTERN.exec(TEXT);
 	while (match) {
 		// 一致した属性名。空や単独の `/` は属性にしない
-		const name = match[1];
+		const NAME = match[1];
 		// 名前があり、かつ自己閉じのスラッシュでないときだけ値を入れる。どちらか一方が欠けても入れない
-		if (name && name !== '/') {
-			attributes[name] = match[2] ?? match[3] ?? match[4] ?? '';
+		if (NAME && NAME !== '/') {
+			ATTRIBUTES[NAME] = match[2] ?? match[3] ?? match[4] ?? '';
 		}
 
-		match = ATTR_PATTERN.exec(text);
+		match = ATTR_PATTERN.exec(TEXT);
 	}
 
-	return attributes;
+	return ATTRIBUTES;
 }
 
 /**
@@ -337,48 +337,48 @@ function parseAttributes(attributeText: string): Record<string, string> {
  * @param attributes - パース直後の属性。危険な style と class はここで落とす
  * @returns 先頭に空白を付けた属性列。残る属性が無ければ空文字
  */
-function sanitizeTableAttributes(tagName: string, attributes: Record<string, string>): string {
+function SanitizeTableAttributes(tagName: string, attributes: Record<string, string>): string {
 	// 書き戻す属性片。先頭に空白付き。残らなければ空配列で、結合は空文字
-	const parts: string[] = [];
-	for (const [rawName, rawValue] of Object.entries(attributes)) {
+	const PARTS: string[] = [];
+	for (const [RAW_NAME, RAW_VALUE] of Object.entries(attributes)) {
 		// 小文字の属性名
-		const name = rawName.toLowerCase();
+		const NAME = RAW_NAME.toLowerCase();
 		// style は危険な宣言を除いてから属性に戻す
-		if (name === 'style') {
+		if (NAME === 'style') {
 			// 残った style。すべて危険なら空文字
-			const style = sanitizeStyleValue(rawValue);
+			const STYLE = SanitizeStyleValue(RAW_VALUE);
 			// 残った宣言があるときだけ style 属性を書く
-			if (style) {
-				parts.push(` style="${escapeAttribute(style)}"`);
+			if (STYLE) {
+				PARTS.push(` style="${EscapeAttribute(STYLE)}"`);
 			}
 
 			continue;
 		}
 
 		// class は安全なトークンだけを属性に戻す
-		if (name === 'class') {
+		if (NAME === 'class') {
 			// 残ったクラス。無ければ空文字
-			const className = sanitizeClassValue(rawValue);
+			const CLASS_NAME = SanitizeClassValue(RAW_VALUE);
 			// 残ったクラスがあるときだけ class 属性を書く
-			if (className) {
-				parts.push(` class="${escapeAttribute(className)}"`);
+			if (CLASS_NAME) {
+				PARTS.push(` class="${EscapeAttribute(CLASS_NAME)}"`);
 			}
 
 			continue;
 		}
 
 		// colspan と rowspan は、td か th のときだけ見る。属性名が対象外、またはセル以外では入らない
-		if (TABLE_ONLY_ATTRIBUTES.has(name) && (tagName === 'td' || tagName === 'th')) {
+		if (TABLE_ONLY_ATTRIBUTES.has(NAME) && (tagName === 'td' || tagName === 'th')) {
 			// 10進の結合数。数値でなければ NaN
-			const value = Number.parseInt(rawValue, 10);
+			const VALUE = Number.parseInt(RAW_VALUE, 10);
 			// 有限で、かつ 1 より大きいときだけ結合数を書く。どちらか一方が欠けても落とす
-			if (Number.isFinite(value) && value > 1) {
-				parts.push(` ${name}="${value}"`);
+			if (Number.isFinite(VALUE) && VALUE > 1) {
+				PARTS.push(` ${NAME}="${VALUE}"`);
 			}
 		}
 	}
 
-	return parts.join('');
+	return PARTS.join('');
 }
 
 // ----------------------------------------------
@@ -391,7 +391,7 @@ function sanitizeTableAttributes(tagName: string, attributes: Record<string, str
  * @param value - タグ以外のテキスト
  * @returns `&`、`<`、`>` を実体参照へ置き換えた文字列
  */
-function escapeHtmlText(value: string): string {
+function EscapeHtmlText(value: string): string {
 	return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -401,6 +401,6 @@ function escapeHtmlText(value: string): string {
  * @param value - 引用符で囲む前の属性値
  * @returns 属性値として安全な文字列
  */
-function escapeAttribute(value: string): string {
-	return escapeHtmlText(value).replaceAll('"', '&quot;');
+function EscapeAttribute(value: string): string {
+	return EscapeHtmlText(value).replaceAll('"', '&quot;');
 }

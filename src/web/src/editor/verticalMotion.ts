@@ -6,8 +6,8 @@
  */
 import { countColumn, EditorSelection, findColumn, StateEffect, StateField, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import type { Command, EditorView } from '@codemirror/view';
-import { getTableVerticalEntryTarget, hasRenderedTableWidget, moveActiveTableCellVertically, restoreTableCellFocus, type TableVerticalEntryTarget } from '../livePreview/tableWidget';
-import { normalizeCaretRange } from './caretNormalize';
+import { GetTableVerticalEntryTarget, HasRenderedTableWidget, MoveActiveTableCellVertically, RestoreTableCellFocus, type TableVerticalEntryTarget } from '../livePreview/tableWidget';
+import { NormalizeCaretRange } from './caretNormalize';
 
 // ==============================================
 // 文字列ゴール
@@ -17,13 +17,13 @@ import { normalizeCaretRange } from './caretNormalize';
  * 縦移動用の文字列ゴールを更新する Effect
  * CodeMirror の goalColumn はピクセルなので使わない。null はゴールを消す
  */
-export const setVerticalCharGoalEffect = StateEffect.define<number | null>();
+export const SET_VERTICAL_CHAR_GOAL_EFFECT = StateEffect.define<number | null>();
 
 /**
  * 縦移動で維持する文字列上の列
  * 縦移動以外の選択変更で消え、select.normalize だけの更新では残す
  */
-export const verticalCharGoalField = StateField.define<number | null>({
+export const VERTICAL_CHAR_GOAL_FIELD = StateField.define<number | null>({
 	/**
 	 * ゴールの初期値は未設定にする
 	 * 最初の縦移動で、その時点の文字列から決める
@@ -39,10 +39,10 @@ export const verticalCharGoalField = StateField.define<number | null>({
 	 * @returns 維持する列。ゴールを消すときは null
 	 */
 	update(value, transaction) {
-		for (const effect of transaction.effects) {
+		for (const EFFECT of transaction.effects) {
 			// 縦移動がゴール列を明示したとき、その値で置き換える。null の Effect はゴールを消す意味で、そのまま返す
-			if (effect.is(setVerticalCharGoalEffect)) {
-				return effect.value;
+			if (EFFECT.is(SET_VERTICAL_CHAR_GOAL_EFFECT)) {
+				return EFFECT.value;
 			}
 		}
 
@@ -69,10 +69,10 @@ export const verticalCharGoalField = StateField.define<number | null>({
  * @param lineText - 1 行のテキスト。`#` の連続のあとに空白が無いときは見出し接頭辞としない
  * @returns 接頭辞の文字数。見出しでなければ 0
  */
-export function headingPrefixLength(lineText: string): number {
+export function HeadingPrefixLength(lineText: string): number {
 	// `#` の連続と直後の空白。空白が無い行は見出し接頭辞にせず、一致しなければ null
-	const match = /^(#+)\s/.exec(lineText);
-	return match ? match[0].length : 0;
+	const MATCH = /^(#+)\s/.exec(lineText);
+	return MATCH ? MATCH[0].length : 0;
 }
 
 /**
@@ -81,7 +81,7 @@ export function headingPrefixLength(lineText: string): number {
  * @param forward - true で末尾、false で先頭
  * @returns 端に置いた空の選択
  */
-function rangeEnd(range: SelectionRange, forward: boolean): SelectionRange {
+function RangeEnd(range: SelectionRange, forward: boolean): SelectionRange {
 	return EditorSelection.cursor(forward ? range.to : range.from);
 }
 
@@ -91,10 +91,10 @@ function rangeEnd(range: SelectionRange, forward: boolean): SelectionRange {
  * @param range - head の位置を見る範囲
  * @returns 行頭から head までの列。タブは tabSize で数える
  */
-function characterColumnAt(state: EditorState, range: SelectionRange): number {
+function CharacterColumnAt(state: EditorState, range: SelectionRange): number {
 	// head がある論理行。列はこの行のテキストだけで数え、タブは tabSize で広げる
-	const line = state.doc.lineAt(range.head);
-	return countColumn(line.text.slice(0, Math.max(0, range.head - line.from)), state.tabSize);
+	const LINE = state.doc.lineAt(range.head);
+	return countColumn(LINE.text.slice(0, Math.max(0, range.head - LINE.from)), state.tabSize);
 }
 
 /**
@@ -106,23 +106,23 @@ function characterColumnAt(state: EditorState, range: SelectionRange): number {
  * @param charGoal - 着地させたい文字列上の列。タブは tabSize で数える。負の値は 0 として扱う
  * @returns 移動後の空選択。端で動けないときは range
  */
-export function moveByDocumentLine(state: EditorState, range: SelectionRange, forward: boolean, charGoal: number): SelectionRange {
+export function MoveByDocumentLine(state: EditorState, range: SelectionRange, forward: boolean, charGoal: number): SelectionRange {
 	// head がある論理行。次に進む行番号の基準
-	const line         = state.doc.lineAt(range.head);
+	const LINE          = state.doc.lineAt(range.head);
 	// 移動先の行番号（1 始まり）。前へは 1 減らす。文書の外になり得る
-	const targetNumber = forward ? line.number + 1 : line.number - 1;
+	const TARGET_NUMBER = forward ? LINE.number + 1 : LINE.number - 1;
 	// 先頭より前、または最終行より後なら移動しない。どちらか一方でも範囲は変えない
-	if (targetNumber < 1 || targetNumber > state.doc.lines) {
+	if (TARGET_NUMBER < 1 || TARGET_NUMBER > state.doc.lines) {
 		return range;
 	}
 
 	// 着地する論理行。行番号は文書内に収まったものだけ
-	const target = state.doc.line(targetNumber);
+	const TARGET = state.doc.line(TARGET_NUMBER);
 	// 着地行での文字位置。行が短いときは行末。負のゴールは 0 として数える
-	const offset = findColumn(target.text, Math.max(0, charGoal), state.tabSize);
+	const OFFSET = findColumn(TARGET.text, Math.max(0, charGoal), state.tabSize);
 	// 着地位置の空キャレット。行末の assoc は、このあと正規化が付ける
-	const next   = EditorSelection.cursor(target.from + Math.max(0, offset));
-	return normalizeCaretRange(state, next) ?? next;
+	const NEXT   = EditorSelection.cursor(TARGET.from + Math.max(0, OFFSET));
+	return NormalizeCaretRange(state, NEXT) ?? NEXT;
 }
 
 /**
@@ -135,27 +135,27 @@ export function moveByDocumentLine(state: EditorState, range: SelectionRange, fo
  * @param extend - true のとき選択を拡張する。false で範囲選択中なら、先に移動方向の端へ折り畳む
  * @returns 移動後の範囲。ピクセル移動が同じ論理行に留まったときはその結果
  */
-function resolveVerticalMove(view: EditorView, range: SelectionRange, forward: boolean, charGoal: number, extend: boolean): SelectionRange {
+function ResolveVerticalMove(view: EditorView, range: SelectionRange, forward: boolean, charGoal: number, extend: boolean): SelectionRange {
 	// 非拡張かつ選択あり: 端へ畳んでから 1 行移動する
-	const startRange = !range.empty && !extend ? rangeEnd(range, forward) : range;
+	const START_RANGE = !range.empty && !extend ? RangeEnd(range, forward) : range;
 
 	// 開始位置の論理行番号（1 始まり）。ピクセル移動が同じ行に留まったかの比較に使う
-	const fromLine = view.state.doc.lineAt(startRange.head).number;
+	const FROM_LINE = view.state.doc.lineAt(START_RANGE.head).number;
 
 	// 折り返し行内だけピクセル縦移動を試し、論理行を跨いだら文字列ゴールで着地する
-	const moved = view.moveVertically(startRange, forward);
+	const MOVED = view.moveVertically(START_RANGE, forward);
 	// ピクセル移動で位置が変わったときだけ、同じ論理行に留まったかを見る。動かないときは文字列ゴールへ進む
-	if (moved.head !== startRange.head) {
+	if (MOVED.head !== START_RANGE.head) {
 		// ピクセル移動後の論理行番号。開始行と同じなら折り返しの途中
-		const toLine = view.state.doc.lineAt(moved.head).number;
+		const TO_LINE = view.state.doc.lineAt(MOVED.head).number;
 		// 同じ論理行の折り返し内ならピクセル移動の結果を使う。行を跨いだ結果は捨てる
-		if (toLine === fromLine) {
-			return moved;
+		if (TO_LINE === FROM_LINE) {
+			return MOVED;
 		}
 	}
 
 	// ※ moveToLineBoundary は使わない（上移動失敗時に行頭へ落ちるため）
-	return moveByDocumentLine(view.state, startRange, forward, charGoal);
+	return MoveByDocumentLine(view.state, START_RANGE, forward, charGoal);
 }
 
 /**
@@ -166,64 +166,64 @@ function resolveVerticalMove(view: EditorView, range: SelectionRange, forward: b
  * @param extend - true のときアンカーを維持して head だけ動かす。表セル移動はしない
  * @returns 移動または表セル移動を処理したとき true。選択もゴールも変わらないときも true
  */
-function applyVerticalMove(view: EditorView, forward: boolean, extend: boolean): boolean {
+function ApplyVerticalMove(view: EditorView, forward: boolean, extend: boolean): boolean {
 	// 選択を拡張しておらず、かつ表セル内の縦移動が処理できたときだけここで終わる。拡張中はセル移動をせず、セルが無いときは文書の選択へ進む
-	if (!extend && moveActiveTableCellVertically(view, forward)) {
+	if (!extend && MoveActiveTableCellVertically(view, forward)) {
 		return true;
 	}
 
 	// 移動開始時の文書と選択。ループ中はこのスナップショットの範囲を走査する
-	const { state }                                 = view;
+	const { state: STATE }                          = view;
 	// 前回の縦移動で残している列。フィールドが無い、または縦移動以外で消えていれば null で、今回の head から取り直す
-	const storedGoal                                = state.field(verticalCharGoalField, false) ?? null;
+	const STORED_GOAL                               = STATE.field(VERTICAL_CHAR_GOAL_FIELD, false) ?? null;
 	// 各選択範囲の移動結果。範囲が 0 件のときだけ空のまま終わる
-	const ranges                                    = [] as SelectionRange[];
+	const RANGES                                    = [] as SelectionRange[];
 	// この移動で維持する列。最初の範囲で決まり、複数選択でも同じ列を使う。未設定のままなら null
-	let nextCharGoal                                = storedGoal;
+	let nextCharGoal                                = STORED_GOAL;
 	// 単一選択で入る表セル。表が無い、複数選択、拡張のときは null のまま
 	let tableEntry: TableVerticalEntryTarget | null = null;
 
-	for (const [index, range] of state.selection.ranges.entries()) {
+	for (const [INDEX, RANGE] of STATE.selection.ranges.entries()) {
 		// この範囲の着地列。保存済みが null のときだけ、今の head の列を使う。0 は行頭であり、未設定ではない
-		const charGoal = nextCharGoal === null ? characterColumnAt(state, range) : nextCharGoal;
+		const CHAR_GOAL = nextCharGoal === null ? CharacterColumnAt(STATE, RANGE) : nextCharGoal;
 		// 最初の範囲で決めた列を、残りの範囲でも使う
-		nextCharGoal   = charGoal;
+		nextCharGoal    = CHAR_GOAL;
 		// この範囲の移動後。表へ入るときは、あとでセルのソース位置へ差し替える
-		let next       = resolveVerticalMove(view, range, forward, charGoal, extend);
+		let next        = ResolveVerticalMove(view, RANGE, forward, CHAR_GOAL, extend);
 		// 拡張でなく、主選択で、かつ範囲が 1 つだけのとき表の入り口を探す。拡張、主選択以外、複数選択のどれかなら表へ入らない
-		if (!extend && index === state.selection.mainIndex && state.selection.ranges.length === 1) {
+		if (!extend && INDEX === STATE.selection.mainIndex && STATE.selection.ranges.length === 1) {
 			// 移動前後の head から決めた表の入り口。表を跨がない移動では null
-			const candidate = getTableVerticalEntryTarget(state, range.head, next.head, forward);
+			const CANDIDATE = GetTableVerticalEntryTarget(STATE, RANGE.head, next.head, forward);
 			// 入り口があり、かつその表が描画済みのときだけセルへ入る。入り口だけ、または未描画だけでは文書上の移動のまま
-			if (candidate && hasRenderedTableWidget(view, candidate.tableFrom)) {
+			if (CANDIDATE && HasRenderedTableWidget(view, CANDIDATE.tableFrom)) {
 				// あとでフォーカスを戻すセル。この移動で入る表は 1 つ
-				tableEntry = candidate;
+				tableEntry = CANDIDATE;
 				// 選択はセル内ではなく、表ウィジェットのソース位置へ置く
 				next       = EditorSelection.cursor(tableEntry.sourceFrom);
 			}
 		}
 		// 拡張しないときは移動後の範囲をそのまま積む。拡張時はアンカーを維持して head だけ動かす
 		if (!extend) {
-			ranges.push(next);
+			RANGES.push(next);
 			continue;
 		}
 
-		ranges.push(EditorSelection.range(range.anchor, next.head, undefined, next.bidiLevel ?? undefined, next.assoc));
+		RANGES.push(EditorSelection.range(RANGE.anchor, next.head, undefined, next.bidiLevel ?? undefined, next.assoc));
 	}
 
 	// 全範囲を移したあとの選択。主選択のインデックスは維持する
-	const selection = EditorSelection.create(ranges, state.selection.mainIndex);
+	const SELECTION = EditorSelection.create(RANGES, STATE.selection.mainIndex);
 	// 選択もゴール列も変わらないときは dispatch しない。どちらか一方が変わっていれば送る。戻りは処理済みの true
-	if (selection.eq(state.selection) && storedGoal === nextCharGoal) {
+	if (SELECTION.eq(STATE.selection) && STORED_GOAL === nextCharGoal) {
 		return true;
 	}
 
 	// 選択と文字列ゴールを同時に更新する。縦移動以外の選択変更でゴールが消えないよう userEvent を付ける
 	view.dispatch({
 		// 移動後の全範囲
-		selection,
+		selection: SELECTION,
 		// この移動で維持する列。null のままならゴールを消す
-		effects: setVerticalCharGoalEffect.of(nextCharGoal),
+		effects: SET_VERTICAL_CHAR_GOAL_EFFECT.of(nextCharGoal),
 		// 移動先を表示域へ入れる
 		scrollIntoView: true,
 		// 縦移動として記録する。ゴールを消す選択変更とは区別する
@@ -231,7 +231,7 @@ function applyVerticalMove(view: EditorView, forward: boolean, extend: boolean):
 	});
 	// 表セルへ入る移動だったとき、描画済みセルへフォーカスを戻す。表へ入らないときは選択の更新だけで終わる
 	if (tableEntry) {
-		restoreTableCellFocus(view, tableEntry.tableFrom, tableEntry.position, 0, false);
+		RestoreTableCellFocus(view, tableEntry.tableFrom, tableEntry.position, 0, false);
 	}
 	return true;
 }
@@ -246,7 +246,7 @@ function applyVerticalMove(view: EditorView, forward: boolean, extend: boolean):
  * @param view - 移動対象のエディタ
  * @returns 移動を処理したとき true
  */
-export const cursorStableLineUp: Command = (view) => applyVerticalMove(view, false, false);
+export const CURSOR_STABLE_LINE_UP: Command = (view) => ApplyVerticalMove(view, false, false);
 
 /**
  * 見出しなど可変行高でも飛びにくい下移動コマンド
@@ -254,7 +254,7 @@ export const cursorStableLineUp: Command = (view) => applyVerticalMove(view, fal
  * @param view - 移動対象のエディタ
  * @returns 移動を処理したとき true
  */
-export const cursorStableLineDown: Command = (view) => applyVerticalMove(view, true, false);
+export const CURSOR_STABLE_LINE_DOWN: Command = (view) => ApplyVerticalMove(view, true, false);
 
 /**
  * 選択を拡張しながら 1 行上へ移動するコマンド
@@ -262,7 +262,7 @@ export const cursorStableLineDown: Command = (view) => applyVerticalMove(view, t
  * @param view - 移動対象のエディタ
  * @returns 移動を処理したとき true
  */
-export const selectStableLineUp: Command = (view) => applyVerticalMove(view, false, true);
+export const SELECT_STABLE_LINE_UP: Command = (view) => ApplyVerticalMove(view, false, true);
 
 /**
  * 選択を拡張しながら 1 行下へ移動するコマンド
@@ -270,13 +270,13 @@ export const selectStableLineUp: Command = (view) => applyVerticalMove(view, fal
  * @param view - 移動対象のエディタ
  * @returns 移動を処理したとき true
  */
-export const selectStableLineDown: Command = (view) => applyVerticalMove(view, true, true);
+export const SELECT_STABLE_LINE_DOWN: Command = (view) => ApplyVerticalMove(view, true, true);
 
 /**
  * 縦移動の文字列ゴールを保持する Extension を返す
  * 移動コマンド自体はキーマップ側が束ねる
  * @returns verticalCharGoalField だけを含む配列
  */
-export function createVerticalMotionExtensions(): Extension[] {
-	return [verticalCharGoalField];
+export function CreateVerticalMotionExtensions(): Extension[] {
+	return [VERTICAL_CHAR_GOAL_FIELD];
 }

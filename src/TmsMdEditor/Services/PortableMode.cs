@@ -23,22 +23,22 @@ internal static class PortableMode
 	/// <summary>
 	/// exe と同じフォルダに置く判定ファイル名。中身が JSON でなくても、ファイルがあればポータブルとする
 	/// </summary>
-	public const string MarkerFileName = "portable-mode.json";
+	public const string MARKER_FILE_NAME = "portable-mode.json";
 
 	/// <summary>
 	/// ポータブル版の AppUserModelID。インストーラ版とタスクバーで分けて表示するために使う
 	/// </summary>
-	public const string PortableAppUserModelId = "jp.tm-systems.tms-mdeditor.portable";
+	public const string PORTABLE_APP_USER_MODEL_ID = "jp.tm-systems.tms-mdeditor.portable";
 
 	/// <summary>
 	/// インストーラ版の AppUserModelID。Debug でもポータブルでもないときに使う
 	/// </summary>
-	public const string InstallerAppUserModelId = "jp.tm-systems.tms-mdeditor";
+	public const string INSTALLER_APP_USER_MODEL_ID = "jp.tm-systems.tms-mdeditor";
 
 	/// <summary>
 	/// Debug ビルドの AppUserModelID。ポータブルのときは使わない
 	/// </summary>
-	public const string DevAppUserModelId = "jp.tm-systems.tms-mdeditor.dev";
+	public const string DEV_APP_USER_MODEL_ID = "jp.tm-systems.tms-mdeditor.dev";
 
 	// ==============================================
 	// パスとインスタンス範囲
@@ -72,7 +72,7 @@ internal static class PortableMode
 	/// <returns>exe 隣の portable-mode.json</returns>
 	public static string ResolveMarkerPath(string execPath)
 	{
-		return Path.Combine(ResolveExeDir(execPath), MarkerFileName);
+		return Path.Combine(ResolveExeDir(execPath), MARKER_FILE_NAME);
 	}
 
 	/// <summary>
@@ -166,10 +166,10 @@ internal static class PortableMode
 		// ポータブルは Debug より優先し、開発用 ID は使わない
 		if (isPortable)
 		{
-			return PortableAppUserModelId;
+			return PORTABLE_APP_USER_MODEL_ID;
 		}
 
-		return isDebug ? DevAppUserModelId : InstallerAppUserModelId;
+		return isDebug ? DEV_APP_USER_MODEL_ID : INSTALLER_APP_USER_MODEL_ID;
 	}
 
 	/// <summary>

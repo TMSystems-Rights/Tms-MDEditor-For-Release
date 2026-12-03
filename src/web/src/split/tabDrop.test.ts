@@ -4,11 +4,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { calculatePaneDropPlacement } from './tabDrop';
+import { CalculatePaneDropPlacement } from './tabDrop';
 
 describe('calculatePaneDropPlacement', () => {
 	// ドロップ判定の基準にするペイン矩形。座標はビューポート上の px
-	const rect = {
+	const RECT = {
 		// ペイン左端。ビューポート左からの px
 		left: 100,
 		// ペイン上端。ビューポート上からの px
@@ -25,7 +25,7 @@ describe('calculatePaneDropPlacement', () => {
 		[300, 55, 'top', 'horizontal', 'first'],
 		[300, 345, 'bottom', 'horizontal', 'second']
 	] as const)('座標(%s, %s)を%s分割として解決する', (clientX, clientY, zone, direction, newPanePosition) => {
-		expect(calculatePaneDropPlacement(rect, clientX, clientY)).toEqual({
+		expect(CalculatePaneDropPlacement(RECT, clientX, clientY)).toEqual({
 			// 最も近い辺。left、right、top、bottom のいずれか
 			zone,
 			// その辺が決める分割。左右は vertical、上下は horizontal

@@ -7,7 +7,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
-import { createCaretRedrawSpec } from '../editor/caretRedraw';
+import { CreateCaretRedrawSpec } from '../editor/caretRedraw';
 
 /**
  * アウトラインに出す 1 つの見出し
@@ -104,10 +104,10 @@ const HEADING_NODE_PATTERN = /^(?:ATXHeading|SetextHeading)([1-6])$/;
 const OUTLINE_JUMP_USER_EVENT = 'select.outline';
 
 /** 一次スクロールの requestMeasure を識別するキー。同じキーの計測は置き換わる */
-const outlineInitialScrollKey = {};
+const OUTLINE_INITIAL_SCROLL_KEY = {};
 
 /** DOM 補正の requestMeasure を識別するキー。一次スクロールとは別枠 */
-const outlineScrollCorrectionKey = {};
+const OUTLINE_SCROLL_CORRECTION_KEY = {};
 
 /** 見出しをスクロール領域の上端から離す余白。単位は CSS ピクセル */
 const OUTLINE_SCROLL_MARGIN_PX = 12;
@@ -129,35 +129,35 @@ const OUTLINE_SCROLL_ALIGN_TOLERANCE_PX = 4;
  * @param tree - 走査する構文木。省略時は `syntaxTree(state)`。未完成の木は見出しを欠く
  * @returns 文書順の見出し。空の見出し文は `（無題）`
  */
-export function collectOutlineItems(state: EditorState, tree: Tree = syntaxTree(state)): OutlineItem[] {
+export function CollectOutlineItems(state: EditorState, tree: Tree = syntaxTree(state)): OutlineItem[] {
 	// 文書順の見出し。コードブロック内の # は構文木に出ない
-	const items: OutlineItem[] = [];
+	const ITEMS: OutlineItem[] = [];
 	// 構文木を辿るカーソル。先頭から do-while で進む
-	const cursor               = tree.cursor();
+	const CURSOR               = tree.cursor();
 	do {
 		// 見出しノードのレベル番号。見出しでなければ null
-		const match = HEADING_NODE_PATTERN.exec(cursor.name);
+		const MATCH = HEADING_NODE_PATTERN.exec(CURSOR.name);
 		// 見出し以外のノードは集めない
-		if (!match) continue;
+		if (!MATCH) continue;
 
 		// 1〜6 の見出しレベル。マッチの 1 番目が数字
-		const level  = Number(match[1]);
+		const LEVEL  = Number(MATCH[1]);
 		// 見出しノードの原文。記号を含む
-		const source = state.doc.sliceString(cursor.from, cursor.to);
+		const SOURCE = state.doc.sliceString(CURSOR.from, CURSOR.to);
 		// 記号を除いた見出し文。ATX と Setext で取り方が違う
-		const title  = cursor.name.startsWith('ATXHeading') ? extractAtxTitle(source) : extractSetextTitle(source);
+		const TITLE  = CURSOR.name.startsWith('ATXHeading') ? ExtractAtxTitle(SOURCE) : ExtractSetextTitle(SOURCE);
 		// 1 件の見出し。空の本文は（無題）
-		items.push({
+		ITEMS.push({
 			// 見出しレベル。1 が最上位
-			level,
+			level: LEVEL,
 			// 記号を除いた見出し文。空なら（無題）
-			title: title || '（無題）',
+			title: TITLE || '（無題）',
 			// 見出しの開始位置。文書先頭からの文字数
-			from: cursor.from
+			from: CURSOR.from
 		});
-	} while (cursor.next());
+	} while (CURSOR.next());
 
-	return items;
+	return ITEMS;
 }
 
 /**
@@ -166,15 +166,15 @@ export function collectOutlineItems(state: EditorState, tree: Tree = syntaxTree(
  * @param items - 文書順の見出し
  * @returns ルート見出し。入力が空なら空配列
  */
-export function buildOutlineTree(items: readonly OutlineItem[]): OutlineTreeNode[] {
+export function BuildOutlineTree(items: readonly OutlineItem[]): OutlineTreeNode[] {
 	// 親を持たない見出し
-	const roots: OutlineTreeNode[] = [];
+	const ROOTS: OutlineTreeNode[] = [];
 	// 開いている祖先。末尾がいまの親候補
-	const stack: OutlineTreeNode[] = [];
+	const STACK: OutlineTreeNode[] = [];
 
 	items.forEach((item, index) => {
 		// この見出しの節。子は後から足す
-		const node: OutlineTreeNode = {
+		const NODE: OutlineTreeNode = {
 			// 元の見出し
 			item,
 			// 入力配列での位置。0 始まり
@@ -182,19 +182,19 @@ export function buildOutlineTree(items: readonly OutlineItem[]): OutlineTreeNode
 			// 直下の子。葉は空のまま
 			children: []
 		};
-		while (stack.length > 0 && stack[stack.length - 1].item.level >= item.level) {
-			stack.pop();
+		while (STACK.length > 0 && STACK[STACK.length - 1].item.level >= item.level) {
+			STACK.pop();
 		}
 		// より浅い見出しが残っていない。ルートになる
-		if (stack.length === 0) {
-			roots.push(node);
+		if (STACK.length === 0) {
+			ROOTS.push(NODE);
 		} else {
-			stack[stack.length - 1].children.push(node);
+			STACK[STACK.length - 1].children.push(NODE);
 		}
-		stack.push(node);
+		STACK.push(NODE);
 	});
 
-	return roots;
+	return ROOTS;
 }
 
 /**
@@ -202,24 +202,24 @@ export function buildOutlineTree(items: readonly OutlineItem[]): OutlineTreeNode
  * @param nodes - 折りたたみ対象を探す木
  * @returns 子を持つ見出しの `from`。葉は含まない
  */
-export function collectFoldableOutlineFroms(nodes: readonly OutlineTreeNode[]): number[] {
+export function CollectFoldableOutlineFroms(nodes: readonly OutlineTreeNode[]): number[] {
 	// 子を持つ見出しの開始位置。葉は入れない
-	const froms: number[] = [];
+	const FROMS: number[] = [];
 	/**
 	 * 子を持つ節の `from` を深さ優先で集める
 	 * @param list - いま辿っている兄弟
 	 */
-	const walk            = (list: readonly OutlineTreeNode[]): void => {
-		for (const node of list) {
+	const WALK            = (list: readonly OutlineTreeNode[]): void => {
+		for (const NODE of list) {
 			// 子がある見出しだけ折りたたみ対象。葉は飛ばす
-			if (node.children.length > 0) {
-				froms.push(node.item.from);
-				walk(node.children);
+			if (NODE.children.length > 0) {
+				FROMS.push(NODE.item.from);
+				WALK(NODE.children);
 			}
 		}
 	};
-	walk(nodes);
-	return froms;
+	WALK(nodes);
+	return FROMS;
 }
 
 /**
@@ -229,7 +229,7 @@ export function collectFoldableOutlineFroms(nodes: readonly OutlineTreeNode[]): 
  * @param position - 文書上の位置。この値以下で最も後ろの見出しを選ぶ
  * @returns 見出し配列のインデックス。該当が無ければ -1
  */
-export function findActiveOutlineItemIndex(items: readonly OutlineItem[], position: number): number {
+export function FindActiveOutlineItemIndex(items: readonly OutlineItem[], position: number): number {
 	// 位置以前で最も後ろの見出し。どの見出しより前なら -1
 	let activeIndex = -1;
 	for (let index = 0; index < items.length; index += 1) {
@@ -246,25 +246,25 @@ export function findActiveOutlineItemIndex(items: readonly OutlineItem[], positi
  * @param activeIndex - アクティブ見出しのインデックス。範囲外は空配列
  * @returns 外側から内側の順に並んだ祖先の `from`
  */
-export function collectOutlineAncestorFroms(items: readonly OutlineItem[], activeIndex: number): number[] {
+export function CollectOutlineAncestorFroms(items: readonly OutlineItem[], activeIndex: number): number[] {
 	// 範囲外のインデックス。祖先は無い
 	if (activeIndex < 0 || activeIndex >= items.length) return [];
 
 	// 外側が先になる祖先の開始位置
-	const ancestors: number[] = [];
+	const ANCESTORS: number[] = [];
 	// いま探している親より浅いレベルの上限。アクティブ見出しのレベルから始まる
 	let childLevel            = items[activeIndex].level;
 	for (let index = activeIndex - 1; index >= 0; index -= 1) {
 		// アクティブより前の見出し
-		const item = items[index];
+		const ITEM = items[index];
 		// 同じ深さかより深い見出しは祖先ではない
-		if (item.level >= childLevel) continue;
+		if (ITEM.level >= childLevel) continue;
 
-		ancestors.unshift(item.from);
-		childLevel = item.level;
+		ANCESTORS.unshift(ITEM.from);
+		childLevel = ITEM.level;
 	}
 
-	return ancestors;
+	return ANCESTORS;
 }
 
 /**
@@ -273,17 +273,17 @@ export function collectOutlineAncestorFroms(items: readonly OutlineItem[], activ
  * @param input - 項目と一覧の縦位置。単位は CSS ピクセル。`margin` を省略すると 6
  * @returns 0 から `maxScrollTop` に収めた scrollTop
  */
-export function computeOutlineListScrollTop(input: { itemTop: number; itemBottom: number; viewportTop: number; viewportBottom: number; scrollTop: number; maxScrollTop: number; margin?: number }): number {
+export function ComputeOutlineListScrollTop(input: { itemTop: number; itemBottom: number; viewportTop: number; viewportBottom: number; scrollTop: number; maxScrollTop: number; margin?: number }): number {
 	// 上端と下端に残す余白。未指定は 6。負は 0。単位は CSS ピクセル
-	const margin = Math.max(0, input.margin ?? 6);
+	const MARGIN = Math.max(0, input.margin ?? 6);
 	// 収めた後の scrollTop。まずは現在値。単位は CSS ピクセル
 	let target   = input.scrollTop;
 	// 項目の上が余白より上。見える位置まで scrollTop を減らす
-	if (input.itemTop < input.viewportTop + margin) {
-		target += input.itemTop - input.viewportTop - margin;
+	if (input.itemTop < input.viewportTop + MARGIN) {
+		target += input.itemTop - input.viewportTop - MARGIN;
 		// 上は収まっていて、下が余白より下。見える位置まで scrollTop を増やす
-	} else if (input.itemBottom > input.viewportBottom - margin) {
-		target += input.itemBottom - input.viewportBottom + margin;
+	} else if (input.itemBottom > input.viewportBottom - MARGIN) {
+		target += input.itemBottom - input.viewportBottom + MARGIN;
 	}
 
 	return Math.min(input.maxScrollTop, Math.max(0, target));
@@ -299,7 +299,7 @@ export function computeOutlineListScrollTop(input: { itemTop: number; itemBottom
  * @param view - フォーカスと選択を受け取るビュー
  * @param item - 移動先の見出し。キャレットはその開始位置
  */
-export function jumpToOutlineItem(view: OutlineJumpView, item: OutlineItem): void {
+export function JumpToOutlineItem(view: OutlineJumpView, item: OutlineItem): void {
 	view.focus();
 	// キャレットを見出し先頭へ移す。スクロールは補正プラグインが後で行う
 	view.dispatch({
@@ -315,7 +315,7 @@ export function jumpToOutlineItem(view: OutlineJumpView, item: OutlineItem): voi
  * 左ボタン以外は既定の動作に任せる
  * @param event - 押下イベント。左ボタンのときだけ `preventDefault` する
  */
-export function preserveEditorFocusOnOutlineMouseDown(event: Pick<MouseEvent, 'button' | 'preventDefault'>): void {
+export function PreserveEditorFocusOnOutlineMouseDown(event: Pick<MouseEvent, 'button' | 'preventDefault'>): void {
 	// 左ボタンだけフォーカス移動を止める。中ボタンや右ボタンは既定のまま
 	if (event.button === 0) event.preventDefault();
 }
@@ -328,10 +328,10 @@ export function preserveEditorFocusOnOutlineMouseDown(event: Pick<MouseEvent, 'b
  * @param marginPx - 上端余白。省略時は `OUTLINE_SCROLL_MARGIN_PX`
  * @returns 0 から最大 scrollTop に収めた値
  */
-export function computeOutlineTargetScrollTop(lineBlockTop: number, clientHeight: number, scrollHeight: number, marginPx: number = OUTLINE_SCROLL_MARGIN_PX): number {
+export function ComputeOutlineTargetScrollTop(lineBlockTop: number, clientHeight: number, scrollHeight: number, marginPx: number = OUTLINE_SCROLL_MARGIN_PX): number {
 	// これ以上動かせない scrollTop。内容が高さ以下なら 0。単位は CSS ピクセル
-	const maxScrollTop = Math.max(0, scrollHeight - clientHeight);
-	return Math.min(Math.max(0, lineBlockTop - marginPx), maxScrollTop);
+	const MAX_SCROLL_TOP = Math.max(0, scrollHeight - clientHeight);
+	return Math.min(Math.max(0, lineBlockTop - marginPx), MAX_SCROLL_TOP);
 }
 
 /**
@@ -345,24 +345,24 @@ export function computeOutlineTargetScrollTop(lineBlockTop: number, clientHeight
  * @param marginPx - 上端余白。省略時は `OUTLINE_SCROLL_MARGIN_PX`
  * @returns 追加で動かす量と、到達したとみなすか
  */
-export function planOutlineScrollCorrection(rect: OutlineScrollRect, scrollerTop: number, scrollerBottom: number, scrollTop: number, maxScrollTop: number, marginPx: number = OUTLINE_SCROLL_MARGIN_PX): OutlineScrollCorrection {
+export function PlanOutlineScrollCorrection(rect: OutlineScrollRect, scrollerTop: number, scrollerBottom: number, scrollTop: number, maxScrollTop: number, marginPx: number = OUTLINE_SCROLL_MARGIN_PX): OutlineScrollCorrection {
 	// 余白を足した目標の上端。単位は CSS ピクセル
-	const desiredTop       = scrollerTop + marginPx;
+	const DESIRED_TOP        = scrollerTop + marginPx;
 	// 目標までの差分。負は上へ、正は下へ動かす。単位は CSS ピクセル
-	const delta            = rect.top - desiredTop;
+	const DELTA              = rect.top - DESIRED_TOP;
 	// 行の一部がスクロール領域に見えているか。完全に外なら false
-	const visible          = rect.bottom > scrollerTop && rect.top < scrollerBottom;
+	const VISIBLE            = rect.bottom > scrollerTop && rect.top < scrollerBottom;
 	// 差が許容以内。これ以上動かさなくて揃っている
-	const atStart          = Math.abs(delta) <= OUTLINE_SCROLL_ALIGN_TOLERANCE_PX;
+	const AT_START           = Math.abs(DELTA) <= OUTLINE_SCROLL_ALIGN_TOLERANCE_PX;
 	// 上へ動かしたいが、すでに上端。1px 以内は上端とみなす
-	const cannotMoveUp     = delta < 0 && scrollTop <= 1;
+	const CANNOT_MOVE_UP     = DELTA < 0 && scrollTop <= 1;
 	// 下へ動かしたいが、すでに下端。1px 以内は下端とみなす
-	const cannotMoveDown   = delta > 0 && scrollTop >= maxScrollTop - 1;
+	const CANNOT_MOVE_DOWN   = DELTA > 0 && scrollTop >= maxScrollTop - 1;
 	// 上にも下にも、これ以上は動かせない
-	const cannotScrollMore = cannotMoveUp || cannotMoveDown;
+	const CANNOT_SCROLL_MORE = CANNOT_MOVE_UP || CANNOT_MOVE_DOWN;
 
 	// 揃っているか、これ以上動かせず、かつ行が見えている。到達とみなす。どれか一つが欠けると入らない
-	if ((atStart || cannotScrollMore) && visible) {
+	if ((AT_START || CANNOT_SCROLL_MORE) && VISIBLE) {
 		// 追加スクロールは不要。到達済み
 		return {
 			// 動かす量は 0
@@ -373,7 +373,7 @@ export function planOutlineScrollCorrection(rect: OutlineScrollRect, scrollerTop
 	}
 
 	// これ以上動かせないが、行は見えていない。到達にはしない
-	if (cannotScrollMore) {
+	if (CANNOT_SCROLL_MORE) {
 		// 動けないので差分は捨てる
 		return {
 			// 動かす量は 0
@@ -386,7 +386,7 @@ export function planOutlineScrollCorrection(rect: OutlineScrollRect, scrollerTop
 	// まだ動かせる差分
 	return {
 		// 目標までの追加量。単位は CSS ピクセル
-		delta,
+		delta: DELTA,
 		// この適用だけでは到達扱いしない
 		aligned: false
 	};
@@ -398,8 +398,8 @@ export function planOutlineScrollCorrection(rect: OutlineScrollRect, scrollerTop
  * @param from - 再計測させるキャレット位置
  * @returns 選択を同じ位置で出し直すトランザクション仕様
  */
-export function createOutlineCaretRedrawSpec(from: number): TransactionSpec {
-	return createCaretRedrawSpec(EditorSelection.create([EditorSelection.cursor(from, 1)]));
+export function CreateOutlineCaretRedrawSpec(from: number): TransactionSpec {
+	return CreateCaretRedrawSpec(EditorSelection.create([EditorSelection.cursor(from, 1)]));
 }
 
 /**
@@ -407,8 +407,8 @@ export function createOutlineCaretRedrawSpec(from: number): TransactionSpec {
  * 同じプラグインインスタンスを返す。ジャンプ以外の選択ではスクロールしない
  * @returns エディタへ渡すスクロール補正プラグイン
  */
-export function createOutlineScrollExtension() {
-	return outlineScrollPlugin;
+export function CreateOutlineScrollExtension() {
+	return OUTLINE_SCROLL_PLUGIN;
 }
 
 /**
@@ -416,10 +416,10 @@ export function createOutlineScrollExtension() {
  * @param source - 見出しノードの原文
  * @returns 前後の空白を除いた見出し文。記号だけなら空文字
  */
-function extractAtxTitle(source: string): string {
+function ExtractAtxTitle(source: string): string {
 	// 開きの # と直後の空白を除いた残り。閉じ # はまだ含む
-	const withoutOpeningMark = source.replace(/^ {0,3}#{1,6}(?:[\t ]+|$)/, '');
-	return withoutOpeningMark.replace(/[\t ]+#+[\t ]*$/, '').trim();
+	const WITHOUT_OPENING_MARK = source.replace(/^ {0,3}#{1,6}(?:[\t ]+|$)/, '');
+	return WITHOUT_OPENING_MARK.replace(/[\t ]+#+[\t ]*$/, '').trim();
 }
 
 /**
@@ -428,10 +428,10 @@ function extractAtxTitle(source: string): string {
  * @param source - 見出しノードの原文。下線を含むことがある
  * @returns 1 行目の前後空白を除いた見出し文
  */
-function extractSetextTitle(source: string): string {
+function ExtractSetextTitle(source: string): string {
 	// 最初の改行位置。無いときは -1 で全文を見出し文にする
-	const newlineIndex = source.search(/\r?\n/);
-	return (newlineIndex < 0 ? source : source.slice(0, newlineIndex)).trim();
+	const NEWLINE_INDEX = source.search(/\r?\n/);
+	return (NEWLINE_INDEX < 0 ? source : source.slice(0, NEWLINE_INDEX)).trim();
 }
 
 /**
@@ -441,7 +441,7 @@ function extractSetextTitle(source: string): string {
  * @param targetFrom - ジャンプ先の文書位置
  * @returns 主選択の head が一致するとき true
  */
-function isActiveOutlineScrollTarget(view: EditorView, targetFrom: number): boolean {
+function IsActiveOutlineScrollTarget(view: EditorView, targetFrom: number): boolean {
 	return view.state.selection.main.head === targetFrom;
 }
 
@@ -453,13 +453,13 @@ function isActiveOutlineScrollTarget(view: EditorView, targetFrom: number): bool
  * @param targetFrom - ジャンプ先の文書位置
  * @param isCanceled - より新しいジャンプで無効なら true
  */
-function redrawOutlineCaret(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck): void {
+function RedrawOutlineCaret(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck): void {
 	// より新しいジャンプで無効、または選択がすでに動いている。どちらかなら描き直さない
-	if (isCanceled() || !isActiveOutlineScrollTarget(view, targetFrom)) {
+	if (isCanceled() || !IsActiveOutlineScrollTarget(view, targetFrom)) {
 		return;
 	}
 
-	view.dispatch(createOutlineCaretRedrawSpec(targetFrom));
+	view.dispatch(CreateOutlineCaretRedrawSpec(targetFrom));
 }
 
 /**
@@ -468,18 +468,18 @@ function redrawOutlineCaret(view: EditorView, targetFrom: number, isCanceled: Ou
  * @param view - 座標を測るエディタ
  * @returns キャレット行の上端と下端。未描画なら null
  */
-function getOutlineCursorRect(view: EditorView): OutlineScrollRect | null {
+function GetOutlineCursorRect(view: EditorView): OutlineScrollRect | null {
 	// 主選択。座標を測る位置
-	const selection = view.state.selection.main;
+	const SELECTION = view.state.selection.main;
 	// キャレットの画面座標。assoc、反対側、位置だけの順で試し、どれも無ければ null
-	const coords    = view.coordsAtPos(selection.head, selection.assoc || 1) ?? view.coordsAtPos(selection.head, -1) ?? view.coordsAtPos(selection.head);
+	const COORDS    = view.coordsAtPos(SELECTION.head, SELECTION.assoc || 1) ?? view.coordsAtPos(SELECTION.head, -1) ?? view.coordsAtPos(SELECTION.head);
 
-	return coords
+	return COORDS
 		? {
 			// 行の上端。単位は CSS ピクセル
-			top: coords.top,
+			top: COORDS.top,
 			// 行の下端。単位は CSS ピクセル
-			bottom: coords.bottom
+			bottom: COORDS.bottom
 		}
 		: null;
 }
@@ -491,23 +491,23 @@ function getOutlineCursorRect(view: EditorView): OutlineScrollRect | null {
  * @param targetFrom - ジャンプ先の文書位置
  * @param isCanceled - より新しいジャンプで無効なら true
  */
-function scrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck): void {
+function ScrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck): void {
 	// より新しいジャンプで無効、または選択が動いている。どちらかならスクロールしない
-	if (isCanceled() || !isActiveOutlineScrollTarget(view, targetFrom)) {
+	if (isCanceled() || !IsActiveOutlineScrollTarget(view, targetFrom)) {
 		return;
 	}
 
 	// エディタのスクロール領域
-	const scroller = view.scrollDOM;
+	const SCROLLER = view.scrollDOM;
 	// DOM から外れている、または高さが 0。どちらかなら測れないので動かさない
-	if (!scroller.isConnected || scroller.clientHeight <= 0) {
+	if (!SCROLLER.isConnected || SCROLLER.clientHeight <= 0) {
 		return;
 	}
 
 	// 行塊が確定してから scrollTop を決める計測。同じキーの計測は置き換わる
 	view.requestMeasure<OutlineInitialScrollMeasure>({
 		// 一次スクロール用のキー。DOM 補正とは別枠
-		key: outlineInitialScrollKey,
+		key: OUTLINE_INITIAL_SCROLL_KEY,
 		/**
 		 * 計測済みの行塊から、目標の scrollTop を求める
 		 * キャンセル済み、またはスクロール領域が無いときは null
@@ -516,23 +516,23 @@ function scrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, is
 		 */
 		read(measuredView) {
 			// 計測の時点で無効、または選択が動いている。どちらかならスクロールしない
-			if (isCanceled() || !isActiveOutlineScrollTarget(measuredView, targetFrom)) {
+			if (isCanceled() || !IsActiveOutlineScrollTarget(measuredView, targetFrom)) {
 				return null;
 			}
 
 			// 計測時のスクロール領域
-			const measuredScroller = measuredView.scrollDOM;
+			const MEASURED_SCROLLER = measuredView.scrollDOM;
 			// DOM から外れている、または高さが 0。どちらかなら目標を決めない
-			if (!measuredScroller.isConnected || measuredScroller.clientHeight <= 0) {
+			if (!MEASURED_SCROLLER.isConnected || MEASURED_SCROLLER.clientHeight <= 0) {
 				return null;
 			}
 
 			// ジャンプ先の行塊。上端が scrollTop の基準
-			const lineBlock = measuredView.lineBlockAt(targetFrom);
+			const LINE_BLOCK = measuredView.lineBlockAt(targetFrom);
 			// 一次スクロール先
 			return {
 				// 余白付きの scrollTop。単位は CSS ピクセル
-				targetTop: computeOutlineTargetScrollTop(lineBlock.top, measuredScroller.clientHeight, measuredScroller.scrollHeight)
+				targetTop: ComputeOutlineTargetScrollTop(LINE_BLOCK.top, MEASURED_SCROLLER.clientHeight, MEASURED_SCROLLER.scrollHeight)
 			};
 		},
 		/**
@@ -543,7 +543,7 @@ function scrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, is
 		 */
 		write(measure, measuredView) {
 			// 計測が中止、無効、または選択が動いている。どれか一つでも動かさない
-			if (!measure || isCanceled() || !isActiveOutlineScrollTarget(measuredView, targetFrom)) {
+			if (!measure || isCanceled() || !IsActiveOutlineScrollTarget(measuredView, targetFrom)) {
 				return;
 			}
 
@@ -551,7 +551,7 @@ function scrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, is
 			measuredView.requestMeasure();
 			requestAnimationFrame(() => {
 				requestAnimationFrame(() => {
-					correctOutlineScrollFromDom(measuredView, targetFrom, isCanceled);
+					CorrectOutlineScrollFromDom(measuredView, targetFrom, isCanceled);
 				});
 			});
 		}
@@ -566,16 +566,16 @@ function scrollOutlineSelectionIntoView(view: EditorView, targetFrom: number, is
  * @param isCanceled - より新しいジャンプで無効なら true
  * @param attempts - 残りの試行回数。省略時は `OUTLINE_SCROLL_FINE_ATTEMPTS`
  */
-function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck, attempts = OUTLINE_SCROLL_FINE_ATTEMPTS): void {
+function CorrectOutlineScrollFromDom(view: EditorView, targetFrom: number, isCanceled: OutlineScrollCancelCheck, attempts = OUTLINE_SCROLL_FINE_ATTEMPTS): void {
 	// より新しいジャンプで無効、または選択が動いている。どちらかなら微調整しない
-	if (isCanceled() || !isActiveOutlineScrollTarget(view, targetFrom)) {
+	if (isCanceled() || !IsActiveOutlineScrollTarget(view, targetFrom)) {
 		return;
 	}
 
 	// 実座標から追加量を決める計測。一次スクロールとは別キー
 	view.requestMeasure<OutlineScrollCorrectionMeasure>({
 		// DOM 補正用のキー。一次スクロールの計測を上書きしない
-		key: outlineScrollCorrectionKey,
+		key: OUTLINE_SCROLL_CORRECTION_KEY,
 		/**
 		 * キャレットの実座標から、追加で動かす量を計算する
 		 * 座標がまだ無ければ、試行が残るときだけ再試行にする
@@ -584,7 +584,7 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 		 */
 		read(measuredView) {
 			// 計測の時点で無効、または選択が動いている。再試行もしない
-			if (isCanceled() || !isActiveOutlineScrollTarget(measuredView, targetFrom)) {
+			if (isCanceled() || !IsActiveOutlineScrollTarget(measuredView, targetFrom)) {
 				// 動かさず、やり直さない
 				return {
 					// 追加量は 0
@@ -595,9 +595,9 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 			}
 
 			// 計測時のスクロール領域
-			const scroller = measuredView.scrollDOM;
+			const SCROLLER = measuredView.scrollDOM;
 			// DOM から外れている、または高さが 0。どちらかなら微調整できない
-			if (!scroller.isConnected || scroller.clientHeight <= 0) {
+			if (!SCROLLER.isConnected || SCROLLER.clientHeight <= 0) {
 				// 領域が無いので動かさず、やり直さない
 				return {
 					// 追加量は 0
@@ -608,9 +608,9 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 			}
 
 			// キャレット行の画面座標。未描画なら null
-			const rect = getOutlineCursorRect(measuredView);
+			const RECT = GetOutlineCursorRect(measuredView);
 			// 座標がまだ無い。試行が残るときだけ次のフレームでやり直す
-			if (!rect) {
+			if (!RECT) {
 				// まだ測れないときの結果
 				return {
 					// 追加量は 0
@@ -621,18 +621,18 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 			}
 
 			// スクロール領域の画面矩形
-			const scrollerRect = scroller.getBoundingClientRect();
+			const SCROLLER_RECT  = SCROLLER.getBoundingClientRect();
 			// これ以上動かせない scrollTop。単位は CSS ピクセル
-			const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+			const MAX_SCROLL_TOP = Math.max(0, SCROLLER.scrollHeight - SCROLLER.clientHeight);
 			// 目標までの差分と、到達とみなすか
-			const planned      = planOutlineScrollCorrection(rect, scrollerRect.top, scrollerRect.bottom, scroller.scrollTop, maxScrollTop);
+			const PLANNED        = PlanOutlineScrollCorrection(RECT, SCROLLER_RECT.top, SCROLLER_RECT.bottom, SCROLLER.scrollTop, MAX_SCROLL_TOP);
 
 			// このフレームで動かす量と、次のフレームが要るか
 			return {
 				// 到達済みなら 0。未到達なら計画した差分。単位は CSS ピクセル
-				delta: planned.aligned ? 0 : planned.delta,
+				delta: PLANNED.aligned ? 0 : PLANNED.delta,
 				// 未到達かつ試行が残るときだけやり直す。どちらか一方ではやり直さない
-				needsRetry: !planned.aligned && attempts > 1
+				needsRetry: !PLANNED.aligned && attempts > 1
 			};
 		},
 		/**
@@ -643,7 +643,7 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 		 */
 		write(measure, measuredView) {
 			// 適用の時点で無効、または選択が動いている。どちらかなら scrollTop を変えない
-			if (isCanceled() || !isActiveOutlineScrollTarget(measuredView, targetFrom)) {
+			if (isCanceled() || !IsActiveOutlineScrollTarget(measuredView, targetFrom)) {
 				return;
 			}
 
@@ -655,13 +655,13 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
 			// 未到達かつ試行が残る。どちらか一方では再試行しない
 			if (measure.needsRetry && attempts > 1) {
 				requestAnimationFrame(() => {
-					correctOutlineScrollFromDom(measuredView, targetFrom, isCanceled, attempts - 1);
+					CorrectOutlineScrollFromDom(measuredView, targetFrom, isCanceled, attempts - 1);
 				});
 				return;
 			}
 
 			requestAnimationFrame(() => {
-				redrawOutlineCaret(measuredView, targetFrom, isCanceled);
+				RedrawOutlineCaret(measuredView, targetFrom, isCanceled);
 			});
 		}
 	});
@@ -671,7 +671,7 @@ function correctOutlineScrollFromDom(view: EditorView, targetFrom: number, isCan
  * アウトラインジャンプ後に、行高の確定を待ってスクロールするプラグイン
  * ジャンプ以外の選択変更では動かない
  */
-const outlineScrollPlugin = ViewPlugin.define((view) => {
+const OUTLINE_SCROLL_PLUGIN = ViewPlugin.define((view) => {
 	// ジャンプの世代。遅れた処理は番号が違えば捨てる。0 から始まる
 	let scrollGeneration                                  = 0;
 	// 行高を待つタイマー。予約が無ければ null
@@ -680,7 +680,7 @@ const outlineScrollPlugin = ViewPlugin.define((view) => {
 	/**
 	 * 予約済みスクロールを取り消し、世代番号を進めて遅れた処理を無効にする
 	 */
-	const cancelPendingScroll = (): void => {
+	const CANCEL_PENDING_SCROLL = (): void => {
 		scrollGeneration += 1;
 		// 待ちタイマーがあるときだけ取り消す。無いときは世代だけ進める
 		if (scrollTimer !== null) {
@@ -702,16 +702,16 @@ const outlineScrollPlugin = ViewPlugin.define((view) => {
 				return;
 			}
 
-			cancelPendingScroll();
+			CANCEL_PENDING_SCROLL();
 			// このジャンプの世代。タイマー発火時に違っていれば捨てる
-			const generation = scrollGeneration;
+			const GENERATION  = scrollGeneration;
 			// ジャンプ先の文書位置。タイマー中に選択が変わっても、この位置を見る
-			const targetFrom = view.state.selection.main.head;
+			const TARGET_FROM = view.state.selection.main.head;
 			// 行高が揃い始めるまで待ってから測る。世代が違えば中の処理は捨てる
-			scrollTimer      = setTimeout(() => {
+			scrollTimer       = setTimeout(() => {
 				scrollTimer = null;
 				requestAnimationFrame(() => {
-					scrollOutlineSelectionIntoView(view, targetFrom, () => generation !== scrollGeneration);
+					ScrollOutlineSelectionIntoView(view, TARGET_FROM, () => GENERATION !== scrollGeneration);
 				});
 			}, OUTLINE_SCROLL_DELAY_MS);
 		},
@@ -719,7 +719,7 @@ const outlineScrollPlugin = ViewPlugin.define((view) => {
 		 * プラグインを外すとき、予約済みのスクロールを取り消す
 		 */
 		destroy(): void {
-			cancelPendingScroll();
+			CANCEL_PENDING_SCROLL();
 		}
 	};
 });

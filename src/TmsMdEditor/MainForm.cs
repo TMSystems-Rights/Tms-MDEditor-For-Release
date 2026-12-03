@@ -27,73 +27,73 @@ internal sealed class MainForm : Form
 	/// <summary>
 	/// 通常表示の最小幅。ピクセル。保存値がこれより小さくてもフォームはこの幅を下回らない
 	/// </summary>
-	private const int MinFormWidth  = 600;
+	private const int MIN_FORM_WIDTH  = 600;
 
 	/// <summary>
 	/// 通常表示の最小高さ。ピクセル。メニューバーを含めた外側の高さ
 	/// </summary>
-	private const int MinFormHeight = 400;
+	private const int MIN_FORM_HEIGHT = 400;
 
 	/// <summary>
 	/// このプロセスの起動引数。Web 層の初期化が終わるまで保持し、ファイルパスの解決に使う
 	/// </summary>
-	private readonly string[] _startupArgs;
+	private readonly string[] STARTUP_ARGS;
 
 	/// <summary>
 	/// 設定、ログ、ファイル監視の参照先。フォームより長く生き、ここでは破棄しない
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// Web 層からの要求の振り分け。フォームと同時に作り、印刷サービスは所有しない
 	/// </summary>
-	private readonly BridgeRouter _bridgeRouter;
+	private readonly BridgeRouter BRIDGE_ROUTER;
 
 	/// <summary>
 	/// 印刷と PDF。フォームが閉じるときに破棄する
 	/// </summary>
-	private readonly PrintExportService _printExportService;
+	private readonly PrintExportService PRINT_EXPORT_SERVICE;
 
 	/// <summary>
 	/// 編集画面をホストする WebView。フォームのクライアント領域いっぱいに置く
 	/// </summary>
-	private readonly WebView2 _webView;
+	private readonly WebView2 WEB_VIEW;
 
 	/// <summary>
 	/// ウィンドウ上部のメニュー。項目の実処理は Web 層へイベントで渡す
 	/// </summary>
-	private readonly MenuStrip _menuStrip;
+	private readonly MenuStrip MENU_STRIP;
 
 	/// <summary>
 	/// このウィンドウが次回起動用セッションの所有者か。生成後は変えない
 	/// </summary>
-	private readonly bool _isSessionOwner;
+	private readonly bool IS_SESSION_OWNER;
 
 	/// <summary>
 	/// 最近使ったファイルのサブメニュー。一覧の更新で中身だけを入れ替える
 	/// </summary>
-	private readonly ToolStripMenuItem _recentFilesMenuItem;
+	private readonly ToolStripMenuItem RECENT_FILES_MENU_ITEM;
 
 	/// <summary>
 	/// 設定のキーバインド ID から、ショートカット表示を更新するメニュー項目
 	/// メニュー構築時に埋め、以降は増やさない
 	/// </summary>
-	private readonly Dictionary<string, ToolStripMenuItem> _shortcutMenuItems = [];
+	private readonly Dictionary<string, ToolStripMenuItem> SHORTCUT_MENU_ITEMS = [];
 
 	/// <summary>
 	/// テーブル操作 ID から、活性を切り替えるメニュー項目。メニュー構築時に埋め、以降は増やさない
 	/// </summary>
-	private readonly Dictionary<string, ToolStripMenuItem> _tableMenuItems = [];
+	private readonly Dictionary<string, ToolStripMenuItem> TABLE_MENU_ITEMS = [];
 
 	/// <summary>
 	/// ハンドルが出来る前に届いた、他プロセスからのファイル起動要求。配信後に空にする
 	/// </summary>
-	private readonly List<string[]> _pendingExternalOpenRequests = [];
+	private readonly List<string[]> PENDING_EXTERNAL_OPEN_REQUESTS = [];
 
 	/// <summary>
 	/// Web 層の準備前に届いたタブ転送。ready のあと、届いた順に送る
 	/// </summary>
-	private readonly List<PendingDetachedTab> _pendingDetachedTabs = [];
+	private readonly List<PendingDetachedTab> PENDING_DETACHED_TABS = [];
 
 	/// <summary>
 	/// app:ready を送ったあと true。これより前のイベントは捨てる
@@ -135,30 +135,30 @@ internal sealed class MainForm : Form
 	{
 		AutoScaleMode = AutoScaleMode.Dpi;
 
-		_startupArgs  = startupArgs;
-		_appContext   = appContext;
-		_isSessionOwner = isSessionOwner;
-		_printExportService = new PrintExportService(this, appContext.Logger);
-		_bridgeRouter = new BridgeRouter(this, appContext, isSessionOwner, _printExportService);
+		STARTUP_ARGS  = startupArgs;
+		APP_CONTEXT   = appContext;
+		IS_SESSION_OWNER = isSessionOwner;
+		PRINT_EXPORT_SERVICE = new PrintExportService(this, appContext.Logger);
+		BRIDGE_ROUTER = new BridgeRouter(this, appContext, isSessionOwner, PRINT_EXPORT_SERVICE);
 		// 開いているファイルの外部変更を Web 層へ渡す
-		_appContext.FileWatcherService.FileChanged += OnExternalFileChanged;
+		APP_CONTEXT.FileWatcherService.FileChanged += OnExternalFileChanged;
 		// 編集画面のホスト。クライアント領域いっぱいに置き、Explorer からのドロップを HTML5 へ渡す
-		_webView      = new WebView2
+		WEB_VIEW      = new WebView2
 		{
 			// クライアント領域の残り全体。メニューの下に広がる
 			Dock              = DockStyle.Fill,
 			// true: Web 層の HTML5 drop で Explorer からのファイルパスを受け取る
 			AllowExternalDrop = true,
 		};
-		_menuStrip    = BuildMenuStrip(out _recentFilesMenuItem);
+		MENU_STRIP    = BuildMenuStrip(out RECENT_FILES_MENU_ITEM);
 		// シェルメニューを開いたとき、Web 層のコンテキストメニューを閉じる
-		_menuStrip.MenuActivate += (_, _) => PostBridgeEvent(BridgeEventName.UiDismissContextMenus);
+		MENU_STRIP.MenuActivate += (_, _) => PostBridgeEvent(BridgeEventName.UI_DISMISS_CONTEXT_MENUS);
 		RefreshSettingsMenuShortcutDisplays();
 
 		ApplyWindowStateFromConfig();
 		ApplyWindowIcon();
 
-		MinimumSize   = new Size(MinFormWidth, MinFormHeight);
+		MinimumSize   = new Size(MIN_FORM_WIDTH, MIN_FORM_HEIGHT);
 		// 切り離し起動のドロップ位置。ピクセル。オプションが無い、または整数でなければ null で画面中央になる
 		Point? detachedWindowPoint = StartupArguments.GetDetachedWindowPoint(startupArgs);
 		// 座標が取れたとき。dropPoint はスクリーン座標、ピクセル。null では画面中央のまま
@@ -174,16 +174,16 @@ internal sealed class MainForm : Form
 			StartPosition = FormStartPosition.CenterScreen;
 		}
 
-		Controls.Add(_webView);
-		Controls.Add(_menuStrip);
-		MainMenuStrip = _menuStrip;
+		Controls.Add(WEB_VIEW);
+		Controls.Add(MENU_STRIP);
+		MainMenuStrip = MENU_STRIP;
 
 		// WebView がフォーカスを得たとき、開いているシェルメニューを閉じる
-		_webView.GotFocus += (_, _) => DismissShellMenus();
+		WEB_VIEW.GotFocus += (_, _) => DismissShellMenus();
 		// WebView が先に取るキーのうち、分割と Alt をシェルで処理する
-		_webView.KeyDown  += OnWebViewKeyDown;
+		WEB_VIEW.KeyDown  += OnWebViewKeyDown;
 		// ブラウザ側のズームを 1 倍へ戻す。アプリの表示倍率と混ぜない
-		_webView.ZoomFactorChanged += (_, _) => ResetWebViewZoom();
+		WEB_VIEW.ZoomFactorChanged += (_, _) => ResetWebViewZoom();
 
 		// ハンドルができたあとで WebView2 を初期化する。失敗時はメッセージを出して閉じる
 		Load        += OnFormLoadAsync;
@@ -228,7 +228,7 @@ internal sealed class MainForm : Form
 			return;
 		}
 
-		foreach (ToolStripItem item in _menuStrip.Items)
+		foreach (ToolStripItem item in MENU_STRIP.Items)
 		{
 			// 開いているドロップダウンのときだけ閉じる。区切りや無効項目はメニューではない
 			if (item is ToolStripMenuItem menuItem)
@@ -297,7 +297,7 @@ internal sealed class MainForm : Form
 
 		// 初期化前の通知は受信側が存在しないため送らず、必要なものは呼び出し側でキューイングする
 		// Web 層の準備ができていて、かつ CoreWebView2 があるときだけ送る。どちらかが欠けると捨てる
-		if (!_webReady || _webView.CoreWebView2 is null)
+		if (!_webReady || WEB_VIEW.CoreWebView2 is null)
 		{
 			return;
 		}
@@ -309,9 +309,9 @@ internal sealed class MainForm : Form
 			@event  = eventName,
 			// 追加データ。省略時は null
 			payload,
-		}, BridgeJson.Options);
+		}, BridgeJson.OPTIONS);
 
-		_webView.CoreWebView2.PostWebMessageAsJson(json);
+		WEB_VIEW.CoreWebView2.PostWebMessageAsJson(json);
 	}
 
 	/// <summary>
@@ -347,9 +347,9 @@ internal sealed class MainForm : Form
 		// ハンドルがまだ無いとき。作成後に配信できるようキューへ溜める
 		if (!IsHandleCreated)
 		{
-			lock (_pendingExternalOpenRequests)
+			lock (PENDING_EXTERNAL_OPEN_REQUESTS)
 			{
-				_pendingExternalOpenRequests.Add(args);
+				PENDING_EXTERNAL_OPEN_REQUESTS.Add(args);
 			}
 			return;
 		}
@@ -374,7 +374,7 @@ internal sealed class MainForm : Form
 		}
 
 		// いまのキー設定。空の表記はメニュー表示を消す
-		KeybindingsSettings keybindings = _appContext.Config.Settings.Keybindings;
+		KeybindingsSettings keybindings = APP_CONTEXT.Config.Settings.Keybindings;
 		SetShortcutDisplay("newFile", keybindings.NewFile);
 		SetShortcutDisplay("openFile", keybindings.OpenFile);
 		SetShortcutDisplay("save", keybindings.Save);
@@ -401,7 +401,7 @@ internal sealed class MainForm : Form
 	private void SetShortcutDisplay(string key, string shortcut)
 	{
 		// そのキーに対応するメニュー項目があるとき。未知のキーは表示を変えない
-		if (_shortcutMenuItems.TryGetValue(key, out ToolStripMenuItem? item))
+		if (SHORTCUT_MENU_ITEMS.TryGetValue(key, out ToolStripMenuItem? item))
 		{
 			item.ShortcutKeyDisplayString = shortcut;
 		}
@@ -420,7 +420,7 @@ internal sealed class MainForm : Form
 			return;
 		}
 
-		foreach ((string action, ToolStripMenuItem item) in _tableMenuItems)
+		foreach ((string action, ToolStripMenuItem item) in TABLE_MENU_ITEMS)
 		{
 			// 状態がオブジェクトで、その操作 ID があり、値が true のときだけ有効。一つでも欠けると無効
 			item.Enabled = state.ValueKind == JsonValueKind.Object
@@ -439,13 +439,13 @@ internal sealed class MainForm : Form
 	{
 		// クリックで操作 ID を Web 層へ渡す項目。初期は無効で、選択状態の通知が来るまで押せない
 		var item = new ToolStripMenuItem(text, null, (_, _) => PostBridgeEvent(
-			BridgeEventName.MenuTableAction,
+			BridgeEventName.MENU_TABLE_ACTION,
 			new { action }))
 		{
 			// false のあいだは選択が無い。UpdateTableMenuState が true にする
 			Enabled = false,
 		};
-		_tableMenuItems[action] = item;
+		TABLE_MENU_ITEMS[action] = item;
 		return item;
 	}
 
@@ -460,7 +460,7 @@ internal sealed class MainForm : Form
 	private void ApplyWindowStateFromConfig()
 	{
 		// 前回終了時のサイズ。幅と高さはピクセル
-		WindowConfig window = _appContext.Config.Window;
+		WindowConfig window = APP_CONTEXT.Config.Window;
 		Text            = "TMS-MDEditor";
 		Width           = window.Width;
 		Height          = window.Height;
@@ -505,7 +505,7 @@ internal sealed class MainForm : Form
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Error(LogCategory.Shell, "WebView2 の初期化に失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			APP_CONTEXT.Logger.Error(LogCategory.SHELL, "WebView2 の初期化に失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			MessageBox.Show(
 				$"WebView2 Runtime の初期化に失敗しました。\n\n{ex.Message}",
 				"TMS-MDEditor",
@@ -558,7 +558,7 @@ internal sealed class MainForm : Form
 			// 最大化中はRestoreBoundsを保存し、次回の通常表示サイズが最大化領域にならないようにする
 			// 通常表示なら今の外側。最大化中は復元サイズ。幅と高さはピクセル
 			Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-			_appContext.PersistWindowState(bounds.Width, bounds.Height, WindowState == FormWindowState.Maximized);
+			APP_CONTEXT.PersistWindowState(bounds.Width, bounds.Height, WindowState == FormWindowState.Maximized);
 			return;
 		}
 
@@ -571,7 +571,7 @@ internal sealed class MainForm : Form
 		// 未保存タブの有無はWeb層が管理しているため、同期的に閉じず非同期確認へ委譲する
 		e.Cancel               = true;
 		_closeDecisionPending  = true;
-		PostBridgeEvent(BridgeEventName.AppQueryClose);
+		PostBridgeEvent(BridgeEventName.APP_QUERY_CLOSE);
 	}
 
 	/// <summary>
@@ -581,7 +581,7 @@ internal sealed class MainForm : Form
 	/// <param name="e">終了理由。この時点ではキャンセルできない</param>
 	protected override void OnFormClosed(FormClosedEventArgs e)
 	{
-		_printExportService.Dispose();
+		PRINT_EXPORT_SERVICE.Dispose();
 		base.OnFormClosed(e);
 	}
 
@@ -604,10 +604,10 @@ internal sealed class MainForm : Form
 
 		// そのフォルダを使う WebView2 環境。ブラウザ実行ファイルはランタイムの既定
 		var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
-		await _webView.EnsureCoreWebView2Async(environment);
+		await WEB_VIEW.EnsureCoreWebView2Async(environment);
 
 		// 初期化済みのコア。null ならこのあと資産も開けない
-		CoreWebView2 core = _webView.CoreWebView2
+		CoreWebView2 core = WEB_VIEW.CoreWebView2
 			?? throw new InvalidOperationException("CoreWebView2 が初期化されていません。");
 
 		// ブラウザ既定UIを無効化し、アプリ側メニュー・ショートカットへ操作体系を統一する
@@ -617,7 +617,7 @@ internal sealed class MainForm : Form
 		core.Settings.IsZoomControlEnabled            = false;
 		ResetWebViewZoom();
 		core.Settings.AreDevToolsEnabled = true;
-		_webView.AllowExternalDrop = true;
+		WEB_VIEW.AllowExternalDrop = true;
 
 		// 本体の配置直下にある Web 資産。フォルダが無いときは例外
 		string webDistPath = Path.Combine(System.AppContext.BaseDirectory, "webdist");
@@ -642,12 +642,12 @@ internal sealed class MainForm : Form
 
 		core.Navigate($"https://{virtualHost}/index.html");
 		// 初期化に使った資産フォルダと仮想ホスト
-		_appContext.Logger.Info(LogCategory.Shell, "WebView2 を初期化しました", new Dictionary<string, object?>
+		APP_CONTEXT.Logger.Info(LogCategory.SHELL, "WebView2 を初期化しました", new Dictionary<string, object?>
 		{
 			// 配信した Web 資産のフォルダ。無いときはここまで来ない
-			[LogProperty.WebDistPath] = webDistPath,
+			[LogProperty.WEB_DIST_PATH] = webDistPath,
 			// 仮想ホスト名。https のホスト部
-			[LogProperty.VirtualHost] = virtualHost,
+			[LogProperty.VIRTUAL_HOST] = virtualHost,
 		});
 	}
 
@@ -667,7 +667,7 @@ internal sealed class MainForm : Form
 			return;
 		}
 		// 変わったファイルの絶対パスと、変更・削除・改名の種別
-		PostBridgeEvent(BridgeEventName.AppExternalFileChanged, new
+		PostBridgeEvent(BridgeEventName.APP_EXTERNAL_FILE_CHANGED, new
 		{
 			// 監視中ファイルの絶対パス
 			filePath = change.FilePath,
@@ -683,12 +683,12 @@ internal sealed class MainForm : Form
 	private void ResetWebViewZoom()
 	{
 		// すでに 1 倍のとき。再設定すると表示がちらつくので何もしない
-		if (Math.Abs(_webView.ZoomFactor - 1.0) < 0.0001)
+		if (Math.Abs(WEB_VIEW.ZoomFactor - 1.0) < 0.0001)
 		{
 			return;
 		}
 
-		_webView.ZoomFactor = 1.0;
+		WEB_VIEW.ZoomFactor = 1.0;
 	}
 
 	/// <summary>
@@ -745,15 +745,15 @@ internal sealed class MainForm : Form
 	private string? GetSplitShortcutEventName(KeyEventArgs e)
 	{
 		// いまのキー設定。空の表記は一致しない
-		KeybindingsSettings keybindings = _appContext.Config.Settings.Keybindings;
+		KeybindingsSettings keybindings = APP_CONTEXT.Config.Settings.Keybindings;
 		return ShortcutKeyMatcher.Matches(e, keybindings.SplitHorizontal)
-				? BridgeEventName.MenuSplitHorizontal
+				? BridgeEventName.MENU_SPLIT_HORIZONTAL
 				: ShortcutKeyMatcher.Matches(e, keybindings.SplitVertical)
-					? BridgeEventName.MenuSplitVertical
+					? BridgeEventName.MENU_SPLIT_VERTICAL
 					: ShortcutKeyMatcher.Matches(e, keybindings.Unsplit)
-						? BridgeEventName.MenuUnsplit
+						? BridgeEventName.MENU_UNSPLIT
 						: ShortcutKeyMatcher.Matches(e, keybindings.ToggleOutline)
-							? BridgeEventName.MenuToggleOutline
+							? BridgeEventName.MENU_TOGGLE_OUTLINE
 						: null;
 	}
 
@@ -788,15 +788,15 @@ internal sealed class MainForm : Form
 	/// <param name="key">押されたキー。文字にならないキーは無視する</param>
 	private void HandleMenuAccelerator(Keys key)
 	{
-		_menuStrip.Focus();
+		MENU_STRIP.Focus();
 
 		// Alt 単体のとき。先頭の最上位メニューを選択する。文字キーでは入らない
 		if (key is Keys.Menu or Keys.LMenu or Keys.RMenu)
 		{
 			// 最上位メニューが 1 つ以上あるとき。空のメニューでは何も選択しない
-			if (_menuStrip.Items.Count > 0)
+			if (MENU_STRIP.Items.Count > 0)
 			{
-				_menuStrip.Items[0].Select();
+				MENU_STRIP.Items[0].Select();
 			}
 
 			return;
@@ -810,7 +810,7 @@ internal sealed class MainForm : Form
 			return;
 		}
 
-		foreach (ToolStripItem item in _menuStrip.Items)
+		foreach (ToolStripItem item in MENU_STRIP.Items)
 		{
 			// 最上位項目がメニューで、かつアクセスキーが押された文字と一致するとき。どちらかが欠けると次の項目を見る
 			if (item is ToolStripMenuItem menuItem
@@ -889,7 +889,7 @@ internal sealed class MainForm : Form
 			// ドロップされたファイルが 1 件以上あるとき。ブリッジ要求としては扱わない
 			if (droppedPaths.Length > 0)
 			{
-				PostBridgeEvent(BridgeEventName.AppOpenFiles, new { files = droppedPaths });
+				PostBridgeEvent(BridgeEventName.APP_OPEN_FILES, new { files = droppedPaths });
 				return;
 			}
 
@@ -899,7 +899,7 @@ internal sealed class MainForm : Form
 			JsonElement root = document.RootElement;
 
 			// method が無いメッセージ。通知や不明な JSON はここで捨てる
-			if (!root.TryGetProperty(BridgeProperty.Method, out JsonElement methodElement))
+			if (!root.TryGetProperty(BridgeProperty.METHOD, out JsonElement methodElement))
 			{
 				return;
 			}
@@ -907,24 +907,24 @@ internal sealed class MainForm : Form
 			// メソッド名。null は file:drop とは一致しない
 			string? method = methodElement.GetString();
 			// ドロップ専用の method なのにパスが取れなかったとき。通常の file API には渡さない
-			if (string.Equals(method, BridgeMethod.FileDrop, StringComparison.Ordinal))
+			if (string.Equals(method, BridgeMethod.FILE_DROP, StringComparison.Ordinal))
 			{
-				_appContext.Logger.Warn(LogCategory.Shell, "ドロップファイルのパスを取得できませんでした");
+				APP_CONTEXT.Logger.Warn(LogCategory.SHELL, "ドロップファイルのパスを取得できませんでした");
 				return;
 			}
 
 			// method付きJSONだけをBridgeへルーティングし、要求IDを含む応答を同じWebViewへ返す
 			// ルーターの応答 JSON。id の無い通知は null で、Web 層へは返さない
-			string? responseJson = await _bridgeRouter.HandleRequestAsync(root);
+			string? responseJson = await BRIDGE_ROUTER.HandleRequestAsync(root);
 			// 応答 JSON があるとき。通知だけの要求は送らない
 			if (responseJson is not null)
 			{
-				_webView.CoreWebView2?.PostWebMessageAsJson(responseJson);
+				WEB_VIEW.CoreWebView2?.PostWebMessageAsJson(responseJson);
 			}
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Error(LogCategory.Shell, "WebMessage の処理に失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			APP_CONTEXT.Logger.Error(LogCategory.SHELL, "WebMessage の処理に失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 		}
 	}
 
@@ -961,36 +961,36 @@ internal sealed class MainForm : Form
 		// ページ読み込みが失敗したとき。ready にはせず、ログだけ残す
 		if (!e.IsSuccess)
 		{
-			_appContext.Logger.Error(LogCategory.Shell, "Web 層の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.WebErrorStatus] = e.WebErrorStatus.ToString() });
+			APP_CONTEXT.Logger.Error(LogCategory.SHELL, "Web 層の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.WEB_ERROR_STATUS] = e.WebErrorStatus.ToString() });
 			return;
 		}
 
 		// Web層が最初の描画を一度で組み立てられるよう、起動情報・設定・復元状態をまとめて渡す
 		// 現在と既定のデータ保存先。設定ファイルは読み直さない
-		DataDirInfo dataDirInfo = _appContext.ConfigStore.GetDataDirInfo();
+		DataDirInfo dataDirInfo = APP_CONTEXT.ConfigStore.GetDataDirInfo();
 		// 起動引数と、ハンドル作成前に溜めた要求から集めた絶対パス。重複は除く。0 件なら空
-		string[] startupFiles   = StartupArguments.ResolveFilePaths(_startupArgs)
+		string[] startupFiles   = StartupArguments.ResolveFilePaths(STARTUP_ARGS)
 			.Concat(DrainPendingExternalOpenRequests())
 			.Distinct(StringComparer.OrdinalIgnoreCase)
 			.ToArray();
 		// 切り離し起動のタブ JSON。--detached-tab が無ければ null
-		JsonElement? detachedTab = LoadDetachedTab(_startupArgs);
+		JsonElement? detachedTab = LoadDetachedTab(STARTUP_ARGS);
 		// 所有者であり、かつ起動時復元がオンのときだけセッションを読む。どちらかが欠けると Session は null の成功結果
-		SessionLoadResult sessionLoad = _isSessionOwner && _appContext.Config.Settings.RestoreSessionOnStartup
-			? _appContext.SessionStore.Load()
+		SessionLoadResult sessionLoad = IS_SESSION_OWNER && APP_CONTEXT.Config.Settings.RestoreSessionOnStartup
+			? APP_CONTEXT.SessionStore.Load()
 			: new SessionLoadResult
 			{
 				// 復元しない起動。失敗ではないので Web 層は空のセッションで続ける
 				Success = true,
 			};
 		// ノートごとのカーソル位置とスクロール位置。読めなければ空の文書
-		NoteViewPositionLoadResult noteViewPositions = _appContext.NoteViewPositionStore.Load();
+		NoteViewPositionLoadResult noteViewPositions = APP_CONTEXT.NoteViewPositionStore.Load();
 
 		// app:ready。起動情報、復元、設定を一度に渡す
-		_webView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+		WEB_VIEW.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
 		{
 			// 起動完了のイベント名
-			@event  = BridgeEventName.AppReady,
+			@event  = BridgeEventName.APP_READY,
 			// Web 層の初期化に必要な一式
 			payload = new
 			{
@@ -999,13 +999,13 @@ internal sealed class MainForm : Form
 				// true ならポータブル配置。更新は公式ページ案内になる
 				isPortable = AppPaths.IsPortable,
 				// このプロセスの生の起動引数。空でも配列は渡す
-				args    = _startupArgs,
+				args    = STARTUP_ARGS,
 				// 開くファイルの絶対パス。0 件なら空
 				files   = startupFiles,
 				// 切り離しタブの JSON。通常起動は null
 				detachedTab,
 				// true のときだけ次回起動用のタブ構成を保存する
-				isSessionOwner = _isSessionOwner,
+				isSessionOwner = IS_SESSION_OWNER,
 				// 復元するセッション。復元しない、または失敗時は null
 				session = sessionLoad.Session,
 				// セッション読込の説明。問題が無ければ null
@@ -1022,27 +1022,27 @@ internal sealed class MainForm : Form
 					// true ならポータブル配置。payload 側と同じ値
 					isPortable          = AppPaths.IsPortable,
 					// system、dark、light。未知の値は読込時に system へ戻してある
-					theme               = _appContext.Config.Settings.Theme,
+					theme               = APP_CONTEXT.Config.Settings.Theme,
 					// 設定読込でユーザーへ見せるメッセージ。問題が無ければ null
-					loadMessage         = _appContext.ConfigLoadMessage,
+					loadMessage         = APP_CONTEXT.ConfigLoadMessage,
 					// エディタとシェルの設定一式
-					settings            = _appContext.Config.Settings,
+					settings            = APP_CONTEXT.Config.Settings,
 					// カスタム装飾。不正な正規表現も保存したまま渡す
-					customDecorations   = _appContext.Config.CustomDecorations,
+					customDecorations   = APP_CONTEXT.Config.CustomDecorations,
 				},
 			},
-		}, BridgeJson.Options));
+		}, BridgeJson.OPTIONS));
 
 		// ready通知後に到着済みのタブ転送を順番に配信し、初期化前の要求を失わないようにする
 		_webReady = true;
-		foreach (PendingDetachedTab pending in _pendingDetachedTabs)
+		foreach (PendingDetachedTab pending in PENDING_DETACHED_TABS)
 		{
 			PostDetachedTab(pending);
 		}
-		_pendingDetachedTabs.Clear();
+		PENDING_DETACHED_TABS.Clear();
 		RefreshRecentFilesMenu();
-		_appContext.Logger.Info(LogCategory.Shell, "Web 層の読み込みが完了しました");
-		_bridgeRouter.StartStartupUpdateCheck();
+		APP_CONTEXT.Logger.Info(LogCategory.SHELL, "Web 層の読み込みが完了しました");
+		BRIDGE_ROUTER.StartStartupUpdateCheck();
 	}
 
 	// ==============================================
@@ -1062,11 +1062,11 @@ internal sealed class MainForm : Form
 
 		try
 		{
-			_appContext.UpdateService.LaunchInstaller(_installerToLaunchAfterClose);
+			APP_CONTEXT.UpdateService.LaunchInstaller(_installerToLaunchAfterClose);
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Error(LogCategory.Update, "インストーラーを起動できませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			APP_CONTEXT.Logger.Error(LogCategory.UPDATE, "インストーラーを起動できませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 		}
 	}
 
@@ -1088,9 +1088,9 @@ internal sealed class MainForm : Form
 		// ファイル操作の最上位メニュー。アクセスキーは F
 		var fileMenu = new ToolStripMenuItem("ファイル(&F)");
 		// 新規タブを作る。クリックは menu:newFile を Web 層へ渡す
-		var newFileItem = new ToolStripMenuItem("新規作成(&N)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuNewFile));
+		var newFileItem = new ToolStripMenuItem("新規作成(&N)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_NEW_FILE));
 		// ファイルを開くダイアログを出す。クリックは menu:openFile を Web 層へ渡す
-		var openFileItem = new ToolStripMenuItem("開く(&O)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuOpenFile));
+		var openFileItem = new ToolStripMenuItem("開く(&O)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_OPEN_FILE));
 		fileMenu.DropDownItems.Add(newFileItem);
 		fileMenu.DropDownItems.Add(openFileItem);
 		// 最近使ったファイルの入れ物。中身は後から入れ替え、構築時点では空
@@ -1098,15 +1098,15 @@ internal sealed class MainForm : Form
 		fileMenu.DropDownItems.Add(recentFilesMenuItem);
 		fileMenu.DropDownItems.Add(new ToolStripSeparator());
 		// 現在のタブを上書き保存する。クリックは menu:save を Web 層へ渡す
-		var saveItem = new ToolStripMenuItem("上書き保存(&S)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuSave));
+		var saveItem = new ToolStripMenuItem("上書き保存(&S)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_SAVE));
 		// 名前を付けて保存する。クリックは menu:saveAs を Web 層へ渡す
-		var saveAsItem = new ToolStripMenuItem("名前を付けて保存(&A)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuSaveAs));
+		var saveAsItem = new ToolStripMenuItem("名前を付けて保存(&A)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_SAVE_AS));
 		// HTML として書き出す。クリックは menu:exportHtml を Web 層へ渡す
-		var exportHtmlItem = new ToolStripMenuItem("HTMLとしてエクスポート(&H)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuExportHtml));
+		var exportHtmlItem = new ToolStripMenuItem("HTMLとしてエクスポート(&H)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_EXPORT_HTML));
 		// PDF として書き出す。クリックは menu:exportPdf を Web 層へ渡す
-		var exportPdfItem = new ToolStripMenuItem("PDFとしてエクスポート(&P)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuExportPdf));
+		var exportPdfItem = new ToolStripMenuItem("PDFとしてエクスポート(&P)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_EXPORT_PDF));
 		// 印刷画面を出す。クリックは menu:print を Web 層へ渡す
-		var printItem = new ToolStripMenuItem("印刷(&I)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuPrint));
+		var printItem = new ToolStripMenuItem("印刷(&I)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_PRINT));
 		fileMenu.DropDownItems.Add(saveItem);
 		fileMenu.DropDownItems.Add(saveAsItem);
 		fileMenu.DropDownItems.Add(new ToolStripSeparator());
@@ -1115,7 +1115,7 @@ internal sealed class MainForm : Form
 		fileMenu.DropDownItems.Add(printItem);
 		fileMenu.DropDownItems.Add(new ToolStripSeparator());
 		// 現在のファイルを選んだ文字コードで読み直す。クリックは menu:reloadWithEncoding を Web 層へ渡す
-		fileMenu.DropDownItems.Add("文字コードを指定して再読込(&R)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuReloadWithEncoding));
+		fileMenu.DropDownItems.Add("文字コードを指定して再読込(&R)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_RELOAD_WITH_ENCODING));
 		fileMenu.DropDownItems.Add(new ToolStripSeparator());
 		// ウィンドウを閉じる。未保存確認は FormClosing が行う
 		fileMenu.DropDownItems.Add("終了(&X)", null, (_, _) => Close());
@@ -1126,7 +1126,7 @@ internal sealed class MainForm : Form
 		var findItem = new ToolStripMenuItem(
 			"検索(&F)...",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuFind))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_FIND))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Ctrl+F",
@@ -1135,7 +1135,7 @@ internal sealed class MainForm : Form
 		var replaceItem = new ToolStripMenuItem(
 			"置換(&R)...",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuReplace))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_REPLACE))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Ctrl+R",
@@ -1144,7 +1144,7 @@ internal sealed class MainForm : Form
 		var findNextItem = new ToolStripMenuItem(
 			"次を検索(&N)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuFindNext))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_FIND_NEXT))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "F3",
@@ -1153,7 +1153,7 @@ internal sealed class MainForm : Form
 		var findPreviousItem = new ToolStripMenuItem(
 			"前を検索(&P)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuFindPrevious))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_FIND_PREVIOUS))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Shift+F3",
@@ -1212,7 +1212,7 @@ internal sealed class MainForm : Form
 		var toggleViewModeItem = new ToolStripMenuItem(
 			"ソース / ライブプレビュー切替(&E)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuToggleViewMode));
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_TOGGLE_VIEW_MODE));
 		// ショートカット本体は Web 層（config keybindings）が処理する。表示のみ付与する
 		toggleViewModeItem.ShortcutKeyDisplayString = "Ctrl+E";
 		viewMenu.DropDownItems.Add(toggleViewModeItem);
@@ -1220,22 +1220,22 @@ internal sealed class MainForm : Form
 		var toggleOutlineItem = new ToolStripMenuItem(
 			"アウトラインを表示 / 非表示(&O)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuToggleOutline));
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_TOGGLE_OUTLINE));
 		// メニューに出す仮のショートカット。実処理は Web 層が持ち、後で設定値に差し替える
 		toggleOutlineItem.ShortcutKeyDisplayString = "Ctrl+Shift+O";
 		viewMenu.DropDownItems.Add(toggleOutlineItem);
 		viewMenu.DropDownItems.Add(new ToolStripSeparator());
 		// 見出しをすべて折りたたむ。クリックは menu:collapseAllHeadings
-		viewMenu.DropDownItems.Add("見出しをすべて折りたたむ(&C)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuCollapseAllHeadings));
+		viewMenu.DropDownItems.Add("見出しをすべて折りたたむ(&C)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_COLLAPSE_ALL_HEADINGS));
 		// 見出しをすべて展開する。クリックは menu:expandAllHeadings
-		viewMenu.DropDownItems.Add("見出しをすべて展開(&X)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuExpandAllHeadings));
+		viewMenu.DropDownItems.Add("見出しをすべて展開(&X)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_EXPAND_ALL_HEADINGS));
 		viewMenu.DropDownItems.Add(new ToolStripSeparator());
 
 		// ペインを上下に分割する。クリックは menu:splitHorizontal。仮表示は Ctrl+Shift+-
 		var splitHorizontalItem = new ToolStripMenuItem(
 			"上下に分割(&H)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuSplitHorizontal))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_SPLIT_HORIZONTAL))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Ctrl+Shift+-",
@@ -1244,7 +1244,7 @@ internal sealed class MainForm : Form
 		var splitVerticalItem = new ToolStripMenuItem(
 			"左右に分割(&V)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuSplitVertical))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_SPLIT_VERTICAL))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Ctrl+Shift+\\",
@@ -1253,7 +1253,7 @@ internal sealed class MainForm : Form
 		var unsplitItem = new ToolStripMenuItem(
 			"分割解除(&U)",
 			null,
-			(_, _) => PostBridgeEvent(BridgeEventName.MenuUnsplit))
+			(_, _) => PostBridgeEvent(BridgeEventName.MENU_UNSPLIT))
 		{
 			// 設定読込前の仮表示。RefreshSettingsMenuShortcutDisplays が上書きする
 			ShortcutKeyDisplayString = "Ctrl+Shift+U",
@@ -1265,23 +1265,23 @@ internal sealed class MainForm : Form
 		// 設定とスニペットの最上位メニュー。アクセスキーは S
 		var settingsMenu = new ToolStripMenuItem("設定(&S)");
 		// 設定画面を開く。クリックは menu:openSettings
-		settingsMenu.DropDownItems.Add("設定を開く(&S)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuOpenSettings));
+		settingsMenu.DropDownItems.Add("設定を開く(&S)...", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_OPEN_SETTINGS));
 		settingsMenu.DropDownItems.Add(new ToolStripSeparator());
 		// CSS スニペットをディスクから読み直す。クリックは menu:reloadCssSnippets
-		settingsMenu.DropDownItems.Add("CSSスニペットを再読込(&R)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuReloadCssSnippets));
+		settingsMenu.DropDownItems.Add("CSSスニペットを再読込(&R)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_RELOAD_CSS_SNIPPETS));
 		// スニペットの保存フォルダを開く。クリックは menu:openSnippetsFolder
-		settingsMenu.DropDownItems.Add("CSSスニペットフォルダを開く(&O)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuOpenSnippetsFolder));
+		settingsMenu.DropDownItems.Add("CSSスニペットフォルダを開く(&O)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_OPEN_SNIPPETS_FOLDER));
 
 		// ヘルプの最上位メニュー。アクセスキーは H
 		var helpMenu = new ToolStripMenuItem("ヘルプ(&H)");
 		// 開発者ツールを開く。CoreWebView2 が無いときは何もしない
 		helpMenu.DropDownItems.Add("開発者ツール(&D)", null, (_, _) =>
 		{
-			_webView.CoreWebView2?.OpenDevToolsWindow();
+			WEB_VIEW.CoreWebView2?.OpenDevToolsWindow();
 		});
 		helpMenu.DropDownItems.Add(new ToolStripSeparator());
 		// 更新を手動で確認する。クリックは menu:checkForUpdates
-		helpMenu.DropDownItems.Add("更新を確認(&U)", null, (_, _) => PostBridgeEvent(BridgeEventName.MenuCheckForUpdates));
+		helpMenu.DropDownItems.Add("更新を確認(&U)", null, (_, _) => PostBridgeEvent(BridgeEventName.MENU_CHECK_FOR_UPDATES));
 		helpMenu.DropDownItems.Add(new ToolStripSeparator());
 		// バージョン情報を出す。情報バージョンの + より前を表示する
 		helpMenu.DropDownItems.Add("バージョン情報(&A)", null, (_, _) =>
@@ -1291,22 +1291,22 @@ internal sealed class MainForm : Form
 			MessageBox.Show($"TMS-MDEditor\nVersion {version}", "バージョン情報", MessageBoxButtons.OK, MessageBoxIcon.Information);
 		});
 
-		_shortcutMenuItems["newFile"]         = newFileItem;
-		_shortcutMenuItems["openFile"]        = openFileItem;
-		_shortcutMenuItems["save"]            = saveItem;
-		_shortcutMenuItems["saveAs"]          = saveAsItem;
-		_shortcutMenuItems["exportHtml"]      = exportHtmlItem;
-		_shortcutMenuItems["exportPdf"]       = exportPdfItem;
-		_shortcutMenuItems["print"]           = printItem;
-		_shortcutMenuItems["find"]            = findItem;
-		_shortcutMenuItems["replace"]         = replaceItem;
-		_shortcutMenuItems["findNext"]        = findNextItem;
-		_shortcutMenuItems["findPrev"]        = findPreviousItem;
-		_shortcutMenuItems["toggleViewMode"]  = toggleViewModeItem;
-		_shortcutMenuItems["toggleOutline"]   = toggleOutlineItem;
-		_shortcutMenuItems["splitHorizontal"] = splitHorizontalItem;
-		_shortcutMenuItems["splitVertical"]   = splitVerticalItem;
-		_shortcutMenuItems["unsplit"]         = unsplitItem;
+		SHORTCUT_MENU_ITEMS["newFile"]         = newFileItem;
+		SHORTCUT_MENU_ITEMS["openFile"]        = openFileItem;
+		SHORTCUT_MENU_ITEMS["save"]            = saveItem;
+		SHORTCUT_MENU_ITEMS["saveAs"]          = saveAsItem;
+		SHORTCUT_MENU_ITEMS["exportHtml"]      = exportHtmlItem;
+		SHORTCUT_MENU_ITEMS["exportPdf"]       = exportPdfItem;
+		SHORTCUT_MENU_ITEMS["print"]           = printItem;
+		SHORTCUT_MENU_ITEMS["find"]            = findItem;
+		SHORTCUT_MENU_ITEMS["replace"]         = replaceItem;
+		SHORTCUT_MENU_ITEMS["findNext"]        = findNextItem;
+		SHORTCUT_MENU_ITEMS["findPrev"]        = findPreviousItem;
+		SHORTCUT_MENU_ITEMS["toggleViewMode"]  = toggleViewModeItem;
+		SHORTCUT_MENU_ITEMS["toggleOutline"]   = toggleOutlineItem;
+		SHORTCUT_MENU_ITEMS["splitHorizontal"] = splitHorizontalItem;
+		SHORTCUT_MENU_ITEMS["splitVertical"]   = splitVerticalItem;
+		SHORTCUT_MENU_ITEMS["unsplit"]         = unsplitItem;
 
 		menuStrip.Items.Add(fileMenu);
 		menuStrip.Items.Add(editMenu);
@@ -1331,27 +1331,27 @@ internal sealed class MainForm : Form
 			return;
 		}
 
-		_recentFilesMenuItem.DropDownItems.Clear();
+		RECENT_FILES_MENU_ITEM.DropDownItems.Clear();
 		// 新しい順の絶対パス。0 件なら項目を無効にする
-		IReadOnlyList<string> recentFiles = _appContext.RecentFilesService.List(_appContext.Config);
+		IReadOnlyList<string> recentFiles = APP_CONTEXT.RecentFilesService.List(APP_CONTEXT.Config);
 
 		// 一覧が空のとき。サブメニューは開けない
 		if (recentFiles.Count == 0)
 		{
-			_recentFilesMenuItem.Enabled = false;
+			RECENT_FILES_MENU_ITEM.Enabled = false;
 			return;
 		}
 
-		_recentFilesMenuItem.Enabled = true;
+		RECENT_FILES_MENU_ITEM.Enabled = true;
 
 		foreach (string filePath in recentFiles)
 		{
 			// 項目の表示文字列。ファイル名には縮めず絶対パスのまま出す
 			string displayName = filePath;
 			// そのファイルを開く。クリックは app:openFiles へパス 1 件を渡す
-			_recentFilesMenuItem.DropDownItems.Add(displayName, null, (_, _) =>
+			RECENT_FILES_MENU_ITEM.DropDownItems.Add(displayName, null, (_, _) =>
 			{
-				PostBridgeEvent(BridgeEventName.AppOpenFiles, new { files = new[] { filePath } });
+				PostBridgeEvent(BridgeEventName.APP_OPEN_FILES, new { files = new[] { filePath } });
 			});
 		}
 	}
@@ -1404,7 +1404,7 @@ internal sealed class MainForm : Form
 		}
 		catch (Exception ex)
 		{
-			_appContext.Logger.Error(LogCategory.Shell, "切り離しタブ状態の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			APP_CONTEXT.Logger.Error(LogCategory.SHELL, "切り離しタブ状態の読み込みに失敗しました", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			return null;
 		}
 		finally
@@ -1417,7 +1417,7 @@ internal sealed class MainForm : Form
 			}
 			catch (Exception ex)
 			{
-				_appContext.Logger.Warn(LogCategory.Shell, "切り離しタブ状態ファイルを削除できませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+				APP_CONTEXT.Logger.Warn(LogCategory.SHELL, "切り離しタブ状態ファイルを削除できませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			}
 		}
 	}
@@ -1445,7 +1445,7 @@ internal sealed class MainForm : Form
 		}
 		else
 		{
-			_pendingDetachedTabs.Add(pending);
+			PENDING_DETACHED_TABS.Add(pending);
 		}
 
 		// 最小化されているとき。前面化する前に通常表示へ戻す
@@ -1466,9 +1466,9 @@ internal sealed class MainForm : Form
 	{
 		// Win32の画面座標をWebView内座標へ変換し、ドロップ先ペイン判定へ渡す
 		// 画面座標を WebView 内のピクセルへ変換した位置。準備前の送信は捨てられる
-		Point clientPoint = _webView.PointToClient(new Point(pending.ScreenX, pending.ScreenY));
+		Point clientPoint = WEB_VIEW.PointToClient(new Point(pending.ScreenX, pending.ScreenY));
 		// 受け取ったタブと、WebView 内のドロップ位置。ピクセル
-		PostBridgeEvent(BridgeEventName.AppReceiveDetachedTab, new
+		PostBridgeEvent(BridgeEventName.APP_RECEIVE_DETACHED_TAB, new
 		{
 			// クローン済みのタブ JSON
 			tab = pending.Tab,
@@ -1491,7 +1491,7 @@ internal sealed class MainForm : Form
 		// 開くファイルが 1 件以上あるとき。無ければ前面化だけ行う
 		if (files.Length > 0)
 		{
-			PostBridgeEvent(BridgeEventName.AppOpenFiles, new { files });
+			PostBridgeEvent(BridgeEventName.APP_OPEN_FILES, new { files });
 		}
 
 		// 最小化されているとき。前面化する前に通常表示へ戻す
@@ -1512,13 +1512,13 @@ internal sealed class MainForm : Form
 	/// <returns>開くファイルの絶対パス。重複は除かない</returns>
 	private string[] DrainPendingExternalOpenRequests()
 	{
-		lock (_pendingExternalOpenRequests)
+		lock (PENDING_EXTERNAL_OPEN_REQUESTS)
 		{
 			// 溜めていた起動要求から実在するファイルの絶対パスを集めた一覧。重複は除かない
-			string[] files = _pendingExternalOpenRequests
+			string[] files = PENDING_EXTERNAL_OPEN_REQUESTS
 				.SelectMany(StartupArguments.ResolveFilePaths)
 				.ToArray();
-			_pendingExternalOpenRequests.Clear();
+			PENDING_EXTERNAL_OPEN_REQUESTS.Clear();
 			return files;
 		}
 	}

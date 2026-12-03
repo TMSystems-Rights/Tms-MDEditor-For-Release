@@ -19,12 +19,12 @@ internal sealed class UpdateApi
 	/// <summary>
 	/// 更新イベントの送信と、適用時にウィンドウを閉じる宛先。API より長く生きる
 	/// </summary>
-	private readonly MainForm _mainForm;
+	private readonly MainForm MAIN_FORM;
 
 	/// <summary>
 	/// 更新サービスと、確認日時やスキップ版の保存先
 	/// </summary>
-	private readonly AppContext _appContext;
+	private readonly AppContext APP_CONTEXT;
 
 	/// <summary>
 	/// 直近の確認で新しいと分かったリリース。無いときは null。次の確認で上書きする
@@ -43,8 +43,8 @@ internal sealed class UpdateApi
 	/// <param name="appContext">更新サービスと設定。null は渡さない</param>
 	public UpdateApi(MainForm mainForm, AppContext appContext)
 	{
-		_mainForm   = mainForm;
-		_appContext = appContext;
+		MAIN_FORM   = mainForm;
+		APP_CONTEXT = appContext;
 	}
 
 	/// <summary>
@@ -57,7 +57,7 @@ internal sealed class UpdateApi
 		// true ならタグ名だけを比較する。ポータブル版はインストーラーの有無を見ない
 		bool tagNameOnly = AppPaths.IsPortable;
 		// 確認結果。status は available、not-available、error。通信失敗でも例外は出ない
-		UpdateCheckResult result = await _appContext.UpdateService.CheckAsync(tagNameOnly: tagNameOnly).ConfigureAwait(false);
+		UpdateCheckResult result = await APP_CONTEXT.UpdateService.CheckAsync(tagNameOnly: tagNameOnly).ConfigureAwait(false);
 		// 通信失敗以外のときだけ最終確認日時を残す。error では前回の日時を維持する
 		if (result.Status != "error")
 		{
@@ -82,10 +82,10 @@ internal sealed class UpdateApi
 			// バックグラウンドの確認結果。error のときは通知しない
 			UpdateCheckResult result = await CheckAsync().ConfigureAwait(false);
 			// available で、リリースがあり、かつスキップ版と違うときだけ通知する。一つでも欠けると出さない
-			if (result.Status == "available" && result.Release is { } release && !string.Equals(_appContext.Config.Settings.Update.SkippedVersion, release.Version, StringComparison.OrdinalIgnoreCase))
+			if (result.Status == "available" && result.Release is { } release && !string.Equals(APP_CONTEXT.Config.Settings.Update.SkippedVersion, release.Version, StringComparison.OrdinalIgnoreCase))
 			{
 				// 起動時に見つかったリリース。スキップ対象はここまで来ない
-				_mainForm.PostBridgeEvent(BridgeEventName.UpdateAvailable, new
+				MAIN_FORM.PostBridgeEvent(BridgeEventName.UPDATE_AVAILABLE, new
 				{
 					// 検出したリリース。バージョン比較に使う
 					release,
@@ -113,19 +113,19 @@ internal sealed class UpdateApi
 		if (_availableRelease is null) return new UpdateDownloadResult { Message = "先に更新を確認してください。" };
 
 		// 取得の進み具合。変化のたびに Web 層へ割合を送る
-		var progress = new Progress<UpdateDownloadProgress>(value => _mainForm.PostBridgeEvent(BridgeEventName.UpdateDownloadProgress, value));
+		var progress = new Progress<UpdateDownloadProgress>(value => MAIN_FORM.PostBridgeEvent(BridgeEventName.UPDATE_DOWNLOAD_PROGRESS, value));
 		// 取得結果。成功時だけインストーラーのパスを覚える。キャンセル時はイベントを出さない
-		UpdateDownloadResult result = await _appContext.UpdateService.DownloadAsync(_availableRelease, progress).ConfigureAwait(false);
+		UpdateDownloadResult result = await APP_CONTEXT.UpdateService.DownloadAsync(_availableRelease, progress).ConfigureAwait(false);
 		// 成功し、かつパスがあるときだけ覚える。片方でも欠けると完了イベントは出さない
 		if (result.Success && result.InstallerPath is { } installerPath)
 		{
 			_downloadedInstallerPath = installerPath;
-			_mainForm.PostBridgeEvent(BridgeEventName.UpdateDownloadCompleted, new { version = _availableRelease.Version });
+			MAIN_FORM.PostBridgeEvent(BridgeEventName.UPDATE_DOWNLOAD_COMPLETED, new { version = _availableRelease.Version });
 		}
 		// キャンセルではなく、かつ失敗メッセージがあるときだけエラーを通知する。どちらかが欠けるとイベントは出さない
 		else if (!result.Cancelled && !string.IsNullOrWhiteSpace(result.Message))
 		{
-			_mainForm.PostBridgeEvent(BridgeEventName.UpdateError, new { message = result.Message });
+			MAIN_FORM.PostBridgeEvent(BridgeEventName.UPDATE_ERROR, new { message = result.Message });
 		}
 
 		return result;
@@ -137,7 +137,7 @@ internal sealed class UpdateApi
 	/// <returns>受付済みを表す ok</returns>
 	public object CancelDownload()
 	{
-		_appContext.UpdateService.CancelDownload();
+		APP_CONTEXT.UpdateService.CancelDownload();
 		return new { ok = true };
 	}
 
@@ -150,7 +150,7 @@ internal sealed class UpdateApi
 	public SaveConfigResult SkipVersion(JsonElement paramsElement)
 	{
 		// 通知から外す版。プロパティが無い、または null のときは空文字で、検出中の版と一致しない
-		string version = paramsElement.TryGetProperty(BridgeProperty.Version, out JsonElement versionElement) ? versionElement.GetString() ?? string.Empty : string.Empty;
+		string version = paramsElement.TryGetProperty(BridgeProperty.VERSION, out JsonElement versionElement) ? versionElement.GetString() ?? string.Empty : string.Empty;
 		// 検出中の版が無い、または要求の版と違うとき。どちらか一方でも保存しない
 		if (_availableRelease is null || !string.Equals(version, _availableRelease.Version, StringComparison.OrdinalIgnoreCase))
 		{
@@ -187,7 +187,7 @@ internal sealed class UpdateApi
 			throw new InvalidOperationException("ダウンロード済みのインストーラーが見つかりません。");
 		}
 
-		_mainForm.QueueInstallerAndClose(_downloadedInstallerPath);
+		MAIN_FORM.QueueInstallerAndClose(_downloadedInstallerPath);
 		return new { ok = true };
 	}
 
@@ -217,7 +217,7 @@ internal sealed class UpdateApi
 	private bool ShouldCheckOnStartup()
 	{
 		// 更新設定。オフ、または最終確認日が今日なら確認しない
-		UpdateSettings settings = _appContext.Config.Settings.Update;
+		UpdateSettings settings = APP_CONTEXT.Config.Settings.Update;
 		// 起動時確認がオフのとき。日時は見ない
 		if (!settings.CheckOnStartup) return false;
 		// 日時を解釈できない、または最終確認の日付が今日より前のとき true。今日なら false
@@ -234,7 +234,7 @@ internal sealed class UpdateApi
 	private SaveConfigResult PersistUpdateSettings(string? skippedVersion = null, string? lastCheckedAt = null)
 	{
 		// いまの更新設定。省略した引数はここの値を残す
-		UpdateSettings current = _appContext.Config.Settings.Update;
+		UpdateSettings current = APP_CONTEXT.Config.Settings.Update;
 		// update だけを差し替える部分 JSON。他の設定項目はストア側が維持する
 		JsonElement patch = JsonSerializer.SerializeToElement(new
 		{
@@ -250,9 +250,9 @@ internal sealed class UpdateApi
 			},
 		});
 		// 部分保存の結果。失敗時はメモリ上の設定を変えない
-		SaveConfigResult result = _appContext.ConfigStore.UpdateSettings(patch);
+		SaveConfigResult result = APP_CONTEXT.ConfigStore.UpdateSettings(patch);
 		// 保存に成功し、かつ文書があるときだけメモリを差し替える。片方でも欠けると直前の設定を残す
-		if (result.Success && result.Config is not null) _appContext.Config = result.Config;
+		if (result.Success && result.Config is not null) APP_CONTEXT.Config = result.Config;
 		return result;
 	}
 }

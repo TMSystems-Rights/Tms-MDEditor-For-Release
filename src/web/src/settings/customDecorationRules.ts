@@ -4,7 +4,7 @@
  * @file
  */
 import type { CustomDecorationRule } from '../types/app';
-import { isSafeCssClassName } from '../livePreview/customDecorations';
+import { IsSafeCssClassName } from '../livePreview/customDecorations';
 
 /**
  * 検証エラーが指す入力欄
@@ -31,7 +31,7 @@ export type CustomDecorationValidationError = {
  * @param current - すでに並んでいるルール。クラス名の重複回避に使う
  * @returns 未保存の新規ルール。区切り記号は隠す初期値
  */
-export function createNewCustomDecorationRule(current: CustomDecorationRule[]): CustomDecorationRule {
+export function CreateNewCustomDecorationRule(current: CustomDecorationRule[]): CustomDecorationRule {
 	// クラス名の末尾番号。既存の長さの次から始め、衝突したら増やす
 	let suffix = current.length + 1;
 	while (current.some((rule) => rule.cssClass === `tms-custom-${suffix}`)) {
@@ -59,9 +59,9 @@ export function createNewCustomDecorationRule(current: CustomDecorationRule[]): 
  * @param rules - 画面上のルール一覧。無効なものはエラーにしない
  * @returns 有効なルールの入力エラー。問題が無ければ空配列
  */
-export function validateCustomDecorationRules(rules: CustomDecorationRule[]): CustomDecorationValidationError[] {
+export function ValidateCustomDecorationRules(rules: CustomDecorationRule[]): CustomDecorationValidationError[] {
 	// 有効ルールの入力エラー。無効ルールは積まない
-	const errors: CustomDecorationValidationError[] = [];
+	const ERRORS: CustomDecorationValidationError[] = [];
 
 	rules.forEach((rule, index) => {
 		// 不正な旧ルールでも、まず無効化して保存できるようにする
@@ -72,7 +72,7 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 		// 空白だけの名前は未入力
 		if (!rule.name.trim()) {
 			// 名前欄の未入力
-			errors.push({
+			ERRORS.push({
 				// ルール配列の位置。0 始まり
 				index,
 				// 名前欄の下に出す
@@ -85,7 +85,7 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 		// パターンが空。構文検査の前に未入力とする
 		if (!rule.pattern) {
 			// パターン欄の未入力
-			errors.push({
+			ERRORS.push({
 				// ルール配列の位置。0 始まり
 				index,
 				// 正規表現欄の下に出す
@@ -98,7 +98,7 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 				new RegExp(rule.pattern, 'gd');
 			} catch {
 				// 構文エラー。未入力とは別の説明にする
-				errors.push({
+				ERRORS.push({
 					// ルール配列の位置。0 始まり
 					index,
 					// 正規表現欄の下に出す
@@ -110,11 +110,11 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 		}
 
 		// 前後空白を除いたクラス名。空なら未入力
-		const cssClass = rule.cssClass.trim();
+		const CSS_CLASS = rule.cssClass.trim();
 		// クラス名が空
-		if (!cssClass) {
+		if (!CSS_CLASS) {
 			// クラス欄の未入力
-			errors.push({
+			ERRORS.push({
 				// ルール配列の位置。0 始まり
 				index,
 				// クラス欄の下に出す
@@ -123,9 +123,9 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 				message: 'CSSクラスを入力してください。'
 			});
 			// 空ではないが、使える文字の並びになっていない
-		} else if (!isSafeCssClassName(cssClass)) {
+		} else if (!IsSafeCssClassName(CSS_CLASS)) {
 			// 使えない文字を含むクラス名
-			errors.push({
+			ERRORS.push({
 				// ルール配列の位置。0 始まり
 				index,
 				// クラス欄の下に出す
@@ -136,7 +136,7 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
 		}
 	});
 
-	return errors;
+	return ERRORS;
 }
 
 /**
@@ -145,7 +145,7 @@ export function validateCustomDecorationRules(rules: CustomDecorationRule[]): Cu
  * @param rules - 画面上のルール一覧
  * @returns 保存へ渡すルール。入力配列は変えない
  */
-export function normalizeCustomDecorationRules(rules: CustomDecorationRule[]): CustomDecorationRule[] {
+export function NormalizeCustomDecorationRules(rules: CustomDecorationRule[]): CustomDecorationRule[] {
 	// 保存へ渡す 1 件。名前とクラスの前後空白だけを除く
 	return rules.map((rule) => ({
 		// 前後空白を除いた表示名。空文字もありうる

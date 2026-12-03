@@ -54,33 +54,33 @@ export type BundledPackage = {
  * @param moduleId - Rollup のモジュール ID。クエリ文字列や Windows の区切りを含んでよい
  * @returns パッケージのディレクトリ。区切りは / で、node_modules/<name> または node_modules/@scope/<name> まで
  */
-export function findPackageRoot(moduleId: string): string | null {
+export function FindPackageRoot(moduleId: string): string | null {
 	// 先頭が NUL の ID は Vite や Rollup の仮想モジュールで、ファイルが無い
 	if (moduleId.startsWith('\0')) {
 		return null;
 	}
 
 	// クエリを外し、区切りを / にそろえたパス
-	const path   = moduleId.split('?')[0].replaceAll('\\', '/');
+	const PATH   = moduleId.split('?')[0].replaceAll('\\', '/');
 	// 最も内側の node_modules の位置。-1 なら npm パッケージではない
-	const marker = path.lastIndexOf('/node_modules/');
+	const MARKER = PATH.lastIndexOf('/node_modules/');
 	// node_modules を通らないモジュールはアプリ自身のソースなので載せない
-	if (marker < 0) {
+	if (MARKER < 0) {
 		return null;
 	}
 
 	// node_modules 直下からの相対パス。先頭がパッケージ名
-	const rest     = path.slice(marker + '/node_modules/'.length);
+	const REST     = PATH.slice(MARKER + '/node_modules/'.length);
 	// パッケージ名の部分。スコープ付きは 2 段、それ以外は 1 段
-	const segments = rest.split('/');
+	const SEGMENTS = REST.split('/');
 	// スコープ付きパッケージ名を構成する段数
-	const depth    = segments[0].startsWith('@') ? 2 : 1;
+	const DEPTH    = SEGMENTS[0].startsWith('@') ? 2 : 1;
 	// 名前の段が足りない ID はパッケージを特定できない
-	if (segments.length < depth || segments.slice(0, depth).some((segment) => segment.length === 0)) {
+	if (SEGMENTS.length < DEPTH || SEGMENTS.slice(0, DEPTH).some((segment) => segment.length === 0)) {
 		return null;
 	}
 
-	return `${path.slice(0, marker)}/node_modules/${segments.slice(0, depth).join('/')}`;
+	return `${PATH.slice(0, MARKER)}/node_modules/${SEGMENTS.slice(0, DEPTH).join('/')}`;
 }
 
 /**
@@ -88,7 +88,7 @@ export function findPackageRoot(moduleId: string): string | null {
  * @param fileName - ディレクトリを含まないファイル名
  * @returns LICENSE、LICENCE、COPYING、NOTICE で始まる名前なら true
  */
-export function isLicenseFileName(fileName: string): boolean {
+export function IsLicenseFileName(fileName: string): boolean {
 	return LICENSE_FILE_PATTERN.test(fileName);
 }
 
@@ -98,24 +98,24 @@ export function isLicenseFileName(fileName: string): boolean {
  * @param manifest - 読み込んだ package.json
  * @returns SPDX 式または型名。宣言が無いときは空文字
  */
-export function describeLicense(manifest: Record<string, unknown>): string {
+export function DescribeLicense(manifest: Record<string, unknown>): string {
 	// 現行の license 宣言。文字列か、古い形式の { type } オブジェクト
-	const license = manifest.license;
+	const LICENSE = manifest.license;
 	// SPDX 式の文字列が書かれているときは、そのまま使う
-	if (typeof license === 'string') {
-		return license;
+	if (typeof LICENSE === 'string') {
+		return LICENSE;
 	}
 
 	// 古い形式の { type } で書かれているときは type を使う
-	if (license && typeof license === 'object' && typeof (license as { type?: unknown }).type === 'string') {
-		return (license as { type: string }).type;
+	if (LICENSE && typeof LICENSE === 'object' && typeof (LICENSE as { type?: unknown }).type === 'string') {
+		return (LICENSE as { type: string }).type;
 	}
 
 	// さらに古い licenses 配列。要素は { type } の形
-	const licenses = manifest.licenses;
+	const LICENSES = manifest.licenses;
 	// 配列で宣言されているときは、各 type を OR でつなぐ
-	if (Array.isArray(licenses)) {
-		return licenses
+	if (Array.isArray(LICENSES)) {
+		return LICENSES
 			.map((entry) => (entry && typeof entry === 'object' ? (entry as { type?: unknown }).type : undefined))
 			.filter((type): type is string => typeof type === 'string')
 			.join(' OR ');
@@ -130,32 +130,32 @@ export function describeLicense(manifest: Record<string, unknown>): string {
  * @param manifest - 読み込んだ package.json
  * @returns 取得元の URL。repository も homepage も無いときは空文字
  */
-export function describeSource(manifest: Record<string, unknown>): string {
+export function DescribeSource(manifest: Record<string, unknown>): string {
 	// repository 宣言。文字列か { url } オブジェクト
-	const repository = manifest.repository;
+	const REPOSITORY = manifest.repository;
 	// repository の URL。どちらの形でも無ければ空文字
-	const rawUrl     =
-		typeof repository === 'string'
-			? repository
-			: repository && typeof repository === 'object' && typeof (repository as { url?: unknown }).url === 'string'
-				? (repository as { url: string }).url
+	const RAW_URL    =
+		typeof REPOSITORY === 'string'
+			? REPOSITORY
+			: REPOSITORY && typeof REPOSITORY === 'object' && typeof (REPOSITORY as { url?: unknown }).url === 'string'
+				? (REPOSITORY as { url: string }).url
 				: '';
 	// repository が無いときは homepage を取得元にする
-	if (rawUrl.length === 0) {
+	if (RAW_URL.length === 0) {
 		return typeof manifest.homepage === 'string' ? manifest.homepage : '';
 	}
 
 	// github:owner/repo のような短縮形は GitHub の URL へ戻す
-	if (/^github:/i.test(rawUrl)) {
-		return `https://github.com/${rawUrl.replace(/^github:/i, '')}`;
+	if (/^github:/i.test(RAW_URL)) {
+		return `https://github.com/${RAW_URL.replace(/^github:/i, '')}`;
 	}
 
 	// owner/repo だけの短縮形は GitHub の URL へ戻す。スキームを含む URL は対象外
-	if (/^[\w.-]+\/[\w.-]+$/.test(rawUrl)) {
-		return `https://github.com/${rawUrl}`;
+	if (/^[\w.-]+\/[\w.-]+$/.test(RAW_URL)) {
+		return `https://github.com/${RAW_URL}`;
 	}
 
-	return rawUrl
+	return RAW_URL
 		.replace(/^git\+/, '') // npm が付ける git+ を外す
 		.replace(/^git:\/\//, 'https://') // git プロトコルはブラウザで開けないので https にする
 		.replace(/^ssh:\/\/git@/, 'https://') // ssh 形式も同じく https にする
@@ -167,7 +167,7 @@ export function describeSource(manifest: Record<string, unknown>): string {
  * @param text - ファイルから読んだ本文
  * @returns LF 区切りで末尾に改行を含まない本文
  */
-function normalizeText(text: string): string {
+function NormalizeText(text: string): string {
 	return text
 		.replace(/^﻿/, '') // UTF-8 の BOM は本文に含めない
 		.replace(/\r\n?/g, '\n') // CRLF と CR を LF にそろえる
@@ -180,32 +180,32 @@ function normalizeText(text: string): string {
  * @param packageDir - パッケージのディレクトリ
  * @returns 読めたライセンス系ファイル。無いときは空配列
  */
-export function readLicenseFiles(packageDir: string): LicenseFile[] {
+export function ReadLicenseFiles(packageDir: string): LicenseFile[] {
 	// パッケージ直下のライセンス系ファイル名。名前順で、大文字小文字は区別しない
-	const fileNames            = readdirSync(packageDir)
-		.filter(isLicenseFileName)
+	const FILE_NAMES           = readdirSync(packageDir)
+		.filter(IsLicenseFileName)
 		.sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
 	// 読めたファイルの本文。空のファイルは載せない
-	const files: LicenseFile[] = [];
-	for (const fileName of fileNames) {
+	const FILES: LicenseFile[] = [];
+	for (const FILE_NAME of FILE_NAMES) {
 		// ライセンス系ファイルの絶対パス
-		const filePath = join(packageDir, fileName);
+		const FILE_PATH = join(packageDir, FILE_NAME);
 		// LICENSE という名前のディレクトリはファイルとして読まない
-		if (!statSync(filePath).isFile()) {
+		if (!statSync(FILE_PATH).isFile()) {
 			continue;
 		}
 
 		// 改行と末尾をそろえた本文。空ならこのファイルは載せない
-		const text = normalizeText(readFileSync(filePath, 'utf8'));
+		const TEXT = NormalizeText(readFileSync(FILE_PATH, 'utf8'));
 		// 中身の無いファイルは表示しても意味が無いので飛ばす
-		if (text.length === 0) {
+		if (TEXT.length === 0) {
 			continue;
 		}
 
-		files.push({ fileName, text });
+		FILES.push({ fileName: FILE_NAME, text: TEXT });
 	}
 
-	return files;
+	return FILES;
 }
 
 /**
@@ -214,26 +214,26 @@ export function readLicenseFiles(packageDir: string): LicenseFile[] {
  * @returns 表示内容。package.json に name が無いときは null
  * @throws {Error} package.json を読めない、または JSON として壊れている
  */
-export function readBundledPackage(packageDir: string): BundledPackage | null {
+export function ReadBundledPackage(packageDir: string): BundledPackage | null {
 	// パッケージ直下の package.json。無ければ readFileSync が例外を投げる
-	const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as Record<string, unknown>;
+	const MANIFEST = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as Record<string, unknown>;
 	// name の無い package.json はパッケージとして名乗れないので載せない
-	if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
+	if (typeof MANIFEST.name !== 'string' || MANIFEST.name.length === 0) {
 		return null;
 	}
 
 	// 表示する 1 件分の内容。ライセンス文が無くても宣言だけは残す
 	return {
 		// 表示名。スコープ付きならスコープも含む
-		name: manifest.name,
+		name: MANIFEST.name,
 		// 版。宣言が無いパッケージは空文字
-		version: typeof manifest.version === 'string' ? manifest.version : '',
+		version: typeof MANIFEST.version === 'string' ? MANIFEST.version : '',
 		// package.json が宣言するライセンス。無ければ空文字
-		license: describeLicense(manifest),
+		license: DescribeLicense(MANIFEST),
 		// 取得元の URL。無ければ空文字
-		source: describeSource(manifest),
+		source: DescribeSource(MANIFEST),
 		// 同梱されたライセンス文。無いときは空配列
-		files: readLicenseFiles(packageDir)
+		files: ReadLicenseFiles(packageDir)
 	};
 }
 
@@ -244,36 +244,36 @@ export function readBundledPackage(packageDir: string): BundledPackage | null {
  * @param readPackage - パッケージのディレクトリから表示内容を作る関数。テストでは差し替える
  * @returns 名前、版の順に並べたパッケージ
  */
-export function collectBundledPackages(moduleIds: Iterable<string>, readPackage: (packageDir: string) => BundledPackage | null = readBundledPackage): BundledPackage[] {
+export function CollectBundledPackages(moduleIds: Iterable<string>, readPackage: (packageDir: string) => BundledPackage | null = ReadBundledPackage): BundledPackage[] {
 	// 読んだパッケージのディレクトリ。同じディレクトリを二度読まない
-	const seenDirs = new Set<string>();
+	const SEEN_DIRS = new Set<string>();
 	// name@version ごとの表示内容。同じ版が入れ子で重複しても 1 件にする
-	const packages = new Map<string, BundledPackage>();
-	for (const moduleId of moduleIds) {
+	const PACKAGES  = new Map<string, BundledPackage>();
+	for (const MODULE_ID of moduleIds) {
 		// このモジュールを含むパッケージのディレクトリ。アプリ自身と仮想モジュールは null
-		const packageDir = findPackageRoot(moduleId);
+		const PACKAGE_DIR = FindPackageRoot(MODULE_ID);
 		// npm パッケージでないか、読み終えたディレクトリなら次へ
-		if (packageDir === null || seenDirs.has(packageDir)) {
+		if (PACKAGE_DIR === null || SEEN_DIRS.has(PACKAGE_DIR)) {
 			continue;
 		}
 
-		seenDirs.add(packageDir);
+		SEEN_DIRS.add(PACKAGE_DIR);
 		// このディレクトリの表示内容。name の無いパッケージは null
-		const bundled = readPackage(packageDir);
+		const BUNDLED = readPackage(PACKAGE_DIR);
 		// 名乗れないパッケージは載せない
-		if (bundled === null) {
+		if (BUNDLED === null) {
 			continue;
 		}
 
 		// 重複を判定するキー。名前と版の組
-		const key = `${bundled.name}@${bundled.version}`;
+		const KEY = `${BUNDLED.name}@${BUNDLED.version}`;
 		// 同じ名前と版を先に読んでいれば、そちらを残す
-		if (!packages.has(key)) {
-			packages.set(key, bundled);
+		if (!PACKAGES.has(KEY)) {
+			PACKAGES.set(KEY, BUNDLED);
 		}
 	}
 
-	return [...packages.values()].sort((a, b) => a.name.localeCompare(b.name, 'en') || a.version.localeCompare(b.version, 'en'));
+	return [...PACKAGES.values()].sort((a, b) => a.name.localeCompare(b.name, 'en') || a.version.localeCompare(b.version, 'en'));
 }
 
 /**
@@ -281,7 +281,7 @@ export function collectBundledPackages(moduleIds: Iterable<string>, readPackage:
  * @param bundled - 表示するパッケージ
  * @returns 版が無いときは名前だけ
  */
-function formatTitle(bundled: BundledPackage): string {
+function FormatTitle(bundled: BundledPackage): string {
 	return bundled.version.length > 0 ? `${bundled.name} ${bundled.version}` : bundled.name;
 }
 
@@ -291,7 +291,7 @@ function formatTitle(bundled: BundledPackage): string {
  * @param bundled - 表示するパッケージ
  * @returns SPDX 式。宣言が無いときは「package.json に宣言なし」
  */
-function formatLicense(bundled: BundledPackage): string {
+function FormatLicense(bundled: BundledPackage): string {
 	return bundled.license.length > 0 ? bundled.license : 'package.json に宣言なし';
 }
 
@@ -301,33 +301,33 @@ function formatLicense(bundled: BundledPackage): string {
  * @param packages - collectBundledPackages が返したパッケージ
  * @returns THIRD_PARTY_NOTICES.txt の本文。末尾は改行 1 つ
  */
-export function formatNpmNotices(packages: readonly BundledPackage[]): string {
+export function FormatNpmNotices(packages: readonly BundledPackage[]): string {
 	// 出力する行。最後に LF でつなぐ
-	const lines: string[] = [
+	const LINES: string[] = [
 		'npm パッケージ（Web 画面の JavaScript に同梱）', // この節が何を対象にしているか
 		'', // 見出しと一覧の間の空行
-		...packages.map((bundled) => `  - ${formatTitle(bundled)}  [${formatLicense(bundled)}]`) // 1 行 1 パッケージの一覧。SPDX 式の丸括弧と重ならないよう角括弧で囲む
+		...packages.map((bundled) => `  - ${FormatTitle(bundled)}  [${FormatLicense(bundled)}]`) // 1 行 1 パッケージの一覧。SPDX 式の丸括弧と重ならないよう角括弧で囲む
 	];
-	for (const bundled of packages) {
-		lines.push('', '', SECTION_RULE, formatTitle(bundled), SECTION_RULE);
-		lines.push(`License: ${formatLicense(bundled)}`);
+	for (const BUNDLED of packages) {
+		LINES.push('', '', SECTION_RULE, FormatTitle(BUNDLED), SECTION_RULE);
+		LINES.push(`License: ${FormatLicense(BUNDLED)}`);
 		// 取得元が分かるパッケージだけ、URL を載せる
-		if (bundled.source.length > 0) {
-			lines.push(`Source: ${bundled.source}`);
+		if (BUNDLED.source.length > 0) {
+			LINES.push(`Source: ${BUNDLED.source}`);
 		}
 
 		// ライセンス文が同梱されていないパッケージは、その旨だけ書く
-		if (bundled.files.length === 0) {
-			lines.push('', 'このパッケージにはライセンス文のファイルが同梱されていません。上記の License 宣言に従います。');
+		if (BUNDLED.files.length === 0) {
+			LINES.push('', 'このパッケージにはライセンス文のファイルが同梱されていません。上記の License 宣言に従います。');
 			continue;
 		}
 
-		for (const file of bundled.files) {
-			lines.push('', FILE_RULE, file.fileName, FILE_RULE, '', file.text);
+		for (const FILE of BUNDLED.files) {
+			LINES.push('', FILE_RULE, FILE.fileName, FILE_RULE, '', FILE.text);
 		}
 	}
 
-	return `${lines.join('\n')}\n`;
+	return `${LINES.join('\n')}\n`;
 }
 
 /**
@@ -336,7 +336,7 @@ export function formatNpmNotices(packages: readonly BundledPackage[]): string {
  * ライセンス文が無いパッケージは警告を出し、ビルドは止めない
  * @returns vite.config.ts の plugins へ渡すプラグイン
  */
-export function thirdPartyNoticesPlugin(): Plugin {
+export function ThirdPartyNoticesPlugin(): Plugin {
 	// Vite へ渡すプラグイン定義。build のときだけ動く
 	return {
 		// 警告やエラーに出るプラグイン名
@@ -350,20 +350,20 @@ export function thirdPartyNoticesPlugin(): Plugin {
 		 */
 		generateBundle(_options, bundle) {
 			// 出力チャンクに含まれるモジュール ID。アセットはモジュールを持たない
-			const moduleIds: string[] = [];
-			for (const output of Object.values(bundle)) {
+			const MODULE_IDS: string[] = [];
+			for (const OUTPUT of Object.values(bundle)) {
 				// JS チャンクだけがモジュールの一覧を持つ
-				if (output.type === 'chunk') {
-					moduleIds.push(...Object.keys(output.modules));
+				if (OUTPUT.type === 'chunk') {
+					MODULE_IDS.push(...Object.keys(OUTPUT.modules));
 				}
 			}
 
 			// バンドルに入ったパッケージ。名前順
-			const packages = collectBundledPackages(moduleIds);
-			for (const bundled of packages) {
+			const PACKAGES = CollectBundledPackages(MODULE_IDS);
+			for (const BUNDLED of PACKAGES) {
 				// ライセンス文が無いパッケージは、手で確認できるよう警告に出す
-				if (bundled.files.length === 0) {
-					this.warn(`${formatTitle(bundled)} にライセンス文のファイルがありません。package.json の宣言（${bundled.license || 'なし'}）だけを載せます`);
+				if (BUNDLED.files.length === 0) {
+					this.warn(`${FormatTitle(BUNDLED)} にライセンス文のファイルがありません。package.json の宣言（${BUNDLED.license || 'なし'}）だけを載せます`);
 				}
 			}
 
@@ -373,7 +373,7 @@ export function thirdPartyNoticesPlugin(): Plugin {
 				// ハッシュを付けない固定名。発行時のスクリプトがこの名前で読む
 				fileName: NPM_NOTICES_FILE_NAME,
 				// 表示する本文
-				source: formatNpmNotices(packages)
+				source: FormatNpmNotices(PACKAGES)
 			});
 		}
 	};

@@ -20,17 +20,17 @@ internal static class AppPaths
 	/// <summary>
 	/// Release の AppData フォルダ名。Debug と同時起動しても設定が混ざらないように分ける
 	/// </summary>
-	private const string ProdAppFolder = "tms-mdeditor";
+	private const string PROD_APP_FOLDER = "tms-mdeditor";
 
 	/// <summary>
 	/// Debug の AppData フォルダ名。単一インスタンスの範囲もこの名前で開発用になる
 	/// </summary>
-	private const string DevAppFolder  = "tms-mdeditor-dev";
+	private const string DEV_APP_FOLDER  = "tms-mdeditor-dev";
 
 	/// <summary>
 	/// ポータブル時に exe 隣へ作る data フォルダ名。インストーラの既定 dataDir の末尾にも使う
 	/// </summary>
-	private const string DataDirName   = "data";
+	private const string DATA_DIR_NAME   = "data";
 
 	/// <summary>
 	/// テストが差し替える AppData ルート。null のときは実環境のパスを使う。プロセス内で共有する
@@ -105,7 +105,7 @@ internal static class AppPaths
 			// ポータブル切替済みで、exe ディレクトリが空白でないときだけ data を返す。どちらかが欠けても入らない
 			if (_portableActive && !string.IsNullOrWhiteSpace(_portableExeDir))
 			{
-				return Path.Combine(_portableExeDir, DataDirName);
+				return Path.Combine(_portableExeDir, DATA_DIR_NAME);
 			}
 
 			return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), GetAppFolderName());
@@ -219,7 +219,7 @@ internal static class AppPaths
 	private static string GetAppFolderName()
 	{
 #if DEBUG
-		return DevAppFolder;
+		return DEV_APP_FOLDER;
 #else
 		return ProdAppFolder;
 #endif

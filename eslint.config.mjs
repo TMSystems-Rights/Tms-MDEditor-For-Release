@@ -1,5 +1,3 @@
-// @ts-check
-
 /**
  * src/web の TypeScript と scripts の mjs へ、ESLint の検査規則を当てる
  * このファイルは設定を export するだけで、読み書きも削除もしない
@@ -7,20 +5,24 @@
  * @file
  */
 
-// ブラウザと Node の組み込み名。languageOptions.globals へ渡す
-import globals from 'globals';
-// 推奨ルールの土台。TypeScript 用と mjs 用の両方へ広げる
-import js from '@eslint/js';
-// 関数に JSDoc が無いかを検査するプラグイン
-import jsdoc from 'eslint-plugin-jsdoc';
-// 代入の縦位置を揃えるプラグイン。カンマ周りの規則はこれと衝突するので切る
-import alignAssignments from '@tms/eslint-plugin-align-assignments';
-// TypeScript 推奨設定。適用ファイルは src/web の ts に限る
-import tseslint from 'typescript-eslint';
+// @ts-check
 
-/** @type {import('eslint').Linter.RulesRecord} */
-// TypeScript と mjs で共有する規則。言語ごとの例外は後のブロックで上書きする
-const baseRules = {
+// ブラウザと Node の組み込み名。languageOptions.globals へ渡す
+import GLOBALS from 'globals';
+// 推奨ルールの土台。TypeScript 用と mjs 用の両方へ広げる
+import JS from '@eslint/js';
+// 関数に JSDoc が無いかを検査するプラグイン
+import JSDOC from 'eslint-plugin-jsdoc';
+// 代入の縦位置を揃えるプラグイン。カンマ周りの規則はこれと衝突するので切る
+import ALIGN_ASSIGNMENTS from '@tms/eslint-plugin-align-assignments';
+// TypeScript 推奨設定。適用ファイルは src/web の ts に限る
+import TSESLINT from 'typescript-eslint';
+
+/**
+ * TypeScript と mjs で共有する規則。言語ごとの例外は後のブロックで上書きする
+ * @type {import('eslint').Linter.RulesRecord}
+ */
+const BASE_RULES = {
 	// var は関数スコープになり、const のブロックと再代入の範囲が混ざる
 	'no-var': 'error',
 	// == は型変換をするため、比較は常に === にする
@@ -135,7 +137,7 @@ export default [
 		ignores: ['**/node_modules/**', '**/dist/**', '**/bin/**', '**/obj/**', 'release/**', '**/*.min.js']
 	},
 	// 推奨設定の files だけを TypeScript ソースに限る。中身の規則は維持する
-	...tseslint.configs.recommended.map((config) => ({
+	...TSESLINT.configs.recommended.map((config) => ({
 		...config,
 		// 推奨設定は src/web の ts だけに当てる。mjs は下のブロック
 		files: ['src/web/**/*.ts']
@@ -150,21 +152,21 @@ export default [
 			// import / export をモジュールとして読む
 			sourceType: 'module',
 			// window などのブラウザ組み込みを未定義にしない
-			globals: globals.browser
+			globals: GLOBALS.browser
 		},
 		// このブロックで有効にするプラグイン
 		plugins: {
 			// JSDoc の有無
-			jsdoc: jsdoc,
+			jsdoc: JSDOC,
 			// 代入の縦位置
-			'align-assignments': alignAssignments
+			'align-assignments': ALIGN_ASSIGNMENTS
 		},
 		// TypeScript 向けの上書き。共有規則のうち型側と二重になるものだけ切る
 		rules: {
 			// ESLint 推奨を土台にする
-			...js.configs.recommended.rules,
+			...JS.configs.recommended.rules,
 			// 共有規則。この後の行で TypeScript 向けに上書きする
-			...baseRules,
+			...BASE_RULES,
 			// TypeScript 推奨は require をエラーにする。このブロックではその検査を掛けない
 			'@typescript-eslint/no-require-imports': 'off',
 			// 未定義名は TypeScript が見る。ESLint 側は二重にしない
@@ -185,21 +187,21 @@ export default [
 			// import / export をモジュールとして読む
 			sourceType: 'module',
 			// process などの Node 組み込みを未定義にしない
-			globals: globals.node
+			globals: GLOBALS.node
 		},
 		// このブロックで有効にするプラグイン。TypeScript 用は載せない
 		plugins: {
 			// JSDoc の有無
-			jsdoc: jsdoc,
+			jsdoc: JSDOC,
 			// 代入の縦位置
-			'align-assignments': alignAssignments
+			'align-assignments': ALIGN_ASSIGNMENTS
 		},
 		// mjs は共有規則のまま。型用の上書きはしない
 		rules: {
 			// ESLint 推奨を土台にする
-			...js.configs.recommended.rules,
+			...JS.configs.recommended.rules,
 			// 共有規則。no-undef は型検査が無いので残す
-			...baseRules
+			...BASE_RULES
 		}
 	}
 ];

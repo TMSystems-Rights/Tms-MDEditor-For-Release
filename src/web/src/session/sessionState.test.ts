@@ -3,15 +3,15 @@
  * @file
  */
 import { describe, expect, it } from 'vitest';
-import { createSessionSnapshot, isEmptySessionSnapshot, normalizeSessionSnapshot } from './sessionState';
-import { createPaneLayout, splitPane } from '../split/paneLayout';
+import { CreateSessionSnapshot, IsEmptySessionSnapshot, NormalizeSessionSnapshot } from './sessionState';
+import { CreatePaneLayout, SplitPane } from '../split/paneLayout';
 
 describe('sessionState', () => {
 	it('未保存タブを除外し、空になったペインを畳む', () => {
 		// 左右 2 ペイン。右は未保存タブだけで、畳む対象
-		const layout   = splitPane(createPaneLayout('pane-1'), 'pane-1', 'pane-2', 'split-1', 'vertical');
+		const LAYOUT   = SplitPane(CreatePaneLayout('pane-1'), 'pane-1', 'pane-2', 'split-1', 'vertical');
 		// 保存済みと未保存が混ざるセッション。未保存は復元できない
-		const snapshot = createSessionSnapshot({
+		const SNAPSHOT = CreateSessionSnapshot({
 			// 保存済みと、パスの無い未保存
 			tabs: [
 				// ファイルパスがある。残す
@@ -55,12 +55,12 @@ describe('sessionState', () => {
 				}
 			],
 			// 上で作った 2 ペインの木
-			paneLayout: layout,
+			paneLayout: LAYOUT,
 			// アクティブは消える右ペイン。残った左へ寄る
 			activePaneId: 'pane-2'
 		});
 
-		expect(snapshot).toMatchObject({
+		expect(SNAPSHOT).toMatchObject({
 			// 未保存を除いたタブ
 			tabs: [
 				{
@@ -95,7 +95,7 @@ describe('sessionState', () => {
 
 	it('壊れた参照を除外し、アクティブ状態と表示モードを補正する', () => {
 		// 欠落タブと不正な表示モード、上限を超えた比率を含む壊れたセッション
-		const snapshot = normalizeSessionSnapshot({
+		const SNAPSHOT = NormalizeSessionSnapshot({
 			// セッションの版。1 は現行
 			schemaVersion: 1,
 			// 実在するのは tab-1 だけ
@@ -161,7 +161,7 @@ describe('sessionState', () => {
 			activePaneId: 'pane-2'
 		});
 
-		expect(snapshot).toMatchObject({
+		expect(SNAPSHOT).toMatchObject({
 			// 有効タブのあるペインだけ
 			panes: [
 				{
@@ -189,7 +189,7 @@ describe('sessionState', () => {
 
 	it('復元可能なファイルタブがなければ null を返す', () => {
 		// ファイルタブが 1 つも無いスナップショット。復元しない
-		const empty = {
+		const EMPTY = {
 			// セッションの版。1 は現行
 			schemaVersion: 1,
 			// タブは空
@@ -204,11 +204,11 @@ describe('sessionState', () => {
 				paneId: 'pane-1'
 			}
 		};
-		expect(normalizeSessionSnapshot(empty)).toBeNull();
-		expect(isEmptySessionSnapshot(empty)).toBe(true);
+		expect(NormalizeSessionSnapshot(EMPTY)).toBeNull();
+		expect(IsEmptySessionSnapshot(EMPTY)).toBe(true);
 		// 版が 2 でタブが空。空判定の対象外なので false
 		expect(
-			isEmptySessionSnapshot({
+			IsEmptySessionSnapshot({
 				// 未知の版。1 ではない
 				schemaVersion: 2,
 				// タブは空でも、版が違うので空セッションにしない

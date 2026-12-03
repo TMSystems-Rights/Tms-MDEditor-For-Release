@@ -23,27 +23,27 @@ internal sealed class NoteViewPositionStore
 	/// <summary>
 	/// これから書く schemaVersion。見出しの折りたたみ位置を含む
 	/// </summary>
-	public const int CurrentSchemaVersion = 2;
+	public const int CURRENT_SCHEMA_VERSION = 2;
 
 	/// <summary>
 	/// 折りたたみ位置を持たない旧版。読み取りだけ受け付け、保存時は現行へ上げる
 	/// </summary>
-	private const int LegacySchemaVersion = 1;
+	private const int LEGACY_SCHEMA_VERSION = 1;
 
 	/// <summary>
 	/// ファイルへ残すノート数の上限。更新が新しい順に残し、超えた分は捨てる
 	/// </summary>
-	public const int MaxEntries = 200;
+	public const int MAX_ENTRIES = 200;
 
 	/// <summary>
 	/// 読み書きの失敗を記録するログ。壊れた 1 件では呼ばない
 	/// </summary>
-	private readonly Logger _logger;
+	private readonly Logger LOGGER;
 
 	/// <summary>
 	/// JSON を置く dataDir の読み元。このストアは設定を書き戻さない
 	/// </summary>
-	private readonly ConfigStore _configStore;
+	private readonly ConfigStore CONFIG_STORE;
 
 	/// <summary>
 	/// ログと dataDir の読み元を受け取る。ファイルは最初の読み書きまで触らない
@@ -52,8 +52,8 @@ internal sealed class NoteViewPositionStore
 	/// <param name="configStore">表示位置ファイルを置く dataDir を持つ設定</param>
 	public NoteViewPositionStore(Logger logger, ConfigStore configStore)
 	{
-		_logger      = logger;
-		_configStore = configStore;
+		LOGGER      = logger;
+		CONFIG_STORE = configStore;
 	}
 
 	// ==============================================
@@ -102,7 +102,7 @@ internal sealed class NoteViewPositionStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Warn(LogCategory.NoteViewPosition, "表示位置を読み込めませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Warn(LogCategory.NOTE_VIEW_POSITION, "表示位置を読み込めませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// 読めなくても起動は続け、空の現行スキーマを返す
 			return new NoteViewPositionLoadResult
 			{
@@ -137,7 +137,7 @@ internal sealed class NoteViewPositionStore
 			JsonFileHelper.WriteAtomic(GetPath(), new NoteViewPositionDocument
 			{
 				// 保存時は折りたたみを含む現行版へ上げる
-				SchemaVersion = CurrentSchemaVersion,
+				SchemaVersion = CURRENT_SCHEMA_VERSION,
 				// 更新が新しい順の最大 200 件。空なら空配列
 				Entries       = merged,
 			});
@@ -145,7 +145,7 @@ internal sealed class NoteViewPositionStore
 		}
 		catch (Exception ex)
 		{
-			_logger.Error(LogCategory.NoteViewPosition, "表示位置を保存できませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Error(LogCategory.NOTE_VIEW_POSITION, "表示位置を保存できませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			// 検証失敗や書き込み失敗。既存ファイルは検証前なら残る
 			return new NoteViewPositionSaveResult
 			{
@@ -183,7 +183,7 @@ internal sealed class NoteViewPositionStore
 		catch (Exception ex)
 		{
 			// 既存ファイルだけが壊れていても、新しく受け取った正常な位置情報は保存できるよう空扱いにする
-			_logger.Warn(LogCategory.NoteViewPosition, "既存の表示位置をマージできませんでした", new Dictionary<string, object?> { [LogProperty.Error] = ex.Message });
+			LOGGER.Warn(LogCategory.NOTE_VIEW_POSITION, "既存の表示位置をマージできませんでした", new Dictionary<string, object?> { [LogProperty.ERROR] = ex.Message });
 			return [];
 		}
 	}
@@ -195,7 +195,7 @@ internal sealed class NoteViewPositionStore
 	private string GetPath()
 	{
 		// キャッシュが null のときはブートストラップを読み直す
-		string dataDir = _configStore.CachedDataDir ?? _configStore.GetDataDirInfo().DataDir;
+		string dataDir = CONFIG_STORE.CachedDataDir ?? CONFIG_STORE.GetDataDirInfo().DataDir;
 		return AppPaths.GetNoteViewPositionsPath(dataDir);
 	}
 
@@ -230,7 +230,7 @@ internal sealed class NoteViewPositionStore
 		return byKey.Values
 			.OrderByDescending(entry => ParseUpdatedAt(entry.UpdatedAt))
 			.ThenBy(entry => entry.FilePath, StringComparer.OrdinalIgnoreCase)
-			.Take(MaxEntries)
+			.Take(MAX_ENTRIES)
 			.ToList();
 	}
 
@@ -243,7 +243,7 @@ internal sealed class NoteViewPositionStore
 	private static List<NoteViewPositionEntry> ReadEntries(JsonElement document, int schemaVersion)
 	{
 		// entries が無い、または配列でない文書は空として扱う。どちらか一方でも入る
-		if (!document.TryGetProperty(StoredJsonProperty.Entries, out JsonElement entries) || entries.ValueKind != JsonValueKind.Array)
+		if (!document.TryGetProperty(StoredJsonProperty.ENTRIES, out JsonElement entries) || entries.ValueKind != JsonValueKind.Array)
 		{
 			return [];
 		}
@@ -285,7 +285,7 @@ internal sealed class NoteViewPositionStore
 		}
 
 		// 折りたたんだ見出しの開始位置。旧版は読まず空。単位は文字
-		List<int> collapsedHeadingFroms = schemaVersion >= CurrentSchemaVersion
+		List<int> collapsedHeadingFroms = schemaVersion >= CURRENT_SCHEMA_VERSION
 			? ReadCollapsedHeadingFroms(element)
 			: [];
 
@@ -322,7 +322,7 @@ internal sealed class NoteViewPositionStore
 	{
 		version = 0;
 		return document.ValueKind == JsonValueKind.Object
-			&& document.TryGetProperty(StoredJsonProperty.SchemaVersion, out JsonElement schemaVersion)
+			&& document.TryGetProperty(StoredJsonProperty.SCHEMA_VERSION, out JsonElement schemaVersion)
 			&& schemaVersion.ValueKind == JsonValueKind.Number
 			&& schemaVersion.TryGetInt32(out version);
 	}
@@ -332,7 +332,7 @@ internal sealed class NoteViewPositionStore
 	/// </summary>
 	/// <param name="version">文書の schemaVersion</param>
 	/// <returns>1 または 2 なら true</returns>
-	private static bool IsSupportedSchema(int version) => version == LegacySchemaVersion || version == CurrentSchemaVersion;
+	private static bool IsSupportedSchema(int version) => version == LEGACY_SCHEMA_VERSION || version == CURRENT_SCHEMA_VERSION;
 
 	/// <summary>
 	/// 折りたたんだ見出しの開始位置を、0 以上の重複無しで昇順に読む。配列が無ければ空
@@ -488,7 +488,7 @@ internal sealed class NoteViewPositionStore
 		return JsonSerializer.SerializeToElement(new NoteViewPositionDocument
 		{
 			// Web 層へ返す版。保存と同じ現行
-			SchemaVersion = CurrentSchemaVersion,
+			SchemaVersion = CURRENT_SCHEMA_VERSION,
 			// 載せるエントリ。上限の切り捨ては呼び出し側が済ませている
 			Entries       = entries,
 		}, BridgeJsonOptions());

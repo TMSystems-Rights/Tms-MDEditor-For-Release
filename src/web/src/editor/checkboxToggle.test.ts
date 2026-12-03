@@ -6,7 +6,7 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState, type StateCommand } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { findTaskMarkerAt, isTaskMarkerChecked, toggleCheckboxCommand } from './checkboxToggle';
+import { FindTaskMarkerAt, IsTaskMarkerChecked, TOGGLE_CHECKBOX_COMMAND } from './checkboxToggle';
 
 /**
  * コマンドを 1 回適用し、dispatch 後の状態を返す
@@ -15,7 +15,7 @@ import { findTaskMarkerAt, isTaskMarkerChecked, toggleCheckboxCommand } from './
  * @param command - 適用するコマンド。主カーソルは state の選択を使う
  * @returns dispatch されたあとの状態。未適用なら state と同じ
  */
-function applyCommand(state: EditorState, command: StateCommand): EditorState {
+function ApplyCommand(state: EditorState, command: StateCommand): EditorState {
 	// dispatch されるまで入力のまま。呼ばれなければこの状態を返す
 	let next = state;
 	// 主カーソルは state の選択。dispatch は次の状態へ置き換えるだけ
@@ -40,7 +40,7 @@ function applyCommand(state: EditorState, command: StateCommand): EditorState {
  * @param head - 主カーソルの文書オフセット。anchor も同じ位置にする
  * @returns タスクリスト付き Markdown を有効にした状態
  */
-function createState(doc: string, head: number): EditorState {
+function CreateState(doc: string, head: number): EditorState {
 	return EditorState.create({
 		// 呼び出し側の本文
 		doc,
@@ -58,58 +58,58 @@ function createState(doc: string, head: number): EditorState {
 
 describe('checkboxToggle', () => {
 	it('isTaskMarkerChecked は x / X をチェック済みと判定する', () => {
-		expect(isTaskMarkerChecked('[x]')).toBe(true);
-		expect(isTaskMarkerChecked('[X]')).toBe(true);
-		expect(isTaskMarkerChecked('[ ]')).toBe(false);
+		expect(IsTaskMarkerChecked('[x]')).toBe(true);
+		expect(IsTaskMarkerChecked('[X]')).toBe(true);
+		expect(IsTaskMarkerChecked('[ ]')).toBe(false);
 	});
 
 	it('findTaskMarkerAt は行内の TaskMarker を返す', () => {
 		// 未チェックのタスク。カーソルはマーカーの中
-		const state  = createState('- [ ] task', 5);
+		const STATE  = CreateState('- [ ] task', 5);
 		// その位置の TaskMarker。無ければ null
-		const marker = findTaskMarkerAt(state, 5);
+		const MARKER = FindTaskMarkerAt(STATE, 5);
 
-		expect(marker).not.toBeNull();
-		expect(state.doc.sliceString(marker!.from, marker!.to)).toBe('[ ]');
-		expect(marker!.checked).toBe(false);
+		expect(MARKER).not.toBeNull();
+		expect(STATE.doc.sliceString(MARKER!.from, MARKER!.to)).toBe('[ ]');
+		expect(MARKER!.checked).toBe(false);
 	});
 
 	it('[ ] を [x] にトグルする', () => {
 		// 未チェックのタスク。カーソルはマーカーの中
-		const state = createState('- [ ] task', 5);
+		const STATE = CreateState('- [ ] task', 5);
 		// トグル後。マーカーは [x] になる
-		const next  = applyCommand(state, toggleCheckboxCommand);
+		const NEXT  = ApplyCommand(STATE, TOGGLE_CHECKBOX_COMMAND);
 
-		expect(next.doc.toString()).toBe('- [x] task');
+		expect(NEXT.doc.toString()).toBe('- [x] task');
 	});
 
 	it('[x] を [ ] にトグルする', () => {
 		// 小文字 x のチェック済み。外すと空白になる
-		const state = createState('- [x] task', 5);
+		const STATE = CreateState('- [x] task', 5);
 		// トグル後。マーカーは [ ] になる
-		const next  = applyCommand(state, toggleCheckboxCommand);
+		const NEXT  = ApplyCommand(STATE, TOGGLE_CHECKBOX_COMMAND);
 
-		expect(next.doc.toString()).toBe('- [ ] task');
+		expect(NEXT.doc.toString()).toBe('- [ ] task');
 	});
 
 	it('[X] を [ ] にトグルする', () => {
 		// 大文字 X のチェック済み。小文字と同じく外す
-		const state = createState('- [X] task', 5);
+		const STATE = CreateState('- [X] task', 5);
 		// トグル後。マーカーは [ ] になる
-		const next  = applyCommand(state, toggleCheckboxCommand);
+		const NEXT  = ApplyCommand(STATE, TOGGLE_CHECKBOX_COMMAND);
 
-		expect(next.doc.toString()).toBe('- [ ] task');
+		expect(NEXT.doc.toString()).toBe('- [ ] task');
 	});
 
 	it('非タスク行では no-op で false を返す', () => {
 		// タスクマーカーの無い箇条書き。コマンドは何もしない
-		const state  = createState('- plain item', 5);
+		const STATE  = CreateState('- plain item', 5);
 		// dispatch が呼ばれた印。呼ばれなければ false のまま
 		let called   = false;
 		// コマンドの戻り値。非タスクでは false
-		const result = toggleCheckboxCommand({
+		const RESULT = TOGGLE_CHECKBOX_COMMAND({
 			// 適用前の文書
-			state,
+			state: STATE,
 			/**
 			 * 非タスク行では呼ばれないことの確認用。呼ばれたら印を付ける
 			 */
@@ -119,7 +119,7 @@ describe('checkboxToggle', () => {
 			}
 		});
 
-		expect(result).toBe(false);
+		expect(RESULT).toBe(false);
 		expect(called).toBe(false);
 	});
 });

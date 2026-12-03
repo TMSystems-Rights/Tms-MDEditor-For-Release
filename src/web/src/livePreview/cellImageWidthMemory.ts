@@ -18,13 +18,13 @@ export type CellImagePosition = {
  * 正規化した画像パスから幅（px）への対応
  * 実行中だけ保持し、パスが空の画像は入れない
  */
-const widthsByPath = new Map<string, number>();
+const WIDTHS_BY_PATH = new Map<string, number>();
 
 /**
  * セル位置とパスから幅（px）への対応
  * パス単独で引けないときの予備。キーは `行:列` と `行:列:パス` の両方を入れる
  */
-const widthsByCell = new Map<string, number>();
+const WIDTHS_BY_CELL = new Map<string, number>();
 
 /**
  * パスを、記憶キーとして比較できる形へ揃える
@@ -32,7 +32,7 @@ const widthsByCell = new Map<string, number>();
  * @param path - 画像パス。空や空白だけならキーは空文字
  * @returns 比較用のパス。空文字は記憶キーに使わない
  */
-function normalizePath(path: string): string {
+function NormalizePath(path: string): string {
 	return path.trim().replaceAll('/', '\\').toLowerCase();
 }
 
@@ -43,8 +43,8 @@ function normalizePath(path: string): string {
  * @param path - 画像パス。省略時はセル位置だけのキー
  * @returns widthsByCell のキー
  */
-function cellKey(cell: CellImagePosition, path: string = ''): string {
-	return `${cell.row}:${cell.column}:${normalizePath(path)}`;
+function CellKey(cell: CellImagePosition, path: string = ''): string {
+	return `${cell.row}:${cell.column}:${NormalizePath(path)}`;
 }
 
 /**
@@ -54,20 +54,20 @@ function cellKey(cell: CellImagePosition, path: string = ''): string {
  * @param width - 幅（px）。24 未満は 24 として覚える
  * @param cell - 表セル位置。行と列が整数のときだけセルキーを更新する
  */
-export function rememberCellImageWidth(path: string, width: number, cell?: CellImagePosition): void {
+export function RememberCellImageWidth(path: string, width: number, cell?: CellImagePosition): void {
 	// 覚える幅（px）。24 未満は 24 に切り上げ、小数は四捨五入
-	const rounded = Math.max(24, Math.round(width));
+	const ROUNDED = Math.max(24, Math.round(width));
 	// 比較用のパス。空白だけなら空文字で、パスキーは作らない
-	const key     = normalizePath(path);
+	const KEY     = NormalizePath(path);
 	// パスが空でなければパスから幅を引けるようにする。空ならセルキーだけが候補
-	if (key) {
-		widthsByPath.set(key, rounded);
+	if (KEY) {
+		WIDTHS_BY_PATH.set(KEY, ROUNDED);
 	}
 
 	// セルがあり、行と列が両方整数のときだけセルキーを更新する。どれか一つが欠けてもパスキー以外は変えない
 	if (cell && Number.isInteger(cell.row) && Number.isInteger(cell.column)) {
-		widthsByCell.set(cellKey(cell, path), rounded);
-		widthsByCell.set(cellKey(cell), rounded);
+		WIDTHS_BY_CELL.set(CellKey(cell, path), ROUNDED);
+		WIDTHS_BY_CELL.set(CellKey(cell), ROUNDED);
 	}
 }
 
@@ -78,12 +78,12 @@ export function rememberCellImageWidth(path: string, width: number, cell?: CellI
  * @param cell - 表セル位置。パスで見つからないときの予備
  * @returns 幅（px）。覚えていない、またはセルが整数でないときは undefined
  */
-export function recallCellImageWidth(path: string, cell?: CellImagePosition): number | undefined {
+export function RecallCellImageWidth(path: string, cell?: CellImagePosition): number | undefined {
 	// パスで覚えた幅（px）。覚えていなければ undefined。0 は入らない
-	const fromPath = widthsByPath.get(normalizePath(path));
+	const FROM_PATH = WIDTHS_BY_PATH.get(NormalizePath(path));
 	// パスの記憶があるときはセルを見ない
-	if (fromPath) {
-		return fromPath;
+	if (FROM_PATH) {
+		return FROM_PATH;
 	}
 
 	// セルが無い、または行か列が整数でないときはパス以外を見ない。どれか一つでも欠ければ undefined
@@ -91,7 +91,7 @@ export function recallCellImageWidth(path: string, cell?: CellImagePosition): nu
 		return undefined;
 	}
 
-	return widthsByCell.get(cellKey(cell, path)) ?? widthsByCell.get(cellKey(cell));
+	return WIDTHS_BY_CELL.get(CellKey(cell, path)) ?? WIDTHS_BY_CELL.get(CellKey(cell));
 }
 
 /**
@@ -100,24 +100,24 @@ export function recallCellImageWidth(path: string, cell?: CellImagePosition): nu
  * @param path - 画像パス。空でもセル指定があればセルキーは消す
  * @param cell - 表セル位置。整数のとき、パス付きとセルだけのキーを消す
  */
-export function forgetCellImageWidth(path: string, cell?: CellImagePosition): void {
+export function ForgetCellImageWidth(path: string, cell?: CellImagePosition): void {
 	// 消すパスの比較形。空ならパスキーは消さない
-	const key = normalizePath(path);
+	const KEY = NormalizePath(path);
 	// パスがあるとき、そのパスの記憶と、キー末尾がそのパスのセル記憶を消す
-	if (key) {
-		widthsByPath.delete(key);
-		for (const stored of [...widthsByCell.keys()]) {
+	if (KEY) {
+		WIDTHS_BY_PATH.delete(KEY);
+		for (const STORED of [...WIDTHS_BY_CELL.keys()]) {
 			// セルキーの末尾がそのパスなら、行と列が違っても同じ画像の記憶を消す
-			if (stored.endsWith(`:${key}`)) {
-				widthsByCell.delete(stored);
+			if (STORED.endsWith(`:${KEY}`)) {
+				WIDTHS_BY_CELL.delete(STORED);
 			}
 		}
 	}
 
 	// セル位置が整数のとき、パス付きとセルだけのキーを消す。どれか一つが欠けてもセル位置の削除はしない
 	if (cell && Number.isInteger(cell.row) && Number.isInteger(cell.column)) {
-		widthsByCell.delete(cellKey(cell, path));
-		widthsByCell.delete(cellKey(cell));
+		WIDTHS_BY_CELL.delete(CellKey(cell, path));
+		WIDTHS_BY_CELL.delete(CellKey(cell));
 	}
 }
 
@@ -125,7 +125,7 @@ export function forgetCellImageWidth(path: string, cell?: CellImagePosition): vo
  * 試験用に、覚えたセル画像幅をすべて消す
  * 本番の画面遷移からは呼ばず、テストの前後で Map を空にする
  */
-export function clearCellImageWidths(): void {
-	widthsByPath.clear();
-	widthsByCell.clear();
+export function ClearCellImageWidths(): void {
+	WIDTHS_BY_PATH.clear();
+	WIDTHS_BY_CELL.clear();
 }

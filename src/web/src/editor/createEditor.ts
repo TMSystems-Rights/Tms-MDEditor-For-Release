@@ -9,28 +9,28 @@ import { indentOnInput } from '@codemirror/language';
 import { EditorState, Prec, StateEffect, type Extension, type Transaction } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import type { AppSettings, EolKind, ViewMode } from '../types/app';
-import { createLivePreviewExtensions, type CompiledCustomDecorationRule } from '../livePreview/livePreviewPlugin';
-import { clampNoteViewOffset } from './noteViewPosition';
-import { createEolMarkerExtensions } from './eolMarkers';
-import { toggleCheckboxCommand } from './checkboxToggle';
-import { continueListMarkup } from './listContinuation';
-import { dedentListItem, indentListItem } from './listIndent';
-import { createInlineCodeHighlightExtensions } from './inlineCodeHighlight';
-import { createMarkdownSyntaxHighlighting } from './markdownHighlightStyle';
-import { shouldSkipEditorPasteCapture } from './pasteCapture';
-import { cursorStableLineDown, cursorStableLineUp, createVerticalMotionExtensions, selectStableLineDown, selectStableLineUp } from './verticalMotion';
-import { createCaretBlinkExtension } from './caretBlink';
-import { createTmsMarkdownSupport } from './createTmsMarkdown';
-import { cursorStableDocEnd, selectStableDocEnd } from './documentBoundary';
-import { createTripleClickSelectionExtension } from './tripleClickSelection';
-import { createLineWrapperExtensions } from './lineWrappers';
-import { createTableMaxWidthExtension } from './tableMaxWidth';
-import { createTableHeaderPinExtension } from '../livePreview/tableHeaderPin';
-import { createListHangingIndentExtensions } from '../livePreview/listHangingIndent';
-import { resolveListNumbering } from '../livePreview/orderedListLabels';
-import { createOutlineScrollExtension } from '../outline/outline';
-import { createSearchExtensions } from '../search/searchPanel';
-import { createHeadingFoldExtensions, restoreCollapsedHeadings } from './headingFold';
+import { CreateLivePreviewExtensions, type CompiledCustomDecorationRule } from '../livePreview/livePreviewPlugin';
+import { ClampNoteViewOffset } from './noteViewPosition';
+import { CreateEolMarkerExtensions } from './eolMarkers';
+import { TOGGLE_CHECKBOX_COMMAND } from './checkboxToggle';
+import { CONTINUE_LIST_MARKUP } from './listContinuation';
+import { DEDENT_LIST_ITEM, INDENT_LIST_ITEM } from './listIndent';
+import { CreateInlineCodeHighlightExtensions } from './inlineCodeHighlight';
+import { CreateMarkdownSyntaxHighlighting } from './markdownHighlightStyle';
+import { ShouldSkipEditorPasteCapture } from './pasteCapture';
+import { CURSOR_STABLE_LINE_DOWN, CURSOR_STABLE_LINE_UP, CreateVerticalMotionExtensions, SELECT_STABLE_LINE_DOWN, SELECT_STABLE_LINE_UP } from './verticalMotion';
+import { CreateCaretBlinkExtension } from './caretBlink';
+import { CreateTmsMarkdownSupport } from './createTmsMarkdown';
+import { CURSOR_STABLE_DOC_END, SELECT_STABLE_DOC_END } from './documentBoundary';
+import { CreateTripleClickSelectionExtension } from './tripleClickSelection';
+import { CreateLineWrapperExtensions } from './lineWrappers';
+import { CreateTableMaxWidthExtension } from './tableMaxWidth';
+import { CreateTableHeaderPinExtension } from '../livePreview/tableHeaderPin';
+import { CreateListHangingIndentExtensions } from '../livePreview/listHangingIndent';
+import { ResolveListNumbering } from '../livePreview/orderedListLabels';
+import { CreateOutlineScrollExtension } from '../outline/outline';
+import { CreateSearchExtensions } from '../search/searchPanel';
+import { CreateHeadingFoldExtensions, RestoreCollapsedHeadings } from './headingFold';
 
 /**
  * エディタ状態を組み立てるときの入力
@@ -56,13 +56,13 @@ type CreateEditorOptions = {
 	/** 復元する折りたたみ見出しの先頭オフセット。未指定時は折りたたまない */
 	collapsedHeadingFroms?: readonly number[];
 	/** 文書が変わったときに呼ぶ */
-	onDocChange: (view: EditorView) => void;
+	OnDocChange: (view: EditorView) => void;
 	/** 選択または文書が変わったときに呼ぶ */
-	onSelectionChange: (view: EditorView) => void;
+	OnSelectionChange: (view: EditorView) => void;
 	/** 見出しの折りたたみが変わったときに呼ぶ。未指定時は通知しない */
-	onFoldChange?: (view: EditorView) => void;
+	OnFoldChange?: (view: EditorView) => void;
 	/** 本文への貼り付けを横取りする。未指定時は既定の貼り付け。true を返すと既定処理を止める */
-	onPaste?: (event: ClipboardEvent, view: EditorView) => boolean;
+	OnPaste?: (event: ClipboardEvent, view: EditorView) => boolean;
 };
 
 /**
@@ -70,26 +70,26 @@ type CreateEditorOptions = {
  * @param options - 本文、設定、コールバック。collapsedHeadingFroms が未指定のときは折りたたまない
  * @returns 拡張と初期選択を載せた状態。折りたたみの復元後
  */
-export function createEditorState(options: CreateEditorOptions): EditorState {
+export function CreateEditorState(options: CreateEditorOptions): EditorState {
 	// 初期本文の文字数。選択の復元位置を文書内へ収める上限。空文書は 0
-	const docLength = options.text.length;
+	const DOC_LENGTH = options.text.length;
 	// 折りたたみを戻す前の状態。選択は文書長を超えない位置へ収めてから作る
-	const state     = EditorState.create({
+	const STATE      = EditorState.create({
 		// 開く本文。空文字の文書もそのまま渡す
 		doc: options.text,
 		// 復元する選択。未指定なら CodeMirror の既定。指定時は文書長へ収めた anchor と head
 		selection: options.selection
 			? {
 				// 選択の起点（文字）。文書長を超える保存値は末尾へ収める
-				anchor: clampNoteViewOffset(options.selection.anchor, docLength),
+				anchor: ClampNoteViewOffset(options.selection.anchor, DOC_LENGTH),
 				// キャレット位置（文字）。文書長を超える保存値は末尾へ収める
-				head: clampNoteViewOffset(options.selection.head, docLength)
+				head: ClampNoteViewOffset(options.selection.head, DOC_LENGTH)
 			}
 			: undefined,
 		// 行番号やキーマップを含む拡張。設定が有効なものだけ後段で足す
-		extensions: createEditorExtensions(options)
+		extensions: CreateEditorExtensions(options)
 	});
-	return restoreCollapsedHeadings(state, options.collapsedHeadingFroms ?? []);
+	return RestoreCollapsedHeadings(STATE, options.collapsedHeadingFroms ?? []);
 }
 
 /**
@@ -99,9 +99,9 @@ export function createEditorState(options: CreateEditorOptions): EditorState {
  * @param options - 新しい設定を含む生成オプション
  * @returns 拡張だけを差し替えた状態
  */
-export function reconfigureEditorState(state: EditorState, options: CreateEditorOptions): EditorState {
+export function ReconfigureEditorState(state: EditorState, options: CreateEditorOptions): EditorState {
 	return state.update({
-		effects: StateEffect.reconfigure.of(createEditorExtensions(options))
+		effects: StateEffect.reconfigure.of(CreateEditorExtensions(options))
 	}).state;
 }
 
@@ -110,7 +110,7 @@ export function reconfigureEditorState(state: EditorState, options: CreateEditor
  * 選択レイヤーを行背景より前へ出したあと、CM ライトテーマ既定の黒キャレットが漏れないようにする
  * @returns キャレット表示用テーマ。他のテーマより優先する
  */
-function createCaretVisibilityExtension(): Extension {
+function CreateCaretVisibilityExtension(): Extension {
 	return Prec.highest(
 		EditorView.theme({
 			'.cm-content': {
@@ -135,7 +135,7 @@ function createCaretVisibilityExtension(): Extension {
  * CM ライト基テーマの `&light .cm-gutters` が通常テーマより詳細度で勝つため、!important で上書きする
  * @returns ガター表示用テーマ。他のテーマより優先する
  */
-function createGutterThemeExtension(): Extension {
+function CreateGutterThemeExtension(): Extension {
 	return Prec.highest(
 		EditorView.theme({
 			'.cm-gutters': {
@@ -159,27 +159,28 @@ function createGutterThemeExtension(): Extension {
  * @param options - 拡張の材料。コールバックはリスナーと貼り付けハンドラが後から呼ぶ
  * @returns この順で合成する Extension
  */
-function createEditorExtensions(options: CreateEditorOptions): Extension[] {
-	const extensions: Extension[] = [
+function CreateEditorExtensions(options: CreateEditorOptions): Extension[] {
+	// エディタの拡張。この順で合成する
+	const EXTENSIONS: Extension[] = [
 		history(),
 		drawSelection({ cursorBlinkRate: 0 }),
-		createTripleClickSelectionExtension(),
-		createCaretVisibilityExtension(),
-		createGutterThemeExtension(),
-		createCaretBlinkExtension(),
+		CreateTripleClickSelectionExtension(),
+		CreateCaretVisibilityExtension(),
+		CreateGutterThemeExtension(),
+		CreateCaretBlinkExtension(),
 		highlightActiveLine(),
 		indentOnInput(),
-		...createMarkdownSyntaxHighlighting(),
-		createTmsMarkdownSupport({ addKeymap: false }),
-		...createHeadingFoldExtensions({ onFoldChange: options.onFoldChange }),
-		...createInlineCodeHighlightExtensions(),
+		...CreateMarkdownSyntaxHighlighting(),
+		CreateTmsMarkdownSupport({ addKeymap: false }),
+		...CreateHeadingFoldExtensions({ onFoldChange: options.OnFoldChange }),
+		...CreateInlineCodeHighlightExtensions(),
 		EditorState.tabSize.of(options.settings.tabSize),
-		...createLineWrapperExtensions(),
-		createTableMaxWidthExtension(),
-		createTableHeaderPinExtension(),
-		...createVerticalMotionExtensions(),
-		...createSearchExtensions(options.settings.search),
-		createOutlineScrollExtension(),
+		...CreateLineWrapperExtensions(),
+		CreateTableMaxWidthExtension(),
+		CreateTableHeaderPinExtension(),
+		...CreateVerticalMotionExtensions(),
+		...CreateSearchExtensions(options.settings.search),
+		CreateOutlineScrollExtension(),
 		EditorView.theme({
 			'&': {
 				height: '100%',
@@ -237,12 +238,12 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 		EditorView.updateListener.of((update) => {
 			// 文書が変わったときだけ本文変更を通知する。選択だけの更新では入らない
 			if (update.docChanged) {
-				options.onDocChange(update.view);
+				options.OnDocChange(update.view);
 			}
 
 			// 選択セットか文書変更のどちらかがあるとき通知する。両方無い更新では入らない
 			if (update.selectionSet || update.docChanged) {
-				options.onSelectionChange(update.view);
+				options.OnSelectionChange(update.view);
 			}
 
 			// 行の寸法か表示範囲のどちらかが変わったとき再計測する。両方無いときは頼まない
@@ -259,18 +260,18 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 				 * @param view - 貼り付け先のエディタ
 				 * @returns onPaste が処理したとき、その戻り値。任せたときは false
 				 */
-				paste(event, view) {
+				Paste(event, view) {
 					// onPaste が無いときは本文の横取りをせず、既定の貼り付けへ返す
-					if (!options.onPaste) {
+					if (!options.OnPaste) {
 						return false;
 					}
 
 					// 表や検索欄など本文以外か、読み取り専用なら既定へ返す。どちらか一方でも横取りしない
-					if (shouldSkipEditorPasteCapture(event) || view.state.readOnly) {
+					if (ShouldSkipEditorPasteCapture(event) || view.state.readOnly) {
 						return false;
 					}
 
-					return options.onPaste(event, view);
+					return options.OnPaste(event, view);
 				}
 			})
 		),
@@ -281,25 +282,25 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 				// Tab。リスト行を 1 段深くする
 				key: 'Tab',
 				// Shift 無しのとき。リスト以外はコマンド側が既定のインデントへ渡す
-				run: indentListItem,
+				run: INDENT_LIST_ITEM,
 				// Shift+Tab。リスト行を 1 段浅くする
-				shift: dedentListItem
+				shift: DEDENT_LIST_ITEM
 			},
 			// Enter でリストの次項目を続ける割り当て。リストでなければ後続の改行に渡す
 			{
 				// Enter。リスト行なら次の項目を続ける
 				key: 'Enter',
 				// リストでなければ false を返し、後続の改行に任せる
-				run: continueListMarkup
+				run: CONTINUE_LIST_MARKUP
 			},
 			// 文書末尾への移動と選択。ブラウザの既定移動は止める
 			{
 				// Mod+End。文書末尾へ、表示が安定するまで移動する
 				key: 'Mod-End',
 				// Shift 無し。末尾へキャレットを移す
-				run: cursorStableDocEnd,
+				run: CURSOR_STABLE_DOC_END,
 				// Shift あり。末尾まで選択を広げる
-				shift: selectStableDocEnd,
+				shift: SELECT_STABLE_DOC_END,
 				// ブラウザの既定の末尾移動を止める。止めないと、安定待ちの前に別の移動が入る
 				preventDefault: true
 			},
@@ -308,34 +309,34 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 				// 設定のチェックボックス切替。`+` は CodeMirror の区切り `-` に直す。空文字ならこのキーは一致しない
 				key: options.settings.keybindings.toggleCheckbox.replaceAll('+', '-'),
 				// キャレット位置のタスクを切り替える
-				run: toggleCheckboxCommand
+				run: TOGGLE_CHECKBOX_COMMAND
 			},
 			// 表示上 1 行上への移動と選択。表の中ではセル移動に渡す
 			{
 				// 上矢印。表示上の 1 行上へ、表の中ならセル移動に渡す
 				key: 'ArrowUp',
 				// Shift 無し。キャレットを上へ移す
-				run: cursorStableLineUp,
+				run: CURSOR_STABLE_LINE_UP,
 				// Shift あり。選択を上へ広げる
-				shift: selectStableLineUp
+				shift: SELECT_STABLE_LINE_UP
 			},
 			// 表示上 1 行下への移動と選択。表の中ではセル移動に渡す
 			{
 				// 下矢印。表示上の 1 行下へ、表の中ならセル移動に渡す
 				key: 'ArrowDown',
 				// Shift 無し。キャレットを下へ移す
-				run: cursorStableLineDown,
+				run: CURSOR_STABLE_LINE_DOWN,
 				// Shift あり。選択を下へ広げる
-				shift: selectStableLineDown
+				shift: SELECT_STABLE_LINE_DOWN
 			},
 			// Ctrl+P で 1 行上へ移動または選択する割り当て。印刷は止める
 			{
 				// Ctrl+P。上矢印と同じ論理行移動。ブラウザの印刷とは別
 				key: 'Ctrl-p',
 				// Shift 無し。キャレットを上へ移す
-				run: cursorStableLineUp,
+				run: CURSOR_STABLE_LINE_UP,
 				// Shift あり。選択を上へ広げる
-				shift: selectStableLineUp,
+				shift: SELECT_STABLE_LINE_UP,
 				// ブラウザの印刷を止める。止めないと、キャレット移動と印刷が両方走る
 				preventDefault: true
 			},
@@ -344,9 +345,9 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 				// Ctrl+N。下矢印と同じ論理行移動。ブラウザの新規ウィンドウとは別
 				key: 'Ctrl-n',
 				// Shift 無し。キャレットを下へ移す
-				run: cursorStableLineDown,
+				run: CURSOR_STABLE_LINE_DOWN,
 				// Shift あり。選択を下へ広げる
-				shift: selectStableLineDown,
+				shift: SELECT_STABLE_LINE_DOWN,
 				// ブラウザの新規ウィンドウを止める。止めないと、キャレット移動とウィンドウ作成が両方走る
 				preventDefault: true
 			},
@@ -361,16 +362,16 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 
 	// 行番号を出す設定のときだけガターを足す。切っているときは番号列を作らない
 	if (options.settings.showLineNumbers) {
-		extensions.push(lineNumbers());
+		EXTENSIONS.push(lineNumbers());
 	}
 
 	// 改行種別を表示する設定のときだけマーカー拡張を足す。種別配列が無いときは空として渡す
 	if (options.settings.showEolMarkers) {
-		extensions.push(...createEolMarkerExtensions(options.lineEols ?? []));
+		EXTENSIONS.push(...CreateEolMarkerExtensions(options.lineEols ?? []));
 	}
 
-	extensions.push(
-		...createLivePreviewExtensions(
+	EXTENSIONS.push(
+		...CreateLivePreviewExtensions(
 			options.viewMode,
 			{
 				// 開いているノートのパス。未指定は null で、相対画像を解決しない
@@ -380,22 +381,22 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
 			},
 			options.customDecorations ?? [],
 			// 番号付きリストの採番ルール。欠けた階層や未知の値は既定で埋める
-			resolveListNumbering(options.settings.listNumbering)
+			ResolveListNumbering(options.settings.listNumbering)
 		),
-		...createListHangingIndentExtensions()
+		...CreateListHangingIndentExtensions()
 	);
 
 	// 折り返す設定のときだけ行折り返しを足す。切っているときは水平スクロールのまま
 	if (options.settings.wordWrap) {
-		extensions.push(EditorView.lineWrapping);
+		EXTENSIONS.push(EditorView.lineWrapping);
 	}
 
 	// 読み取り専用が指定されたときだけ編集を禁止する。未指定は編集できる
 	if (options.readOnly) {
-		extensions.push(EditorState.readOnly.of(true));
+		EXTENSIONS.push(EditorState.readOnly.of(true));
 	}
 
-	return extensions;
+	return EXTENSIONS;
 }
 
 /**
@@ -405,7 +406,7 @@ function createEditorExtensions(options: CreateEditorOptions): Extension[] {
  * @param dispatch - トランザクションの適用先。未指定時は CodeMirror の既定
  * @returns マウントしたビュー
  */
-export function mountEditorView(parent: HTMLElement, state: EditorState, dispatch?: (transaction: Transaction, view: EditorView) => void): EditorView {
+export function MountEditorView(parent: HTMLElement, state: EditorState, dispatch?: (transaction: Transaction, view: EditorView) => void): EditorView {
 	// 親要素へマウントするビュー。状態と親は必須で、dispatch は未指定なら undefined のまま既定になる
 	return new EditorView({
 		// 表示する状態。拡張と本文はここに載っている
@@ -423,7 +424,7 @@ export function mountEditorView(parent: HTMLElement, state: EditorState, dispatc
  * @param view - 置き換えるエディタ
  * @param text - 新しい全文。空文字なら文書を空にする
  */
-export function replaceEditorText(view: EditorView, text: string): void {
+export function ReplaceEditorText(view: EditorView, text: string): void {
 	// 全文を一括で置き換える変更。選択の置き場所は CodeMirror の置換に任せる
 	view.dispatch({
 		// 文書全体を insert で置き換える範囲

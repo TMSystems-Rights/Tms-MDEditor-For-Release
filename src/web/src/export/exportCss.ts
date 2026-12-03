@@ -85,7 +85,7 @@ export const EXPORT_PREVIEW_CSS = `
 	color: var(--tms-mde-color-text);
 	font-family: var(--tms-mde-font-family);
 }
-/* 本文はブラウザの表示領域へ追従し、固定幅で表を押しつぶさない。 */
+/* 本文はブラウザの表示領域へ追従し、固定幅で表を押しつぶさない */
 .tms-mde-export {
 	box-sizing: border-box;
 	width: 100%;
@@ -194,7 +194,7 @@ export const EXPORT_PREVIEW_CSS = `
 .tms-mde-export .cm-md-syntax-type { color: var(--tms-mde-color-syntax-type); }
 .tms-mde-export .cm-md-syntax-property { color: var(--tms-mde-color-syntax-property); }
 .tms-mde-export .cm-md-syntax-invalid { color: var(--tms-mde-color-syntax-invalid); }
-/* 保存済みの列幅を保ち、表示領域を超えた分はラッパー内で横スクロールする。 */
+/* 保存済みの列幅を保ち、表示領域を超えた分はラッパー内で横スクロールする */
 .tms-mde-export .cm-md-table-wrap, .tms-mde-export .cm-md-html-table-wrap {
 	display: block;
 	width: max-content;

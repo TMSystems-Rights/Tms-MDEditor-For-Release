@@ -31,10 +31,10 @@ export type OutlineResizeSide = 'left' | 'right';
  * @param side - アウトラインの配置。左端起点か右端起点かを決める
  * @returns 下限と本文の最低幅を満たすアウトライン幅。単位は CSS ピクセル
  */
-export function calculateOutlineWidth(pointerClientX: number, containerLeft: number, containerWidth: number, side: OutlineResizeSide): number {
+export function CalculateOutlineWidth(pointerClientX: number, containerLeft: number, containerWidth: number, side: OutlineResizeSide): number {
 	// 左配置はポインターまでの幅、右配置は右端からポインターまでの幅。単位は CSS ピクセル
-	const rawWidth = side === 'left' ? pointerClientX - containerLeft : containerLeft + containerWidth - pointerClientX;
-	return clampOutlineWidth(rawWidth, containerWidth);
+	const RAW_WIDTH = side === 'left' ? pointerClientX - containerLeft : containerLeft + containerWidth - pointerClientX;
+	return ClampOutlineWidth(RAW_WIDTH, containerWidth);
 }
 
 /**
@@ -44,8 +44,8 @@ export function calculateOutlineWidth(pointerClientX: number, containerLeft: num
  * @param containerWidth - ワークスペース幅。単位は CSS ピクセル
  * @returns 整数に丸めた幅。単位は CSS ピクセル
  */
-export function clampOutlineWidth(width: number, containerWidth: number): number {
+export function ClampOutlineWidth(width: number, containerWidth: number): number {
 	// 本文の最低幅を残した上限。容器が狭くても下限より小さくしない。単位は CSS ピクセル
-	const maxWidth = Math.max(MIN_OUTLINE_WIDTH, Math.floor(containerWidth - MIN_EDITOR_WIDTH));
-	return Math.round(Math.min(maxWidth, Math.max(MIN_OUTLINE_WIDTH, width)));
+	const MAX_WIDTH = Math.max(MIN_OUTLINE_WIDTH, Math.floor(containerWidth - MIN_EDITOR_WIDTH));
+	return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_OUTLINE_WIDTH, width)));
 }

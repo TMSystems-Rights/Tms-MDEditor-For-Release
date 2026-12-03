@@ -8,8 +8,8 @@ import { Decoration, WidgetType, type EditorView } from '@codemirror/view';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { Mounted, RenderOptions } from 'pele';
-import { BRIDGE_METHOD, invokeBridge } from '../bridge';
-import { parseFencedCodeHeader } from './fencedCodeHeaderLabel';
+import { BRIDGE_METHOD, InvokeBridge } from '../bridge';
+import { ParseFencedCodeHeader } from './fencedCodeHeaderLabel';
 import type { DecorationEntry } from './inlineDecorations';
 
 // ----------------------------------------------
@@ -42,7 +42,7 @@ let peleLoader: Promise<PeleModule> | null = null;
 let exportRenderSeq = 0;
 
 /** ウィジェットの枠から、その中で動いている Pele の mount。destroy で監視を止める */
-const mountedByWrap = new WeakMap<HTMLElement, Mounted>();
+const MOUNTED_BY_WRAP = new WeakMap<HTMLElement, Mounted>();
 
 /**
  * Mermaid を SVG にした結果
@@ -79,7 +79,7 @@ export type MermaidRenderFont = {
  * @returns 読み込んだ Pele
  * @throws {Error} チャンクを読めない。呼び出し側で図のエラー表示にする
  */
-function loadPele(): Promise<PeleModule> {
+function LoadPele(): Promise<PeleModule> {
 	// まだ読み始めていないときだけ import を始める
 	if (!peleLoader) {
 		peleLoader = import('pele').catch((error: unknown) => {
@@ -96,7 +96,7 @@ function loadPele(): Promise<PeleModule> {
  * @param error - Pele が投げた例外。PeleError は位置付きのメッセージを持つ
  * @returns 失敗理由。メッセージが無いときは固定文
  */
-function describeMermaidError(error: unknown): string {
+function DescribeMermaidError(error: unknown): string {
 	return error instanceof Error && error.message ? error.message : 'Mermaid の図を描画できませんでした';
 }
 
@@ -106,8 +106,8 @@ function describeMermaidError(error: unknown): string {
  * @param info - CodeInfo 文字列
  * @returns 先頭の言語名が、大文字小文字を区別せず mermaid なら true
  */
-export function isMermaidCodeInfo(info: string): boolean {
-	return parseFencedCodeHeader(info).language.toLowerCase() === 'mermaid';
+export function IsMermaidCodeInfo(info: string): boolean {
+	return ParseFencedCodeHeader(info).language.toLowerCase() === 'mermaid';
 }
 
 /**
@@ -116,7 +116,7 @@ export function isMermaidCodeInfo(info: string): boolean {
  * @param node - FencedCode
  * @returns 前後の空白を除いた CodeInfo。無ければ空文字
  */
-export function extractFencedCodeInfo(state: EditorState, node: SyntaxNode): string {
+export function ExtractFencedCodeInfo(state: EditorState, node: SyntaxNode): string {
 	for (let child = node.firstChild; child; child = child.nextSibling) {
 		// 言語名ノードだけトリムして返す
 		if (child.name === 'CodeInfo') {
@@ -133,7 +133,7 @@ export function extractFencedCodeInfo(state: EditorState, node: SyntaxNode): str
  * @param node - FencedCode
  * @returns フェンス記号を含まない本文。トリムしない。無ければ空文字
  */
-export function extractFencedCodeText(state: EditorState, node: SyntaxNode): string {
+export function ExtractFencedCodeText(state: EditorState, node: SyntaxNode): string {
 	for (let child = node.firstChild; child; child = child.nextSibling) {
 		// 本文ノードだけ、トリムせずに返す
 		if (child.name === 'CodeText') {
@@ -150,8 +150,8 @@ export function extractFencedCodeText(state: EditorState, node: SyntaxNode): str
  * @param node - FencedCode
  * @returns タイトル。指定が無いときや値が空のときは空文字
  */
-export function extractMermaidTitle(state: EditorState, node: SyntaxNode): string {
-	return parseFencedCodeHeader(extractFencedCodeInfo(state, node)).title;
+export function ExtractMermaidTitle(state: EditorState, node: SyntaxNode): string {
+	return ParseFencedCodeHeader(ExtractFencedCodeInfo(state, node)).title;
 }
 
 /**
@@ -160,8 +160,8 @@ export function extractMermaidTitle(state: EditorState, node: SyntaxNode): strin
  * @param node - FencedCode
  * @returns 言語名が mermaid のフェンスなら true
  */
-export function isMermaidFencedCode(state: EditorState, node: SyntaxNode): boolean {
-	return isMermaidCodeInfo(extractFencedCodeInfo(state, node));
+export function IsMermaidFencedCode(state: EditorState, node: SyntaxNode): boolean {
+	return IsMermaidCodeInfo(ExtractFencedCodeInfo(state, node));
 }
 
 /**
@@ -169,7 +169,7 @@ export function isMermaidFencedCode(state: EditorState, node: SyntaxNode): boole
  * リンクは外部ブラウザで開ける http(s) だけを残し、その他のスキームは Pele が落とす
  * @returns Pele の RenderOptions。呼び出し側でフォントや id 接頭辞を足す
  */
-export function buildMermaidRenderOptions(): RenderOptions {
+export function BuildMermaidRenderOptions(): RenderOptions {
 	// プレビューと書き出しの共通設定
 	return {
 		// 図のリンク。外部ブラウザで開けるスキームだけ
@@ -184,11 +184,11 @@ export function buildMermaidRenderOptions(): RenderOptions {
  * @param font - ラベルのフォントと大きさ。書き出し先の CSS と同じ値を渡す
  * @returns 成功時は SVG、空や構文エラーのときは理由
  */
-export async function renderMermaidSource(source: string, font: MermaidRenderFont = {}): Promise<MermaidRenderResult> {
+export async function RenderMermaidSource(source: string, font: MermaidRenderFont = {}): Promise<MermaidRenderResult> {
 	// 前後空白を除いたソース。空なら描画しない
-	const trimmed = source.trim();
+	const TRIMMED = source.trim();
 	// 空のブロックは図にできないので、理由だけ返す
-	if (!trimmed) {
+	if (!TRIMMED) {
 		// 空ソースの失敗
 		return {
 			// 描画失敗
@@ -200,11 +200,11 @@ export async function renderMermaidSource(source: string, font: MermaidRenderFon
 
 	try {
 		// 遅延ロードした Pele。読み込みの失敗は catch へ落ちる
-		const pele       = await loadPele();
+		const PELE       = await LoadPele();
 		exportRenderSeq += 1;
 		// 描画結果。構文エラーは PeleError として catch へ落ちる
-		const result     = pele.render(trimmed, {
-			...buildMermaidRenderOptions(),
+		const RESULT     = PELE.render(TRIMMED, {
+			...BuildMermaidRenderOptions(),
 			// SVG 内の id の接頭辞。英数字とハイフンだけ
 			idPrefix: `tms-mde-mermaid-${exportRenderSeq}`,
 			// ラベルのフォント。未指定なら Pele の既定
@@ -217,7 +217,7 @@ export async function renderMermaidSource(source: string, font: MermaidRenderFon
 			// 描画成功
 			ok: true,
 			// 埋め込む SVG
-			svg: result.svg
+			svg: RESULT.svg
 		};
 	} catch (error) {
 		// 構文エラーや読み込み失敗の理由
@@ -225,7 +225,7 @@ export async function renderMermaidSource(source: string, font: MermaidRenderFon
 			// 描画失敗
 			ok: false,
 			// 例外のメッセージ。無ければ固定文
-			error: describeMermaidError(error)
+			error: DescribeMermaidError(error)
 		};
 	}
 }
@@ -235,10 +235,10 @@ export async function renderMermaidSource(source: string, font: MermaidRenderFon
  * @param element - 文書に繋がった要素
  * @returns 計算済みの font-size（px）。読めないときは 16
  */
-function readFontSize(element: HTMLElement): number {
+function ReadFontSize(element: HTMLElement): number {
 	// 計算済みの font-size。px 表記
-	const parsed = Number.parseFloat(getComputedStyle(element).fontSize);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MERMAID_FONT_SIZE;
+	const PARSED = Number.parseFloat(getComputedStyle(element).fontSize);
+	return Number.isFinite(PARSED) && PARSED > 0 ? PARSED : DEFAULT_MERMAID_FONT_SIZE;
 }
 
 /**
@@ -246,21 +246,21 @@ function readFontSize(element: HTMLElement): number {
  * WebView 内での遷移は、どのリンクでも起こさない
  * @param event - 図の枠で受けたクリック
  */
-function handleDiagramLinkClick(event: MouseEvent): void {
+function HandleDiagramLinkClick(event: MouseEvent): void {
 	// クリックされたリンク。リンクの外なら null
-	const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+	const ANCHOR = event.target instanceof Element ? event.target.closest('a') : null;
 	// リンク以外のクリックは、拡大縮小の操作なので Pele に任せる
-	if (!anchor) {
+	if (!ANCHOR) {
 		return;
 	}
 
 	event.preventDefault();
 	event.stopPropagation();
 	// リンク先。SVG の a は href 属性か xlink:href を持つ
-	const href = anchor.getAttribute('href') ?? anchor.getAttribute('xlink:href') ?? '';
+	const HREF = ANCHOR.getAttribute('href') ?? ANCHOR.getAttribute('xlink:href') ?? '';
 	// http(s) の絶対 URL だけを外部ブラウザで開く。相対パスやその他は開かない
-	if (/^https?:\/\//i.test(href)) {
-		void invokeBridge(BRIDGE_METHOD.shellOpenExternal, { url: href });
+	if (/^https?:\/\//i.test(HREF)) {
+		void InvokeBridge(BRIDGE_METHOD.shellOpenExternal, { url: HREF });
 	}
 }
 
@@ -274,9 +274,9 @@ function handleDiagramLinkClick(event: MouseEvent): void {
  */
 export class MermaidWidget extends WidgetType {
 	/** 描く Mermaid ソース。生成後は変えない */
-	readonly source: string;
+	readonly SOURCE: string;
 	/** 図の上に出すタイトル。開始フェンスの `title:` の値。空文字のときは見出しを出さない */
-	readonly title: string;
+	readonly TITLE: string;
 
 	/**
 	 * 描くソースを持ったウィジェットを作る。描画は toDOM まで遅らせる
@@ -285,8 +285,8 @@ export class MermaidWidget extends WidgetType {
 	 */
 	constructor(source: string, title: string = '') {
 		super();
-		this.source = source;
-		this.title  = title;
+		this.SOURCE = source;
+		this.TITLE  = title;
 	}
 
 	/**
@@ -295,7 +295,7 @@ export class MermaidWidget extends WidgetType {
 	 * @returns ソースとタイトルがともに同じ Mermaid ウィジェットなら true
 	 */
 	eq(other: WidgetType): boolean {
-		return other instanceof MermaidWidget && other.source === this.source && other.title === this.title;
+		return other instanceof MermaidWidget && other.SOURCE === this.SOURCE && other.TITLE === this.TITLE;
 	}
 
 	/**
@@ -306,64 +306,64 @@ export class MermaidWidget extends WidgetType {
 	 */
 	toDOM(view: EditorView): HTMLElement {
 		// 図と状態表示を入れる枠。まだ文書へは繋がっていない
-		const wrap     = document.createElement('div');
-		wrap.className = 'cm-md-mermaid-wrap';
-		wrap.setAttribute('contenteditable', 'false');
+		const WRAP     = document.createElement('div');
+		WRAP.className = 'cm-md-mermaid-wrap';
+		WRAP.setAttribute('contenteditable', 'false');
 
 		// タイトルが指定されたときだけ、図の上に見出しを置く。コードブロックの開始フェンス行と同じ見た目
-		if (this.title) {
+		if (this.TITLE) {
 			// 図の見出し。タイトルの文字だけを入れる
-			const titleElement       = document.createElement('div');
-			titleElement.className   = 'cm-md-mermaid-title';
-			titleElement.textContent = this.title;
-			wrap.appendChild(titleElement);
+			const TITLE_ELEMENT       = document.createElement('div');
+			TITLE_ELEMENT.className   = 'cm-md-mermaid-title';
+			TITLE_ELEMENT.textContent = this.TITLE;
+			WRAP.appendChild(TITLE_ELEMENT);
 		}
 
 		// 状態表示と図を入れる場所。見出しは置き換えない
-		const body     = document.createElement('div');
-		body.className = 'cm-md-mermaid-body';
-		wrap.appendChild(body);
+		const BODY     = document.createElement('div');
+		BODY.className = 'cm-md-mermaid-body';
+		WRAP.appendChild(BODY);
 
 		// 読み込み中の表示。描画が始まると置き換える
-		const status       = document.createElement('div');
-		status.className   = 'cm-md-mermaid-status';
-		status.textContent = 'Mermaid を読み込み中…';
-		body.appendChild(status);
+		const STATUS       = document.createElement('div');
+		STATUS.className   = 'cm-md-mermaid-status';
+		STATUS.textContent = 'Mermaid を読み込み中…';
+		BODY.appendChild(STATUS);
 
 		// 図の中のリンクを WebView で開かせず、http(s) だけ外部ブラウザへ渡す
-		wrap.addEventListener('click', handleDiagramLinkClick);
+		WRAP.addEventListener('click', HandleDiagramLinkClick);
 
 		// 前後空白を除いたソース。描画のたびに変えない
-		const source = this.source.trim();
+		const SOURCE = this.SOURCE.trim();
 
 		void (async () => {
 			try {
 				// Pele は枠の幅を測って描くので、文書へ繋がるまで最大 12 フレーム待つ
-				for (let attempt = 0; attempt < 12 && !wrap.isConnected; attempt += 1) {
+				for (let attempt = 0; attempt < 12 && !WRAP.isConnected; attempt += 1) {
 					await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 				}
 
 				// 枠が文書へ繋がらないままなら描画しない。破棄済みの枠もここで止まる
-				if (!wrap.isConnected) {
+				if (!WRAP.isConnected) {
 					return;
 				}
 
 				// 遅延ロードした Pele。読み込みの失敗は catch へ落ちる
-				const pele = await loadPele();
+				const PELE = await LoadPele();
 				// 読み込みのあいだに枠が外れたときは描かない
-				if (!wrap.isConnected) {
+				if (!WRAP.isConnected) {
 					return;
 				}
 
 				// Pele が描く先。中身は Pele が SVG とボタンで置き換える
-				const host     = document.createElement('div');
-				host.className = 'cm-md-mermaid';
-				body.replaceChildren(host);
+				const HOST     = document.createElement('div');
+				HOST.className = 'cm-md-mermaid';
+				BODY.replaceChildren(HOST);
 				// 図の描画と、幅とフォントの変化への追従。構文エラーは host の中へ Pele が出す
-				const mounted = pele.mount(host, source, {
-					...buildMermaidRenderOptions(),
+				const MOUNTED = PELE.mount(HOST, SOURCE, {
+					...BuildMermaidRenderOptions(),
 					// ラベルの大きさ（px）。エディタの文字の大きさに合わせる
-					fontSize: readFontSize(host),
+					fontSize: ReadFontSize(HOST),
 					// 縮んだ図だけ拡大縮小を有効にする。ボタンの名前は日本語
 					zoom: {
 						// ボタンの読み上げ名と説明
@@ -378,24 +378,24 @@ export class MermaidWidget extends WidgetType {
 					 */
 					onError: () => view.requestMeasure()
 				});
-				mountedByWrap.set(wrap, mounted);
+				MOUNTED_BY_WRAP.set(WRAP, MOUNTED);
 				view.requestMeasure();
 			} catch (error) {
 				// 枠が外れていればエラー表示も出さない
-				if (!wrap.isConnected) {
+				if (!WRAP.isConnected) {
 					return;
 				}
 
 				// Pele を読み込めなかった理由。図の代わりに枠へ入れる
-				const errorElement       = document.createElement('div');
-				errorElement.className   = 'cm-md-mermaid-error';
-				errorElement.textContent = describeMermaidError(error);
-				body.replaceChildren(errorElement);
+				const ERROR_ELEMENT       = document.createElement('div');
+				ERROR_ELEMENT.className   = 'cm-md-mermaid-error';
+				ERROR_ELEMENT.textContent = DescribeMermaidError(error);
+				BODY.replaceChildren(ERROR_ELEMENT);
 				view.requestMeasure();
 			}
 		})();
 
-		return wrap;
+		return WRAP;
 	}
 
 	/**
@@ -404,9 +404,9 @@ export class MermaidWidget extends WidgetType {
 	 * @param dom - toDOM が返した枠
 	 */
 	destroy(dom: HTMLElement): void {
-		mountedByWrap.get(dom)?.destroy();
-		mountedByWrap.delete(dom);
-		dom.removeEventListener('click', handleDiagramLinkClick);
+		MOUNTED_BY_WRAP.get(dom)?.destroy();
+		MOUNTED_BY_WRAP.delete(dom);
+		dom.removeEventListener('click', HandleDiagramLinkClick);
 	}
 
 	/**
@@ -415,8 +415,8 @@ export class MermaidWidget extends WidgetType {
 	 */
 	get estimatedHeight(): number {
 		// ソースの行数。高さの見積もりに使う
-		const lines = this.source.split(/\r\n|\r|\n/).length;
-		return Math.max(160, Math.min(640, lines * 22 + 64));
+		const LINES = this.SOURCE.split(/\r\n|\r|\n/).length;
+		return Math.max(160, Math.min(640, LINES * 22 + 64));
 	}
 
 	/**
@@ -437,7 +437,7 @@ export class MermaidWidget extends WidgetType {
  * @param source - 図のソース。フェンス記号を含まない
  * @param title - 図の上に出すタイトル。省略時は見出しを出さない
  */
-export function pushMermaidReplace(entries: DecorationEntry[], from: number, to: number, source: string, title: string = ''): void {
+export function PushMermaidReplace(entries: DecorationEntry[], from: number, to: number, source: string, title: string = ''): void {
 	// 空範囲は置換しない
 	if (from >= to) {
 		return;

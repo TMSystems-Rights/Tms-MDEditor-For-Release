@@ -6,10 +6,10 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { createTmsMarkdownSupport } from '../editor/createTmsMarkdown';
-import { collectCustomDecorationEntries, collectCustomDecorationRangesFromText, compileCustomDecorationRules, createCustomDecorationsExtensions, isSafeCssClassName } from './customDecorations';
-import { collectSourceLineNumbers } from './cursorLine';
-import { viewModeField } from './livePreviewPlugin';
+import { CreateTmsMarkdownSupport } from '../editor/createTmsMarkdown';
+import { CollectCustomDecorationEntries, CollectCustomDecorationRangesFromText, CompileCustomDecorationRules, CreateCustomDecorationsExtensions, IsSafeCssClassName } from './customDecorations';
+import { CollectSourceLineNumbers } from './cursorLine';
+import { VIEW_MODE_FIELD } from './livePreviewPlugin';
 
 /**
  * カスタム装飾ルールを載せたテスト用状態を作る
@@ -17,11 +17,11 @@ import { viewModeField } from './livePreviewPlugin';
  * @param options - カーソルと初期ルール。省略時は先頭カーソルでルール無し
  * @returns 表示モードと装飾ルールを持つ状態
  */
-function createState(
+function CreateState(
 	doc: string,
 	options: {
 		cursor?: number;
-		rules?: ReturnType<typeof compileCustomDecorationRules>['rules'];
+		rules?: ReturnType<typeof CompileCustomDecorationRules>['rules'];
 	} = {}
 ): EditorState {
 	return EditorState.create({
@@ -31,23 +31,23 @@ function createState(
 		selection: EditorSelection.cursor(options.cursor ?? 0),
 		// ライブプレビューと、渡された装飾ルール
 		// ライブプレビュー固定と、省略時は空の装飾ルール
-		extensions: [createTmsMarkdownSupport(), viewModeField.init(() => 'live-preview'), ...createCustomDecorationsExtensions(options.rules ?? [])]
+		extensions: [CreateTmsMarkdownSupport(), VIEW_MODE_FIELD.init(() => 'live-preview'), ...CreateCustomDecorationsExtensions(options.rules ?? [])]
 	});
 }
 
 describe('customDecorations', () => {
 	it('isSafeCssClassName は安全なクラス名のみ許可する', () => {
-		expect(isSafeCssClassName('tms-underline')).toBe(true);
-		expect(isSafeCssClassName('_foo')).toBe(true);
-		expect(isSafeCssClassName('a1')).toBe(true);
-		expect(isSafeCssClassName('1bad')).toBe(false);
-		expect(isSafeCssClassName('has space')).toBe(false);
-		expect(isSafeCssClassName('a;alert(1)')).toBe(false);
+		expect(IsSafeCssClassName('tms-underline')).toBe(true);
+		expect(IsSafeCssClassName('_foo')).toBe(true);
+		expect(IsSafeCssClassName('a1')).toBe(true);
+		expect(IsSafeCssClassName('1bad')).toBe(false);
+		expect(IsSafeCssClassName('has space')).toBe(false);
+		expect(IsSafeCssClassName('a;alert(1)')).toBe(false);
 	});
 
 	it('不正な正規表現・cssClass は invalidNames に入りルールから除外する', () => {
 		// 正しいルールだけ残し、不正と無効は名前で返す
-		const result = compileCustomDecorationRules([
+		const RESULT = CompileCustomDecorationRules([
 			{
 				// 残すルールの名前
 				name: 'ok',
@@ -86,13 +86,13 @@ describe('customDecorations', () => {
 			}
 		]);
 
-		expect(result.rules.map((rule) => rule.name)).toEqual(['ok']);
-		expect(result.invalidNames).toEqual(['bad-regex', 'bad-class']);
+		expect(RESULT.rules.map((rule) => rule.name)).toEqual(['ok']);
+		expect(RESULT.invalidNames).toEqual(['bad-regex', 'bad-class']);
 	});
 
 	it('テキスト座標でキャプチャと区切りを返す', () => {
 		// このケースで使うコンパイル済みルール。不正なら空
-		const { rules } = compileCustomDecorationRules([
+		const { rules: RULES } = CompileCustomDecorationRules([
 			{
 				// 下線ルールの名前
 				name: '下線',
@@ -105,10 +105,10 @@ describe('customDecorations', () => {
 			}
 		]);
 		// 基準 10 からの範囲。区切りとキャプチャの両方
-		const ranges    = collectCustomDecorationRangesFromText('前 _v中_v 後', rules, 10);
-		expect(ranges).toHaveLength(1);
+		const RANGES           = CollectCustomDecorationRangesFromText('前 _v中_v 後', RULES, 10);
+		expect(RANGES).toHaveLength(1);
 		// 基準 10 を足した座標と、隠すかどうか
-		expect(ranges[0]).toMatchObject({
+		expect(RANGES[0]).toMatchObject({
 			// 区切りを含む開始
 			fullFrom: 12,
 			// キャプチャの開始
@@ -126,7 +126,7 @@ describe('customDecorations', () => {
 
 	it('下線ルールでキャプチャ部分へ mark、デリミタを hide する', () => {
 		// このケースで使うコンパイル済みルール。不正なら空
-		const { rules } = compileCustomDecorationRules([
+		const { rules: RULES } = CompileCustomDecorationRules([
 			{
 				// 下線ルールの名前
 				name: '下線',
@@ -139,29 +139,29 @@ describe('customDecorations', () => {
 			}
 		]);
 		// カーソルは 1 行目。対象は 2 行目（プレビュー行）
-		const state     = createState('cursor here\nhello _v装飾サンプル文字列_v end', {
+		const STATE            = CreateState('cursor here\nhello _v装飾サンプル文字列_v end', {
 			// 先頭カーソル。その行はソース表示で装飾しない
 			cursor: 0,
 			// このケースの装飾ルール
-			rules
+			rules: RULES
 		});
 		// プレビュー行の装飾。カーソル行は含まない
-		const entries   = collectCustomDecorationEntries(state, collectSourceLineNumbers(state), rules);
+		const ENTRIES          = CollectCustomDecorationEntries(STATE, CollectSourceLineNumbers(STATE), RULES);
 
 		// 下線クラスの mark。区切りは含まない
-		const marks = entries.filter((entry) => entry.decoration.spec.class === 'tms-underline');
-		expect(marks).toHaveLength(1);
-		expect(state.doc.sliceString(marks[0]!.from, marks[0]!.to)).toBe('装飾サンプル文字列');
+		const MARKS = ENTRIES.filter((entry) => entry.decoration.spec.class === 'tms-underline');
+		expect(MARKS).toHaveLength(1);
+		expect(STATE.doc.sliceString(MARKS[0]!.from, MARKS[0]!.to)).toBe('装飾サンプル文字列');
 
 		// クラスを付けず隠す範囲。空の範囲は含めない
-		const hidden = entries.filter((entry) => entry.decoration.spec.class === undefined && entry.to > entry.from);
-		expect(hidden.length).toBeGreaterThanOrEqual(2);
-		expect(hidden.filter((entry) => state.doc.sliceString(entry.from, entry.to) === '_v')).toHaveLength(2);
+		const HIDDEN = ENTRIES.filter((entry) => entry.decoration.spec.class === undefined && entry.to > entry.from);
+		expect(HIDDEN.length).toBeGreaterThanOrEqual(2);
+		expect(HIDDEN.filter((entry) => STATE.doc.sliceString(entry.from, entry.to) === '_v')).toHaveLength(2);
 	});
 
 	it('_v 区切りの対象が同一行に複数あっても個別に装飾する', () => {
 		// このケースで使うコンパイル済みルール。不正なら空
-		const { rules } = compileCustomDecorationRules([
+		const { rules: RULES } = CompileCustomDecorationRules([
 			{
 				// 下線ルールの名前
 				name: '下線',
@@ -174,27 +174,27 @@ describe('customDecorations', () => {
 			}
 		]);
 		// 先頭カーソル。同じ行の 2 箇所はプレビュー
-		const state     = createState('cursor here\n_v下線aa_v と _v下線bb_v', {
+		const STATE            = CreateState('cursor here\n_v下線aa_v と _v下線bb_v', {
 			// 先頭カーソル。その行はソース表示で装飾しない
 			cursor: 0,
 			// このケースの装飾ルール
-			rules
+			rules: RULES
 		});
 		// 同じ行の 2 箇所の装飾
-		const entries   = collectCustomDecorationEntries(state, collectSourceLineNumbers(state), rules);
+		const ENTRIES          = CollectCustomDecorationEntries(STATE, CollectSourceLineNumbers(STATE), RULES);
 
 		// 下線クラスの mark。2 件に分かれる
-		const marks = entries.filter((entry) => entry.decoration.spec.class === 'tms-underline');
-		expect(marks.map((entry) => state.doc.sliceString(entry.from, entry.to))).toEqual(['下線aa', '下線bb']);
+		const MARKS = ENTRIES.filter((entry) => entry.decoration.spec.class === 'tms-underline');
+		expect(MARKS.map((entry) => STATE.doc.sliceString(entry.from, entry.to))).toEqual(['下線aa', '下線bb']);
 
 		// クラスを付けず隠す範囲。区切り 4 つ
-		const hidden = entries.filter((entry) => entry.decoration.spec.class === undefined && entry.to > entry.from);
-		expect(hidden.filter((entry) => state.doc.sliceString(entry.from, entry.to) === '_v')).toHaveLength(4);
+		const HIDDEN = ENTRIES.filter((entry) => entry.decoration.spec.class === undefined && entry.to > entry.from);
+		expect(HIDDEN.filter((entry) => STATE.doc.sliceString(entry.from, entry.to) === '_v')).toHaveLength(4);
 	});
 
 	it('カーソル行ではカスタム装飾を適用しない', () => {
 		// このケースで使うコンパイル済みルール。不正なら空
-		const { rules } = compileCustomDecorationRules([
+		const { rules: RULES } = CompileCustomDecorationRules([
 			{
 				// 下線ルールの名前
 				name: '下線',
@@ -207,24 +207,24 @@ describe('customDecorations', () => {
 			}
 		]);
 		// 装飾対象と同じ行にカーソルを置く文書
-		const doc       = 'hello _v下線aa_v end';
+		const DOC              = 'hello _v下線aa_v end';
 		// キャプチャの開始。この行はソース表示になる
-		const cursor    = doc.indexOf('下線aa');
+		const CURSOR           = DOC.indexOf('下線aa');
 		// カーソル行では装飾を付けない状態
-		const state     = createState(doc, {
+		const STATE            = CreateState(DOC, {
 			// キャプチャ上のカーソル。その行全体をソース表示にする
-			cursor,
+			cursor: CURSOR,
 			// 下線ルール。カーソル行では使わない
-			rules
+			rules: RULES
 		});
 		// その行の装飾。空になる
-		const entries   = collectCustomDecorationEntries(state, collectSourceLineNumbers(state), rules);
-		expect(entries).toHaveLength(0);
+		const ENTRIES          = CollectCustomDecorationEntries(STATE, CollectSourceLineNumbers(STATE), RULES);
+		expect(ENTRIES).toHaveLength(0);
 	});
 
 	it('Lezer ツリーが存在する状態でもコンパイル済みルールを読める', () => {
 		// このケースで使うコンパイル済みルール。不正なら空
-		const { rules } = compileCustomDecorationRules([
+		const { rules: RULES } = CompileCustomDecorationRules([
 			{
 				// foo をマークするルールの名前
 				name: 'mark-foo',
@@ -235,17 +235,17 @@ describe('customDecorations', () => {
 			}
 		]);
 		// 先頭カーソル。foo はプレビュー側
-		const state     = createState('cursor\nfoo bar foo', {
+		const STATE            = CreateState('cursor\nfoo bar foo', {
 			// 先頭カーソル。その行はソース表示で装飾しない
 			cursor: 0,
 			// このケースの装飾ルール
-			rules
+			rules: RULES
 		});
-		expect(syntaxTree(state).type.name).toBeTruthy();
+		expect(syntaxTree(STATE).type.name).toBeTruthy();
 		// 構文木がある状態で読んだ装飾
-		const entries = collectCustomDecorationEntries(state);
+		const ENTRIES = CollectCustomDecorationEntries(STATE);
 		// foo へ付けた mark。2 件
-		const marks   = entries.filter((entry) => entry.decoration.spec.class === 'tms-underline');
-		expect(marks).toHaveLength(2);
+		const MARKS   = ENTRIES.filter((entry) => entry.decoration.spec.class === 'tms-underline');
+		expect(MARKS).toHaveLength(2);
 	});
 });
