@@ -4,9 +4,13 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.17.0](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.17.0)
+最新リリース: [v1.17.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.17.1)
 
 ## 変更内容
+
+### v1.17.1 の主な変更
+
+- 表をクリックして編集を始めたとき、行・列選択ヘッダーの分だけ表が右下へずれないようにする。列選択ヘッダーは表の上の行に、行選択ヘッダーは表の左の余白に重ねて出し、クリックしたセルがそのまま編集できる。文書の先頭にある表のように上や左に余地が無いときだけ、足りない分だけ表をずらす
 
 ### v1.17.0 の主な変更
 
