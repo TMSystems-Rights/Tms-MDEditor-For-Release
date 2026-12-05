@@ -45,3 +45,12 @@
 - `scripts/build-all.ps1` は dotnet ビルド失敗時に `TmsMdEditor` プロセス残留を確認し、存在すれば終了してから dotnet ビルドを **必ず 1 回再実行** する。
 - エージェントがビルドする場合も `scripts/build-all.ps1` を使う。失敗したらプロセス終了と再ビルドはスクリプトに任せ、それでも失敗する場合のみ手動調査する。
 - `dotnet build` だけを直接実行して exe ロックで失敗した場合も、`Get-Process -Name TmsMdEditor` で残留を確認し、終了後に `pwsh scripts/build-all.ps1` で再ビルドする。
+
+## 名前の変更と Release 構成のビルド
+
+- `scripts/build-all.ps1` の既定は Debug 構成で、`npm run test`（`dotnet test` を含む）も Debug で動く。Debug では `#if DEBUG` の `#else` 側がコンパイルされないため、そこに誤りがあってもビルドとテストは通る。
+- 次のどちらかに当たる変更をしたときは、通常のビルドに加えて `pwsh scripts/build-all.ps1 -Configuration Release` も通す。
+    - 識別子（定数、フィールド、メソッド、型）の名前を変えた。
+    - `#if` / `#else` を含むファイル（`src/TmsMdEditor/Services/AppPaths.cs`、`Logger.cs`、`PortalUrl.cs` など）を直した。
+- 識別子の名前を変えたときは、変更後に旧名をリポジトリ全体で全文検索し、残っていないことを確かめる。IDE のリネームや、ビルドエラーを頼りに直す方法は、無効な `#if` の分岐、文字列、ドキュメント、設定ファイルに届かない。
+- 経緯: 定数の改名が `AppPaths.cs` の `#else` 側に届かず、Release 構成だけがビルドできない状態で push されていた。リリース準備の Release 構成のビルドで見つかった（v1.17.0 で修正）。
