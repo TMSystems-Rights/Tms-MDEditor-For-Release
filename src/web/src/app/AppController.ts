@@ -12,8 +12,8 @@ import { BuildToggleTaskMarkerTransaction } from '../editor/checkboxToggle';
 import { SET_LINE_EOLS_EFFECT } from '../editor/eolMarkers';
 import { CompileCustomDecorationRules, type CompiledCustomDecorationRule } from '../livePreview/customDecorations';
 import { FindMarkdownLinkUrlFromMouseEvent, IsSupportedExternalLinkUrl, SET_DOCUMENT_CONTEXT_EFFECT, SET_VIEW_MODE_EFFECT } from '../livePreview/livePreviewPlugin';
-import { ApplyTableAlignSnapshot, ApplyTableMergeSnapshot, ApplyTableStructureSnapshot, ClearActiveTableMenuTarget, SnapshotActiveTableMenu, SnapshotTableMergeActionFromEvent, SnapshotTableStructureActionFromEvent, TABLE_MENU_STATE_CHANGE_EVENT, type TableMergeMenuSnapshot, type TableStructureMenuSnapshot } from '../livePreview/tableWidget';
-import type { TableAlignPatch } from '../livePreview/tableMerge';
+import { ApplyTableAlignSnapshot, ApplyTableColumnAlignSnapshot, ApplyTableMergeSnapshot, ApplyTableStructureSnapshot, ClearActiveTableMenuTarget, SnapshotActiveTableMenu, SnapshotTableMergeActionFromEvent, SnapshotTableStructureActionFromEvent, TABLE_MENU_STATE_CHANGE_EVENT, type TableColumnAlignTarget, type TableMergeMenuSnapshot, type TableStructureMenuSnapshot } from '../livePreview/tableWidget';
+import type { CellAlign, TableAlignPatch } from '../livePreview/tableMerge';
 import { BuildTableInsertionChange, CreateMarkdownTable, type TableStructureAction } from '../livePreview/tableStructure';
 import { ShowActionToast, ShowToast, type ToastHandle } from './toast';
 import type { AppReadyPayload, AppSettings, ConfigGetResponse, CssSnippetsResponse, CustomDecorationRule, DataDirInfo, DetachedTabDropPayload, DetachedTabPayload, EncodingKind, EolKind, PasteForEditorResult, SaveConfigResponse, TabModel, TextFileInfo, UpdateCheckResponse, UpdateDownloadProgress, UpdateReleaseInfo, ViewMode } from '../types/app';
@@ -3222,6 +3222,12 @@ export class AppController {
 				moveTableColumnsLeft: { hidden: TABLE_STRUCTURE?.axis !== 'column', disabled: !VIEW || VIEW.state.readOnly || !TABLE_STRUCTURE?.canMovePrevious },
 				// 列を右へ移動。列対象でなければ隠し、右端では無効
 				moveTableColumnsRight: { hidden: TABLE_STRUCTURE?.axis !== 'column', disabled: !VIEW || VIEW.state.readOnly || !TABLE_STRUCTURE?.canMoveNext },
+				// 列の左詰め。列選択でもセルの上でもなければ隠す
+				alignTableColumnLeft: { hidden: !TableColumnAlignTargetFromSnapshots(TABLE_STRUCTURE, TABLE_MERGE), disabled: !VIEW || VIEW.state.readOnly },
+				// 列の中央揃え。列選択でもセルの上でもなければ隠す
+				alignTableColumnCenter: { hidden: !TableColumnAlignTargetFromSnapshots(TABLE_STRUCTURE, TABLE_MERGE), disabled: !VIEW || VIEW.state.readOnly },
+				// 列の右詰め。列選択でもセルの上でもなければ隠す
+				alignTableColumnRight: { hidden: !TableColumnAlignTargetFromSnapshots(TABLE_STRUCTURE, TABLE_MERGE), disabled: !VIEW || VIEW.state.readOnly },
 				// セル結合。結合できない選択では隠す
 				mergeTableCells: { hidden: !TABLE_MERGE?.canMerge, disabled: !VIEW || VIEW.state.readOnly },
 				// 結合解除。結合セルでなければ隠す
@@ -3444,6 +3450,19 @@ export class AppController {
 			if (ALIGN_PATCH && tableMerge) {
 				// 適用できなかったときはフォーカスだけ戻す
 				if (!ApplyTableAlignSnapshot(VIEW, tableMerge, ALIGN_PATCH)) {
+					VIEW.focus();
+				}
+				return;
+			}
+
+			// 列の横位置。列の揃えコマンドでなければ null
+			const COLUMN_ALIGN = TableColumnAlignFromAction(action);
+			// 列の揃え操作のときだけ、右クリック時点の列範囲へ書く
+			if (COLUMN_ALIGN) {
+				// 書く列範囲。列選択を優先し、無ければセル範囲の列。どちらも無ければ null
+				const COLUMN_TARGET = TableColumnAlignTargetFromSnapshots(tableStructure, tableMerge);
+				// 対象が無い、または文書が変わらなかったときはフォーカスだけ戻す。どちらか一方でも戻す
+				if (!COLUMN_TARGET || !ApplyTableColumnAlignSnapshot(VIEW, COLUMN_TARGET, COLUMN_ALIGN)) {
 					VIEW.focus();
 				}
 				return;
@@ -5238,6 +5257,67 @@ function TableAlignPatchFromAction(action: string): TableAlignPatch | null {
 	}
 
 	return null;
+}
+
+/**
+ * 右クリックの列の揃えコマンドを、列の横位置へ変換する
+ * @param action - メニュー項目の ID
+ * @returns 列の横位置。列の揃えコマンドでなければ null
+ */
+function TableColumnAlignFromAction(action: string): CellAlign | null {
+	// 列を左詰めにする
+	if (action === 'alignTableColumnLeft') {
+		return 'left';
+	}
+
+	// 列を中央揃えにする
+	if (action === 'alignTableColumnCenter') {
+		return 'center';
+	}
+
+	// 列を右詰めにする
+	if (action === 'alignTableColumnRight') {
+		return 'right';
+	}
+
+	return null;
+}
+
+/**
+ * 右クリック時点の表対象から、列の横位置を書く列範囲を決める
+ * 列選択があればその列、無ければセル範囲がまたぐ列にする。行選択のときは対象にしない
+ * @param structure - 右クリック時点の行・列選択。無ければ null か undefined
+ * @param merge - 右クリック時点のセル範囲。無ければ null か undefined
+ * @returns 表と列範囲。行選択中か、どちらの対象も無ければ null
+ */
+function TableColumnAlignTargetFromSnapshots(structure: TableStructureMenuSnapshot | null | undefined, merge: TableMergeMenuSnapshot | null | undefined): TableColumnAlignTarget | null {
+	// 列選択のときは、選んだ列をそのまま使う
+	if (structure?.axis === 'column') {
+		// 選んだ列の範囲
+		return {
+			// 表の開始
+			tableFrom: structure.tableFrom,
+			// 選んだ左端の列
+			startColumn: structure.start,
+			// 選んだ右端の列
+			endColumn: structure.end
+		};
+	}
+
+	// 行選択のとき、またはセル範囲が無いときは列の対象にしない。どちらか一方でも null
+	if (structure || !merge) {
+		return null;
+	}
+
+	// セル範囲がまたぐ列
+	return {
+		// 表の開始
+		tableFrom: merge.tableFrom,
+		// セル範囲の左端の列
+		startColumn: merge.rect.startColumn,
+		// セル範囲の右端の列
+		endColumn: merge.rect.endColumn
+	};
 }
 
 /**

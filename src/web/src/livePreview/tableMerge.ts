@@ -10,7 +10,7 @@ const CELL_ATTR_BLOCK_PATTERN = /^(?:\{(?:\s*(?:colspan|rowspan)\s*=\s*\d+|\s*al
 /** 属性名と値を取り出す。グローバル正規表現なので走査前に lastIndex を戻す */
 const CELL_ATTR_PATTERN       = /(colspan|rowspan|align|valign|colwidths|rowheights)\s*=\s*([a-z0-9,]+)/gi;
 
-/** セルの横位置。既定の左は属性に書かない */
+/** セルの横位置。セルに属性が無いときは、区切り行に書いた列の横位置に従う */
 export type CellAlign = 'left' | 'center' | 'right';
 /** セルの縦位置。既定の上は属性に書かない */
 export type CellValign = 'top' | 'middle' | 'bottom';
@@ -23,8 +23,8 @@ export type CellSpan = {
 	colspan: number;
 	/** 縦結合。属性が無ければ 1 */
 	rowspan: number;
-	/** 横位置。属性が無ければ left */
-	align: CellAlign;
+	/** 横位置。属性が無ければ null で、表示は区切り行の列の横位置に従う */
+	align: CellAlign | null;
 	/** 縦位置。属性が無ければ top */
 	valign: CellValign;
 	/** 列幅（px）。未指定の列は 0 以下で、配列が空なら未設定 */
@@ -107,25 +107,25 @@ export type TableMergeActionState = {
  */
 export function ParseCellSpan(text: string): CellSpan {
 	// 末尾の空白を除いたセル。属性ブロックはこの末尾から読む
-	const TRIMMED_END        = text.replace(/[ \t]+$/u, '');
+	const TRIMMED_END           = text.replace(/[ \t]+$/u, '');
 	// 除いた末尾空白。属性の後ろへ戻す
-	const TRAIL_WS           = text.slice(TRIMMED_END.length);
+	const TRAIL_WS              = text.slice(TRIMMED_END.length);
 	// まだ本文側に残している文字列。属性を剥がすたびに短くなる
-	let rest                 = TRIMMED_END;
+	let rest                    = TRIMMED_END;
 	// 剥がした属性ブロック。後ろから足す
-	let suffix               = '';
+	let suffix                  = '';
 	// 列結合。属性が無ければ 1
-	let colspan              = 1;
+	let colspan                 = 1;
 	// 行結合。属性が無ければ 1
-	let rowspan              = 1;
-	// 横位置。属性が無ければ左
-	let align: CellAlign     = 'left';
+	let rowspan                 = 1;
+	// 横位置。属性が無ければ null で、区切り行の列の横位置に任せる
+	let align: CellAlign | null = null;
 	// 縦位置。属性が無ければ上
-	let valign: CellValign   = 'top';
+	let valign: CellValign      = 'top';
 	// 列幅。属性が無ければ空
-	let colwidths: number[]  = [];
+	let colwidths: number[]     = [];
 	// 行高。属性が無ければ空
-	let rowheights: number[] = [];
+	let rowheights: number[]    = [];
 
 	while (rest.length > 0) {
 		// 末尾の `}`。属性ブロックの終わり
@@ -191,7 +191,7 @@ export function ParseCellSpan(text: string): CellSpan {
 		colspan,
 		// 行結合。無ければ 1
 		rowspan,
-		// 横位置。無ければ左
+		// 横位置。無ければ null
 		align,
 		// 縦位置。無ければ上
 		valign,
@@ -205,17 +205,18 @@ export function ParseCellSpan(text: string): CellSpan {
 }
 
 /**
- * 結合・配置・列幅・行高属性をセル末尾へ付ける。既定の左詰め・上詰めと未指定の寸法は書かない
+ * 結合・配置・列幅・行高属性をセル末尾へ付ける
+ * 横位置は指定があれば左も書く。区切り行が右寄せや中央寄せの列で、このセルだけ左に戻すため
  * @param text - 本文
  * @param colspan - 列結合
  * @param rowspan - 行結合
- * @param align - 横位置。省略可
- * @param valign - 縦位置。省略可
+ * @param align - 横位置。null は書かず、区切り行の列の横位置に従わせる。省略時は null
+ * @param valign - 縦位置。上は書かない。省略時は上
  * @param colwidths - 列幅。省略可
  * @param rowheights - 行高。省略可
- * @returns 結合・配置・列幅・行高属性をセル末尾へ付ける。既定の左詰め・上詰めと未指定の寸法は書かない
+ * @returns 属性を付けたセル。書く属性が無ければ本文のまま
  */
-export function FormatCellSpan(text: string, colspan: number, rowspan: number, align: CellAlign = 'left', valign: CellValign = 'top', colwidths: number[] = [], rowheights: number[] = []): string {
+export function FormatCellSpan(text: string, colspan: number, rowspan: number, align: CellAlign | null = null, valign: CellValign = 'top', colwidths: number[] = [], rowheights: number[] = []): string {
 	// 列結合。1 未満や小数は 1
 	const COLS            = Math.max(1, Math.floor(colspan));
 	// 行結合。1 未満や小数は 1
@@ -232,8 +233,8 @@ export function FormatCellSpan(text: string, colspan: number, rowspan: number, a
 		PARTS.push(`rowspan=${ROWS}`);
 	}
 
-	// 左以外のときだけ align を書く
-	if (align !== 'left') {
+	// 横位置の指定があるときだけ align を書く。区切り行と違う左もここで残す
+	if (align !== null) {
 		PARTS.push(`align=${align}`);
 	}
 
@@ -338,16 +339,20 @@ export function BuildTableLayoutChange(data: TableData, layout: TableSizeLayout)
 }
 
 /**
- * 配置用 CSS クラスを返す。既定は空
- * @param span - 配置
- * @returns 配置用 CSS クラスを返す。既定は空
+ * 配置用 CSS クラスを返す
+ * 横位置はセルの属性を優先し、属性が無ければ区切り行の列の横位置を使う
+ * @param span - セルの属性から読んだ配置
+ * @param columnAlign - 区切り行から読んだ列の横位置。省略時は左
+ * @returns 配置用 CSS クラス。左詰めかつ上詰めなら空文字
  */
-export function CellAlignmentClassNames(span: Pick<CellSpan, 'align' | 'valign'>): string {
+export function CellAlignmentClassNames(span: Pick<CellSpan, 'align' | 'valign'>, columnAlign: CellAlign = 'left'): string {
 	// 既定以外の配置クラス。両方既定なら空
 	const PARTS: string[] = [];
+	// 表示に使う横位置。セルの属性が無ければ区切り行の横位置
+	const ALIGN           = ResolveCellAlign(span.align, columnAlign);
 	// 左以外の横位置だけクラスを足す
-	if (span.align !== 'left') {
-		PARTS.push(`cm-md-table-align-${span.align}`);
+	if (ALIGN !== 'left') {
+		PARTS.push(`cm-md-table-align-${ALIGN}`);
 	}
 
 	// 上以外の縦位置だけクラスを足す
@@ -432,6 +437,128 @@ export function GetTableCellText(data: TableData, position: TableCellPosition): 
 	}
 
 	return data.rowSources[position.row - 1]?.[position.column]?.text ?? '';
+}
+
+// ----------------------------------------------
+// 区切り行の横位置
+// ----------------------------------------------
+/**
+ * セルに表示する横位置を決める。セルの属性を優先し、属性が無ければ区切り行の列の横位置を使う
+ * @param cellAlign - セルの属性から読んだ横位置。null は属性が無い
+ * @param columnAlign - 区切り行から読んだ列の横位置
+ * @returns 表示に使う横位置
+ */
+export function ResolveCellAlign(cellAlign: CellAlign | null, columnAlign: CellAlign): CellAlign {
+	return cellAlign ?? columnAlign;
+}
+
+/**
+ * 区切り行の1セルから列の横位置を読む
+ * `:-:` は中央、`-:` は右、`:-` と `-` は左とする。区切りの形でないセルも左
+ * @param cell - 区切り行の1セル。前後の空白を含んでよい
+ * @returns 列の横位置
+ */
+export function ParseDelimiterCellAlign(cell: string): CellAlign {
+	// 前後空白を除いたセル。`:---:` などの形
+	const TRIMMED = cell.trim();
+	// 区切りの形でないセルは、横位置を書いていないものとして左にする
+	if (!/^:?-+:?$/u.test(TRIMMED)) {
+		return 'left';
+	}
+
+	// 右端のコロンの有無。右寄せと中央寄せの印
+	const RIGHT_COLON = TRIMMED.endsWith(':');
+	// 両端にコロンがあるときは中央寄せ。右端だけでは入らない
+	if (RIGHT_COLON && TRIMMED.startsWith(':')) {
+		return 'center';
+	}
+
+	return RIGHT_COLON ? 'right' : 'left';
+}
+
+/**
+ * 区切り行から列ごとの横位置を読む。左端と右端の `|` は無くてもよい
+ * @param line - 区切り行の文字列
+ * @returns 左の列から順の横位置。列が無ければ空配列
+ */
+export function ParseDelimiterRowAligns(line: string): CellAlign[] {
+	// 前後空白と、左端・右端の `|` を除いた行
+	const INNER = line.trim().replace(/^\|/u, '').replace(/\|$/u, '');
+	// 中身が無い行は列も無い
+	if (INNER.trim().length === 0) {
+		return [];
+	}
+
+	return INNER.split('|').map((cell) => ParseDelimiterCellAlign(cell));
+}
+
+/**
+ * 区切り行から読んだ列の横位置を返す
+ * @param data - 表
+ * @param column - 列番号。0 始まり
+ * @returns 列の横位置。区切り行にその列が無ければ左
+ */
+export function GetTableColumnAlign(data: TableData, column: number): CellAlign {
+	return data.columnAligns[column] ?? 'left';
+}
+
+/**
+ * 区切り行の1セルを、指定した横位置の形へ書き換える
+ * 左は `:---`、中央は `:---:`、右は `---:` にする。前後の空白と元の幅はなるべく保つ
+ * @param cell - 区切り行の1セル。`|` は含まない
+ * @param align - 新しい横位置
+ * @returns 書き換えたセル。ハイフンは 3 つより少なくしない
+ */
+export function FormatDelimiterCell(cell: string, align: CellAlign): string {
+	// セルの前の空白。書き換えた後も残す
+	const LEADING  = /^\s*/u.exec(cell)?.[0] ?? '';
+	// セルの後ろの空白。前の空白と重ならないよう、前の空白を除いた残りから取る
+	const TRAILING = /\s*$/u.exec(cell.slice(LEADING.length))?.[0] ?? '';
+	// 付けるコロンの数。中央は両端、左と右は片側だけ
+	const COLONS   = align === 'center' ? 2 : 1;
+	// ハイフンの並び。元の幅からコロンの分を引き、3 つより少なくしない
+	const DASHES   = '-'.repeat(Math.max(3, cell.trim().length - COLONS));
+	// 中央寄せは両端にコロンを付ける
+	if (align === 'center') {
+		return `${LEADING}:${DASHES}:${TRAILING}`;
+	}
+
+	// 右寄せは右端にコロンを付ける
+	if (align === 'right') {
+		return `${LEADING}${DASHES}:${TRAILING}`;
+	}
+
+	return `${LEADING}:${DASHES}${TRAILING}`;
+}
+
+/**
+ * 区切り行のうち、指定した列範囲の横位置を書き換える
+ * 区切り行に無い列は足さず、そのままにする
+ * @param line - 区切り行の文字列
+ * @param startColumn - 書き換える左端の列。0 始まり
+ * @param endColumn - 書き換える右端の列。startColumn 以上
+ * @param align - 新しい横位置
+ * @returns 書き換えた区切り行。対象の列が無ければ元の文字列
+ */
+export function ReplaceDelimiterRowAligns(line: string, startColumn: number, endColumn: number, align: CellAlign): string {
+	// `|` で分けた断片。左端と右端の `|` の外側は、空白だけの断片になる
+	const PARTS  = line.split('|');
+	// 列の数え始め。先頭が空白だけなら左端に `|` があるので、次の断片から数える
+	const OFFSET = PARTS.length > 1 && PARTS[0]!.trim() === '' ? 1 : 0;
+	// 列として数える断片の終わり。右端の `|` の後ろの空白だけの断片は列ではない
+	const LIMIT  = PARTS.length > 1 && PARTS[PARTS.length - 1]!.trim() === '' ? PARTS.length - 1 : PARTS.length;
+	for (let column = Math.max(0, startColumn); column <= endColumn; column += 1) {
+		// 列に当たる断片の位置
+		const INDEX = column + OFFSET;
+		// 区切り行より右の列は書き換えない
+		if (INDEX >= LIMIT) {
+			break;
+		}
+
+		PARTS[INDEX] = FormatDelimiterCell(PARTS[INDEX]!, align);
+	}
+
+	return PARTS.join('|');
 }
 
 // ----------------------------------------------
@@ -849,6 +976,7 @@ export function BuildUnmergeTableCellsChanges(data: TableData, rect: TableSelect
 
 /**
  * 選択範囲の原点セルへ配置を書く変更を返す
+ * 横位置が原点の列の区切り行と同じときは、セルの属性を外して区切り行に従わせる
  * @param data - 表
  * @param rect - 選択
  * @param patch - 変更する配置
@@ -887,9 +1015,18 @@ export function BuildAlignTableCellsChanges(data: TableData, rect: TableSelectio
 		}
 
 		// いまの本文、結合、配置、寸法
-		const PARSED = ParseCellSpan(SOURCE.text);
+		const PARSED       = ParseCellSpan(SOURCE.text);
+		// 原点の列の区切り行の横位置。セルに属性が無いときの表示
+		const COLUMN_ALIGN = GetTableColumnAlign(data, ORIGIN.column);
+		// 書く横位置。横位置の指定が無ければ元の属性を残す
+		let align          = PARSED.align;
+		// 横位置の指定があるときは、区切り行と同じなら属性を外し、違えばセルへ書く
+		if (patch.align !== undefined) {
+			align = patch.align === COLUMN_ALIGN ? null : patch.align;
+		}
+
 		// 指定が無い軸は元の配置を残したセル
-		const INSERT = FormatCellSpan(PARSED.text, PARSED.colspan, PARSED.rowspan, patch.align ?? PARSED.align, patch.valign ?? PARSED.valign, PARSED.colwidths, PARSED.rowheights);
+		const INSERT = FormatCellSpan(PARSED.text, PARSED.colspan, PARSED.rowspan, align, patch.valign ?? PARSED.valign, PARSED.colwidths, PARSED.rowheights);
 		// 書き戻し結果が元と違うときだけ変更に足す
 		if (INSERT !== SOURCE.text) {
 			// 配置を更新した起点セル
@@ -900,6 +1037,94 @@ export function BuildAlignTableCellsChanges(data: TableData, rect: TableSelectio
 				to: SOURCE.to,
 				// 配置を差し替えた本文
 				insert: INSERT
+			});
+		}
+	}
+
+	return CHANGES.length > 0 ? SortChangesDescending(CHANGES) : null;
+}
+
+/**
+ * 列範囲の横位置を区切り行へ書く変更を返す
+ * その列のセルにある横位置の属性（align）は、値にかかわらずすべて外し、列の横位置に揃える。縦位置、結合、寸法の属性は残す
+ * @param data - 表
+ * @param startColumn - 左端の列。0 始まり
+ * @param endColumn - 右端の列。startColumn より左でもよい
+ * @param align - 新しい横位置
+ * @returns 区切り行とセルの変更。区切り行が無い、または何も変わらなければ null
+ */
+export function BuildAlignTableColumnsChanges(data: TableData, startColumn: number, endColumn: number, align: CellAlign): TableDocumentChange[] | null {
+	// 書き換える区切り行。無ければ列の横位置を書けない
+	const DELIMITER = data.delimiterSource;
+	// 区切り行が無い表は文書を変えない
+	if (!DELIMITER) {
+		return null;
+	}
+
+	// 結合の占有。列数と、覆われたマスの判定に使う
+	const OCCUPANCY                      = BuildTableOccupancy(data);
+	// 表の列へ収めた左端
+	const FIRST                          = Math.max(0, Math.min(startColumn, endColumn));
+	// 表の列へ収めた右端
+	const LAST                           = Math.min(OCCUPANCY.columnCount - 1, Math.max(startColumn, endColumn));
+	// 区切り行とセルの変更。何も変わらなければ空
+	const CHANGES: TableDocumentChange[] = [];
+	// 列範囲が表に無いときは文書を変えない
+	if (LAST < FIRST) {
+		return null;
+	}
+
+	// 横位置を書き換えた区切り行
+	const NEXT_DELIMITER = ReplaceDelimiterRowAligns(DELIMITER.text, FIRST, LAST, align);
+	// 区切り行が変わるときだけ変更に足す
+	if (NEXT_DELIMITER !== DELIMITER.text) {
+		// 区切り行の置換
+		CHANGES.push({
+			// 区切り行の開始
+			from: DELIMITER.from,
+			// 区切り行の終端
+			to: DELIMITER.to,
+			// 横位置を書き換えた区切り行
+			insert: NEXT_DELIMITER
+		});
+	}
+
+	for (let row = 0; row < OCCUPANCY.rowCount; row += 1) {
+		for (let column = FIRST; column <= LAST; column += 1) {
+			// 見るマスの位置。行は見出しが 0
+			const POSITION = {
+				// 行番号
+				row,
+				// 列番号
+				column
+			};
+			// 覆われたマスは原点のセルが属性を持つので飛ばす
+			if (IsCoveredTableCell(OCCUPANCY, POSITION)) {
+				continue;
+			}
+
+			// マスのセルソース。範囲外なら null
+			const SOURCE = GetCellSource(data, POSITION);
+			// ソースが無いマスは書き換えない
+			if (!SOURCE) {
+				continue;
+			}
+
+			// いまの本文、結合、配置、寸法
+			const PARSED = ParseCellSpan(SOURCE.text);
+			// 横位置の属性が無いセルは、すでに列の横位置に従うので書き換えない
+			if (PARSED.align === null) {
+				continue;
+			}
+
+			// 横位置の属性を外したセル。値が列と違っても外す
+			CHANGES.push({
+				// セルの開始
+				from: SOURCE.from,
+				// セルの終端
+				to: SOURCE.to,
+				// 横位置の属性だけ外した本文
+				insert: FormatCellSpan(PARSED.text, PARSED.colspan, PARSED.rowspan, null, PARSED.valign, PARSED.colwidths, PARSED.rowheights)
 			});
 		}
 	}

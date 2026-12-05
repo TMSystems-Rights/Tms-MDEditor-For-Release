@@ -1188,6 +1188,11 @@ internal sealed class MainForm : Form
 		tableColumnsMenu.DropDownItems.Add(new ToolStripSeparator());
 		tableColumnsMenu.DropDownItems.Add(CreateTableMenuItem("選択した列を左へ移動(&P)", "moveTableColumnsLeft"));
 		tableColumnsMenu.DropDownItems.Add(CreateTableMenuItem("選択した列を右へ移動(&N)", "moveTableColumnsRight"));
+		tableColumnsMenu.DropDownItems.Add(new ToolStripSeparator());
+		// 列の揃え。区切り行を書き換え、その列のセルの align をすべて外す
+		tableColumnsMenu.DropDownItems.Add(CreateTableMenuItem("列を左詰め(&F)", "alignTableColumnLeft"));
+		tableColumnsMenu.DropDownItems.Add(CreateTableMenuItem("列を中央揃え(&C)", "alignTableColumnCenter"));
+		tableColumnsMenu.DropDownItems.Add(CreateTableMenuItem("列を右詰め(&G)", "alignTableColumnRight"));
 
 		// セルの結合と揃えをまとめるサブメニュー
 		var tableCellsMenu = new ToolStripMenuItem("セル(&L)");

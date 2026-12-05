@@ -19,7 +19,7 @@ import type { DecorationEntry } from './inlineDecorations';
 import { ForgetCellImageWidth, RecallCellImageWidth, RememberCellImageWidth } from './cellImageWidthMemory';
 import { ApplyImageDisplayWidth, ApplyImageWidthByPath, ApplyImageWidthOnDocumentLine, ReplaceImageWidthInCellText } from './imageResize';
 import { AttachTableHorizontalOverflow, AttachTableResize, CollectTableCellBoxes, ComputeColumnRightEdges, ForgetTableLayout, GetTableLayoutKey, RememberTableScroll, ResolveTableRelativeOffset, type TableLayout, type TableResizeHit } from './tableResize';
-import { BuildAlignTableCellsChanges, BuildMergeTableCellsChanges, BuildTableLayoutChange, BuildTableOccupancy, BuildUnmergeTableCellsChanges, CellAlignmentClassNames, DescribeTableCellSelection, FormatCellSpan, GetTableMergeActionState, GetVisibleAdjacentTableCellPosition, IsCoveredTableCell, IsMultiCellTableSelectionRect, NormalizeTableSelectionRect, ParseCellSpan, ReadTableLayout, ResolveTableMergeRect, StripCellSpanFromNodes, type TableAlignPatch, type TableMergeActionState, type TableSelectionRect, type TableSizeLayout } from './tableMerge';
+import { BuildAlignTableCellsChanges, BuildAlignTableColumnsChanges, BuildMergeTableCellsChanges, BuildTableLayoutChange, BuildTableOccupancy, BuildUnmergeTableCellsChanges, CellAlignmentClassNames, DescribeTableCellSelection, FormatCellSpan, GetTableColumnAlign, GetTableMergeActionState, GetVisibleAdjacentTableCellPosition, IsCoveredTableCell, IsMultiCellTableSelectionRect, NormalizeTableSelectionRect, ParseCellSpan, ParseDelimiterRowAligns, ReadTableLayout, ResolveCellAlign, ResolveTableMergeRect, StripCellSpanFromNodes, type CellAlign, type TableAlignPatch, type TableMergeActionState, type TableSelectionRect, type TableSizeLayout } from './tableMerge';
 import { BuildTableStructureChange, BuildTableStructureGroups, GetTableStructureActionState, ResolveTableStructureContextSelection, ShouldHideTableStructureControls, StructureSelectionAfterAction, type TableStructureAction, type TableStructureAxis, type TableStructureRange, type TableStructureSelection } from './tableStructure';
 
 export { ClearCellImageWidths, ForgetCellImageWidth, RecallCellImageWidth, RememberCellImageWidth } from './cellImageWidthMemory';
@@ -56,6 +56,10 @@ export type TableData = {
 	headerSources: TableCellSource[];
 	/** 本体セルのソース範囲。行、列の順 */
 	rowSources: TableCellSource[][];
+	/** 区切り行から読んだ列ごとの横位置。左の列から順で、区切り行に無い列は含まない */
+	columnAligns: CellAlign[];
+	/** 区切り行のソース。列の横位置を書き換えるときに使う。区切り行が無ければ null */
+	delimiterSource: TableDelimiterSource | null;
 	/** 表構文の開始位置 */
 	tableFrom: number;
 	/** 表構文の終端 */
@@ -82,6 +86,16 @@ export type TableCellSource = {
 	editableText: string;
 	/** 編集文字列上のインライン装飾 */
 	inlineRanges: TableCellInlineRange[];
+};
+
+/** 区切り行1行分のソース。セルではなく行全体を持つ */
+export type TableDelimiterSource = {
+	/** 区切り行の文書上の開始 */
+	from: number;
+	/** 区切り行の文書上の終端。改行は含まない */
+	to: number;
+	/** 区切り行の文字列。左端と右端の `|` があればそれも含む */
+	text: string;
 };
 
 /** セル内インラインの種類。強調、コード、リンク */
@@ -1028,13 +1042,17 @@ export function TableCellNodesToPlainText(nodes: TableCellNode[]): string {
  */
 export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): TableData {
 	// 見出し行の表示ノード。行が無ければ空
-	const HEADERS: TableCellNode[][]        = [];
+	const HEADERS: TableCellNode[][]                 = [];
 	// 本体行の表示ノード。行が無ければ空
-	const ROWS: TableCellNode[][][]         = [];
+	const ROWS: TableCellNode[][][]                  = [];
 	// 見出しセルのソース。行が無ければ空
-	const HEADER_SOURCES: TableCellSource[] = [];
+	const HEADER_SOURCES: TableCellSource[]          = [];
 	// 本体行ごとのセルソース。行が無ければ空
-	const ROW_SOURCES: TableCellSource[][]  = [];
+	const ROW_SOURCES: TableCellSource[][]           = [];
+	// 区切り行の列ごとの横位置。区切り行が無ければ空で、全列を左として扱う
+	let columnAligns: CellAlign[]                    = [];
+	// 区切り行のソース。区切り行が無ければ null
+	let delimiterSource: TableDelimiterSource | null = null;
 
 	for (let child = tableNode.firstChild; child; child = child.nextSibling) {
 		// 見出し行だけ見出し側へ積む
@@ -1043,6 +1061,21 @@ export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): Tab
 			const ROW = ExtractTableRowData(state, child);
 			HEADERS.push(...ROW.nodes);
 			HEADER_SOURCES.push(...ROW.sources);
+			continue;
+		}
+
+		// 表の直下の区切り行だけ、列の横位置を読む。行の中の `|` は行ノードの子なので、ここには来ない
+		if (child.name === 'TableDelimiter') {
+			// 区切り行の位置と文字列
+			delimiterSource = {
+				// 区切り行の開始
+				from: child.from,
+				// 区切り行の終端
+				to: child.to,
+				// 区切り行の文字列
+				text: state.doc.sliceString(child.from, child.to)
+			};
+			columnAligns    = ParseDelimiterRowAligns(delimiterSource.text);
 			continue;
 		}
 
@@ -1065,6 +1098,10 @@ export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): Tab
 		headerSources: HEADER_SOURCES,
 		// 本体行のセルソース
 		rowSources: ROW_SOURCES,
+		// 区切り行の列ごとの横位置
+		columnAligns,
+		// 区切り行のソース。無ければ null
+		delimiterSource,
 		// 表の開始。文書上の文字位置
 		tableFrom: tableNode.from,
 		// 表の終端。文書上の文字位置
@@ -1175,13 +1212,15 @@ export function NormalizeTableCellTextForIdentity(text: string): string {
 
 /**
  * セルの配置だけを再描画判定用のキーにする
+ * 横位置は区切り行を反映した値にし、区切り行だけを書き換えたときも表を作り直す
  * @param text - セルソース
+ * @param columnAlign - 区切り行から読んだ列の横位置
  * @returns セルの配置だけを再描画判定用のキーにする
  */
-function TableCellAlignmentIdentity(text: string): string {
+function TableCellAlignmentIdentity(text: string, columnAlign: CellAlign): string {
 	// 横配置と縦配置。本文は判定に使わない
 	const SPAN = ParseCellSpan(text);
-	return `${SPAN.align}:${SPAN.valign}`;
+	return `${ResolveCellAlign(SPAN.align, columnAlign)}:${SPAN.valign}`;
 }
 
 /**
@@ -1204,7 +1243,7 @@ export function GetTableDataIdentity(data: TableData): string {
 		// 各マスの結合。覆われたマスは x
 		spans: OCCUPANCY.cells.map((row) => row.map((cell) => (cell.covered ? 'x' : `${cell.colspan}x${cell.rowspan}`))),
 		// 見出しと本体の配置キー
-		aligns: [data.headerSources.map((source) => TableCellAlignmentIdentity(source.text)), ...data.rowSources.map((row) => row.map((source) => TableCellAlignmentIdentity(source.text)))]
+		aligns: [data.headerSources.map((source, column) => TableCellAlignmentIdentity(source.text, GetTableColumnAlign(data, column))), ...data.rowSources.map((row) => row.map((source, column) => TableCellAlignmentIdentity(source.text, GetTableColumnAlign(data, column))))]
 	});
 }
 
@@ -3689,7 +3728,7 @@ function RefreshInactiveTableCellsFromDocument(view: EditorView, editingCell: HT
 		}
 
 		CELL.dataset.inlineRanges = JSON.stringify(SOURCE.inlineRanges);
-		ApplyCellAlignmentClasses(CELL, SOURCE.text);
+		ApplyCellAlignmentClasses(CELL, SOURCE.text, GetTableColumnAlign(DATA, POSITION.column));
 		CELL.dataset.source       = SOURCE.text;
 		CELL.dataset.editableText = SOURCE.editableText;
 		FillTableCellContent(CELL, NODES, view);
@@ -4065,11 +4104,13 @@ export function MoveActiveTableCellVertically(view: EditorView, forward: boolean
 }
 
 /**
- * 配置クラスをセルへ付け直す。既定の左詰め・上詰めはクラスを外す
+ * 配置クラスをセルへ付け直す。左詰め・上詰めはクラスを外す
+ * 横位置はセルの属性を優先し、属性が無ければ区切り行の列の横位置を使う
  * @param cell - セル
  * @param sourceText - セルソース
+ * @param columnAlign - 区切り行から読んだ列の横位置
  */
-function ApplyCellAlignmentClasses(cell: HTMLElement, sourceText: string): void {
+function ApplyCellAlignmentClasses(cell: HTMLElement, sourceText: string, columnAlign: CellAlign): void {
 	for (const NAME of [...cell.classList]) {
 		// 横配置と縦配置のクラスだけ外す。他のクラスは残す
 		if (NAME.startsWith('cm-md-table-align-') || NAME.startsWith('cm-md-table-valign-')) {
@@ -4077,10 +4118,12 @@ function ApplyCellAlignmentClasses(cell: HTMLElement, sourceText: string): void 
 		}
 	}
 
-	// セルの配置。既定は左詰めと上詰め
+	// セルの属性から読んだ配置。横位置の属性が無ければ null
 	const SPAN       = ParseCellSpan(sourceText);
+	// 表示に使う横位置。セルの属性が無ければ区切り行の横位置
+	const ALIGN      = ResolveCellAlign(SPAN.align, columnAlign);
 	// 既定以外の配置クラス。既定だけなら空文字
-	const CLASS_NAME = CellAlignmentClassNames(SPAN);
+	const CLASS_NAME = CellAlignmentClassNames(SPAN, columnAlign);
 	// 既定以外があるときだけクラスを足す
 	if (CLASS_NAME.length > 0) {
 		cell.classList.add(...CLASS_NAME.split(/\s+/));
@@ -4088,7 +4131,7 @@ function ApplyCellAlignmentClasses(cell: HTMLElement, sourceText: string): void 
 
 	// style を持つ要素だけ、既定値は空文字にしてクラス側へ任せる
 	if (cell.style) {
-		cell.style.textAlign     = SPAN.align === 'left' ? '' : SPAN.align;
+		cell.style.textAlign     = ALIGN === 'left' ? '' : ALIGN;
 		cell.style.verticalAlign = SPAN.valign === 'top' ? '' : SPAN.valign;
 	}
 }
@@ -4099,8 +4142,9 @@ function ApplyCellAlignmentClasses(cell: HTMLElement, sourceText: string): void 
  * @param occupancy - 占有
  * @param position - 位置
  * @param sourceText - セルの元の文字。省略時は空
+ * @param columnAlign - 区切り行から読んだ列の横位置。省略時は左
  */
-function ApplyCellSpan(cell: HTMLTableCellElement, occupancy: ReturnType<typeof BuildTableOccupancy>, position: TableCellPosition, sourceText = ''): void {
+function ApplyCellSpan(cell: HTMLTableCellElement, occupancy: ReturnType<typeof BuildTableOccupancy>, position: TableCellPosition, sourceText = '', columnAlign: CellAlign = 'left'): void {
 	// この位置の占有。行が短ければ undefined
 	const ITEM = occupancy.cells[position.row]?.[position.column];
 	// マスが無い、または結合で覆われたマスは属性を付けない。どちらか一方でも戻る
@@ -4118,7 +4162,7 @@ function ApplyCellSpan(cell: HTMLTableCellElement, occupancy: ReturnType<typeof 
 		cell.rowSpan = ITEM.rowspan;
 	}
 
-	ApplyCellAlignmentClasses(cell, sourceText);
+	ApplyCellAlignmentClasses(cell, sourceText, columnAlign);
 }
 
 /**
@@ -5526,6 +5570,60 @@ export function ApplyTableAlignSnapshot(view: EditorView, snapshot: Pick<TableMe
 	return true;
 }
 
+/** 列の横位置を書く対象。右クリック時点の表と列範囲 */
+export type TableColumnAlignTarget = {
+	/** 表の開始位置 */
+	tableFrom: number;
+	/** 左端の列。0 始まり */
+	startColumn: number;
+	/** 右端の列。startColumn 以上 */
+	endColumn: number;
+};
+
+/**
+ * 右クリック時点の列範囲の横位置を、区切り行へ書く
+ * 列範囲のセルにある横位置の属性は、値にかかわらずすべて外し、列の横位置に揃える
+ * @param view - エディタ
+ * @param target - 右クリック時点の表と列範囲
+ * @param align - 新しい横位置
+ * @returns 文書を変えたとき true。読み取り専用、表が無い、何も変わらない、のどれかなら false
+ */
+export function ApplyTableColumnAlignSnapshot(view: EditorView, target: TableColumnAlignTarget, align: CellAlign): boolean {
+	// 読み取り専用では横位置を変えない
+	if (view.state.readOnly) {
+		return false;
+	}
+
+	PersistEditingTableCellsAt(view, target.tableFrom);
+	// 開始位置を含む表。無ければ null
+	const TABLE_NODE = FindTableNodeAt(view.state, target.tableFrom);
+	// 表が文書に無ければ横位置を書かない
+	if (!TABLE_NODE) {
+		return false;
+	}
+
+	// いまの文書から取り直した表
+	const DATA    = ExtractTableData(view.state, TABLE_NODE);
+	// 区切り行とセルの置換。変わらなければ null
+	const CHANGES = BuildAlignTableColumnsChanges(DATA, target.startColumn, target.endColumn, align);
+	// 変更が無い、または空なら文書を変えない。どちらか一方でも false
+	if (!CHANGES || CHANGES.length === 0) {
+		return false;
+	}
+
+	// 表全体を 1 区間で置き換える横位置の入力
+	view.dispatch({
+		// 区切り行とセルの変更を表全体の 1 置換に畳んだもの
+		changes: CollapseTableDocumentChanges(view.state.doc.sliceString(DATA.tableFrom, DATA.tableTo), DATA.tableFrom, DATA.tableTo, CHANGES),
+		// 配置変更として履歴に残す
+		userEvent: 'input.table.align'
+	});
+	// 置換後の表開始。表が見つからなければ右クリック時点の開始
+	const TABLE_FROM = FindTableNodeAt(view.state, target.tableFrom)?.from ?? target.tableFrom;
+	SyncRenderedTableAlignment(view, TABLE_FROM);
+	return true;
+}
+
 /**
  * セル単位の変更を表全体の1置換にする
  * 表ウィジェットは複数行 replace のため、内部だけの変更だと CodeMirror が
@@ -5651,7 +5749,7 @@ function ApplyTableAlignmentClassesToWrap(wrap: HTMLElement, data: TableData): v
 
 		CELL.dataset.source       = SOURCE.text;
 		CELL.dataset.editableText = SOURCE.editableText;
-		ApplyCellAlignmentClasses(CELL, SOURCE.text);
+		ApplyCellAlignmentClasses(CELL, SOURCE.text, GetTableColumnAlign(data, POSITION.column));
 	}
 }
 
@@ -5818,10 +5916,11 @@ function PersistEditingTableCellsAt(view: EditorView, tableFrom: number): void {
 /**
  * セルソースの配置クラスを正規化する
  * @param sourceText - セルソース
+ * @param columnAlign - 区切り行から読んだ列の横位置
  * @returns 正規化したセルソースの配置クラス
  */
-function TableAlignmentClassKey(sourceText: string): string {
-	return CellAlignmentClassNames(ParseCellSpan(sourceText)).split(/\s+/).filter(Boolean).sort().join(' ');
+function TableAlignmentClassKey(sourceText: string, columnAlign: CellAlign): string {
+	return CellAlignmentClassNames(ParseCellSpan(sourceText), columnAlign).split(/\s+/).filter(Boolean).sort().join(' ');
 }
 
 /**
@@ -5860,7 +5959,7 @@ function TableDomMatchesAlignment(dom: HTMLElement, data: TableData): boolean {
 		}
 
 		// 配置クラスが文書と違うセルがあれば、表を作り直す
-		if (ReadCellAlignmentClassKey(CELL) !== TableAlignmentClassKey(SOURCE.text)) {
+		if (ReadCellAlignmentClassKey(CELL) !== TableAlignmentClassKey(SOURCE.text, GetTableColumnAlign(data, POSITION.column))) {
 			return false;
 		}
 	}
@@ -6021,7 +6120,7 @@ export class TableWidget extends WidgetType {
 			// ソース文字列が前回の表示と違うか。同じなら DOM を埋め直さない
 			const CHANGED             = CELL.dataset.source !== SOURCE.text;
 			CELL.dataset.inlineRanges = JSON.stringify(SOURCE.inlineRanges);
-			ApplyCellAlignmentClasses(CELL, SOURCE.text);
+			ApplyCellAlignmentClasses(CELL, SOURCE.text, GetTableColumnAlign(DATA, POSITION.column));
 			CELL.dataset.source       = SOURCE.text;
 			CELL.dataset.editableText = SOURCE.editableText;
 			// 編集中セルは、入力中の DOM を維持する。文書だけが戻ったときだけ中身を合わせる
@@ -6663,7 +6762,8 @@ export class TableWidget extends WidgetType {
 						// この列
 						column: index
 					},
-					this.DATA.headerSources[index]?.text ?? ''
+					this.DATA.headerSources[index]?.text ?? '',
+					GetTableColumnAlign(this.DATA, index)
 				);
 				TR.appendChild(CELL);
 			}
@@ -6696,7 +6796,7 @@ export class TableWidget extends WidgetType {
 
 					// 本体セル。ソースが無い列は空
 					const CELL = CREATE_CELL('td', ROW[index] ?? [], this.DATA.rowSources[rowIndex]?.[index], POSITION);
-					ApplyCellSpan(CELL, OCCUPANCY, POSITION, this.DATA.rowSources[rowIndex]?.[index]?.text ?? '');
+					ApplyCellSpan(CELL, OCCUPANCY, POSITION, this.DATA.rowSources[rowIndex]?.[index]?.text ?? '', GetTableColumnAlign(this.DATA, index));
 					TR.appendChild(CELL);
 				}
 

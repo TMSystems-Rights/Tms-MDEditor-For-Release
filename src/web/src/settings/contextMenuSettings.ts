@@ -15,7 +15,7 @@ export type ContextMenuKind = 'editor' | 'tab';
  * エディタ右クリックの既定順
  * 区切り線の ID も含む。実行中には変えない
  */
-export const DEFAULT_EDITOR_CONTEXT_MENU_ORDER = ['undo', 'redo', 'editorSeparatorClipboard', 'cut', 'copy', 'paste', 'pastePlain', 'selectAll', 'editorSeparatorSearch', 'find', 'replace', 'editorSeparatorContext', 'toggleCheckbox', 'mergeTableCells', 'unmergeTableCells', 'alignTableCellLeft', 'alignTableCellCenter', 'alignTableCellRight', 'valignTableCellTop', 'valignTableCellMiddle', 'valignTableCellBottom', 'insertTable', 'insertTableRowsBefore', 'insertTableRowsAfter', 'deleteTableRows', 'moveTableRowsUp', 'moveTableRowsDown', 'insertTableColumnsBefore', 'insertTableColumnsAfter', 'deleteTableColumns', 'moveTableColumnsLeft', 'moveTableColumnsRight', 'openLink', 'editorSeparatorView', 'collapseAllHeadings', 'expandAllHeadings', 'toggleViewMode', 'toggleOutline', 'editorSeparatorSplit', 'splitHorizontal', 'splitVertical', 'unsplit'] as const;
+export const DEFAULT_EDITOR_CONTEXT_MENU_ORDER = ['undo', 'redo', 'editorSeparatorClipboard', 'cut', 'copy', 'paste', 'pastePlain', 'selectAll', 'editorSeparatorSearch', 'find', 'replace', 'editorSeparatorContext', 'toggleCheckbox', 'mergeTableCells', 'unmergeTableCells', 'alignTableCellLeft', 'alignTableCellCenter', 'alignTableCellRight', 'valignTableCellTop', 'valignTableCellMiddle', 'valignTableCellBottom', 'insertTable', 'insertTableRowsBefore', 'insertTableRowsAfter', 'deleteTableRows', 'moveTableRowsUp', 'moveTableRowsDown', 'insertTableColumnsBefore', 'insertTableColumnsAfter', 'deleteTableColumns', 'moveTableColumnsLeft', 'moveTableColumnsRight', 'alignTableColumnLeft', 'alignTableColumnCenter', 'alignTableColumnRight', 'openLink', 'editorSeparatorView', 'collapseAllHeadings', 'expandAllHeadings', 'toggleViewMode', 'toggleOutline', 'editorSeparatorSplit', 'splitHorizontal', 'splitVertical', 'unsplit'] as const;
 
 /**
  * タブ右クリックの既定順
@@ -70,6 +70,12 @@ export const CONTEXT_MENU_ITEM_LABELS: Record<string, string> = {
 	moveTableColumnsLeft: '選択した列を左へ移動',
 	// 選択した列を右へ動かす
 	moveTableColumnsRight: '選択した列を右へ移動',
+	// 列の文字を左へ寄せる。区切り行を書き換える
+	alignTableColumnLeft: '列を左詰め',
+	// 列の文字を中央へ寄せる。区切り行を書き換える
+	alignTableColumnCenter: '列を中央揃え',
+	// 列の文字を右へ寄せる。区切り行を書き換える
+	alignTableColumnRight: '列を右詰め',
 	// 選択セルを一つにまとめる
 	mergeTableCells: 'セルを結合',
 	// 結合したセルを分け直す
@@ -280,7 +286,13 @@ function InsertMissingContextMenuItem(result: string[], itemId: string): void {
 		// 列の左移動は、列削除の直後
 		moveTableColumnsLeft: 'deleteTableColumns',
 		// 列の右移動は、左移動の直後
-		moveTableColumnsRight: 'moveTableColumnsLeft'
+		moveTableColumnsRight: 'moveTableColumnsLeft',
+		// 列の左詰めは、列の右移動の直後
+		alignTableColumnLeft: 'moveTableColumnsRight',
+		// 列の中央揃えは、列の左詰めの直後
+		alignTableColumnCenter: 'alignTableColumnLeft',
+		// 列の右詰めは、列の中央揃えの直後
+		alignTableColumnRight: 'alignTableColumnCenter'
 	};
 	// この項目の直前に置く ID。表操作でなければ undefined
 	const TABLE_AFTER_ID                      = TABLE_AFTER[itemId];

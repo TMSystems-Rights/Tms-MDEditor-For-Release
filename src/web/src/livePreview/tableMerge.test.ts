@@ -7,7 +7,7 @@ import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/
 import { describe, expect, it } from 'vitest';
 import { CreateTmsMarkdownSupport } from '../editor/createTmsMarkdown';
 import { CreateDocumentContextExtensions } from './documentContext';
-import { BuildAlignTableCellsChanges, BuildMergeTableCellsChanges, BuildTableLayoutChange, BuildTableOccupancy, BuildUnmergeTableCellsChanges, CellAlignmentClassNames, DescribeTableCellSelection, FormatCellSpan, IsMultiCellTableSelectionRect, GetTableMergeActionState, GetVisibleAdjacentTableCellPosition, IsCoveredTableCell, ParseCellSpan, ReadTableLayout, ResolveTableMergeRect } from './tableMerge';
+import { BuildAlignTableCellsChanges, BuildAlignTableColumnsChanges, BuildMergeTableCellsChanges, BuildTableLayoutChange, BuildTableOccupancy, BuildUnmergeTableCellsChanges, CellAlignmentClassNames, DescribeTableCellSelection, FormatCellSpan, IsMultiCellTableSelectionRect, GetTableMergeActionState, GetVisibleAdjacentTableCellPosition, IsCoveredTableCell, ParseCellSpan, ParseDelimiterCellAlign, ParseDelimiterRowAligns, ReadTableLayout, ReplaceDelimiterRowAligns, ResolveTableMergeRect } from './tableMerge';
 import { ApplyTableAlignSnapshot, ApplyTableMergeSnapshot, BuildTableCellChange, CollapseTableDocumentChanges, ExtractTableData, GetTableDataIdentity, ResolveTableMergeTargetFromParts, SyncRenderedTableAlignment } from './tableWidget';
 import { syntaxTree } from '@codemirror/language';
 
@@ -115,8 +115,8 @@ describe('tableMerge', () => {
 		expect(ParseCellSpan('見出し{valign=middle}')).toMatchObject({
 			// 表示する文字。記法は含まない
 			text: '見出し',
-			// 横の既定。left
-			align: 'left',
+			// 横位置の属性が無い。表示は区切り行に従う
+			align: null,
 			// 上下中央
 			valign: 'middle'
 		});
@@ -145,9 +145,12 @@ describe('tableMerge', () => {
 			valign: 'middle'
 		});
 		expect(FormatCellSpan('100', 1, 1, 'right')).toBe('100{align=right}');
-		expect(FormatCellSpan('見出し', 1, 1, 'left', 'middle')).toBe('見出し{valign=middle}');
+		expect(FormatCellSpan('見出し', 1, 1, null, 'middle')).toBe('見出し{valign=middle}');
 		expect(FormatCellSpan('新キャラ', 3, 1, 'center', 'middle')).toBe('新キャラ{colspan=3 align=center valign=middle}');
-		expect(FormatCellSpan('A', 1, 1, 'left', 'top')).toBe('A');
+		expect(FormatCellSpan('A', 1, 1, null, 'top')).toBe('A');
+		// 左の指定も書く。区切り行が右寄せや中央寄せの列で、セルだけ左へ戻すため
+		expect(FormatCellSpan('A', 1, 1, 'left')).toBe('A{align=left}');
+		expect(ParseCellSpan('A{align=left}').align).toBe('left');
 		expect(
 			CellAlignmentClassNames({
 				// 左右中央。クラスが付く
@@ -185,7 +188,7 @@ describe('tableMerge', () => {
 			// 行高。px
 			rowheights: [32, 40]
 		});
-		expect(FormatCellSpan('', 1, 1, 'left', 'top', [120, 80], [32, 40])).toBe('{colwidths=120,80 rowheights=32,40}');
+		expect(FormatCellSpan('', 1, 1, null, 'top', [120, 80], [32, 40])).toBe('{colwidths=120,80 rowheights=32,40}');
 		expect(FormatCellSpan('A', 2, 1, 'center', 'top', [100, 90], [])).toBe('A{colspan=2 align=center colwidths=100,90}');
 	});
 
@@ -743,6 +746,102 @@ describe('tableMerge', () => {
 		});
 		expect(WRITTEN?.map((change) => change.insert)).toEqual(['B{align=center valign=middle}', 'A{align=center valign=middle}']);
 		expect(BuildAlignTableCellsChanges(DATA, RECT, { align: 'left' })?.[0]?.insert).toBe('B');
+	});
+
+	it('区切り行から列の横位置を読む', () => {
+		expect(ParseDelimiterRowAligns('| --------- | :------ | :------: | ------: |')).toEqual(['left', 'left', 'center', 'right']);
+		expect(ParseDelimiterRowAligns(':-:|--:')).toEqual(['center', 'right']);
+		expect(ParseDelimiterRowAligns('  ')).toEqual([]);
+		expect(ParseDelimiterCellAlign(' abc ')).toBe('left');
+		// 区切り行に既定、左、中央、右を書いた 4 列の表
+		const DATA = TableData(CreateState('| A | B | C | D |\n| --- | :-- | :-: | --: |\n| 0 | 1 | 2 | 3 |\n'));
+		expect(DATA.columnAligns).toEqual(['left', 'left', 'center', 'right']);
+	});
+
+	it('セルの横位置の属性を優先し、無ければ区切り行に従う', () => {
+		expect(
+			CellAlignmentClassNames(
+				{
+					// 横位置の属性が無い。区切り行の右に従う
+					align: null,
+					// 縦の既定。クラスは付けない
+					valign: 'top'
+				},
+				'right'
+			)
+		).toBe('cm-md-table-align-right');
+		expect(
+			CellAlignmentClassNames(
+				{
+					// セルの属性で左を指定。区切り行の右より優先する
+					align: 'left',
+					// 縦の既定。クラスは付けない
+					valign: 'top'
+				},
+				'right'
+			)
+		).toBe('');
+	});
+
+	it('区切り行と違う横位置だけセルへ書き、同じなら属性を外す', () => {
+		// 2 列とも右寄せの表。左のセルは属性が無く、右のセルは中央を指定している
+		const DATA = TableData(CreateState('| A | B |\n| --: | --: |\n| 0 | 1{align=center} |\n'));
+		// データ行の 2 列
+		const RECT = {
+			// 開始行。最初のデータ行
+			startRow: 1,
+			// 開始列。左端
+			startColumn: 0,
+			// 終了行。同じ行
+			endRow: 1,
+			// 終了列。右端
+			endColumn: 1
+		};
+		// 区切り行と違う左は、両方のセルへ書く
+		expect(BuildAlignTableCellsChanges(DATA, RECT, { align: 'left' })?.map((change) => change.insert)).toEqual(['1{align=left}', '0{align=left}']);
+		// 区切り行と同じ右は、属性のあるセルだけ外す
+		expect(BuildAlignTableCellsChanges(DATA, RECT, { align: 'right' })?.map((change) => change.insert)).toEqual(['1']);
+	});
+
+	it('区切り行の列範囲だけ横位置を書き換え、幅と空白を保つ', () => {
+		expect(ReplaceDelimiterRowAligns('| --------- | :------ | :------: | ------: |', 0, 0, 'right')).toBe('| --------: | :------ | :------: | ------: |');
+		expect(ReplaceDelimiterRowAligns('| --------- | :------ | :------: | ------: |', 1, 2, 'center')).toBe('| --------- | :-----: | :------: | ------: |');
+		expect(ReplaceDelimiterRowAligns('| --- | --- |', 0, 1, 'left')).toBe('| :--- | :--- |');
+		expect(ReplaceDelimiterRowAligns('---|---', 1, 1, 'center')).toBe('---|:---:');
+		// 区切り行より右の列は足さない
+		expect(ReplaceDelimiterRowAligns('| --- |', 0, 3, 'right')).toBe('| ---: |');
+	});
+
+	it('列の横位置を区切り行へ書き、その列のセルの横位置の属性はすべて外す', () => {
+		// 2 列目に右と中央のセル属性がある表
+		const DATA    = TableData(CreateState('| A | B |\n| --- | --- |\n| 0 | 1{align=right} |\n| 00 | 11{align=center valign=middle} |\n'));
+		// 2 列目を右詰めにする変更
+		const CHANGES = BuildAlignTableColumnsChanges(DATA, 1, 1, 'right');
+		// 変更を当てた状態。表全体を 1 回で書き換える
+		const STATE   = CreateState('| A | B |\n| --- | --- |\n| 0 | 1{align=right} |\n| 00 | 11{align=center valign=middle} |\n').update({ changes: CHANGES ?? [] }).state;
+		// 右も中央も外す。縦位置の属性は残す
+		expect(STATE.doc.toString()).toBe('| A | B |\n| --- | ---: |\n| 0 | 1 |\n| 00 | 11{valign=middle} |\n');
+		// 同じ横位置をもう一度選んでも、文書は変えない
+		expect(BuildAlignTableColumnsChanges(TableData(STATE), 1, 1, 'right')).toBeNull();
+	});
+
+	it('結合セルは、原点の列の横位置としてだけ扱う', () => {
+		// 見出しの左セルが 2 列をまたぐ表
+		const DATA = TableData(CreateState('| A{colspan=2 align=center} |  |\n| --- | --- |\n| 0 | 1 |\n'));
+		// 2 列目だけを中央揃えにする。見出しの結合セルは 1 列目が原点なので触らない
+		expect(BuildAlignTableColumnsChanges(DATA, 1, 1, 'center')?.map((change) => change.insert)).toEqual(['| --- | :---: |']);
+		// 1 列目を中央揃えにすると、原点が 1 列目の結合セルの横位置の属性を外す
+		expect(BuildAlignTableColumnsChanges(DATA, 0, 0, 'center')?.map((change) => change.insert)).toEqual(['| :---: | --- |', 'A{colspan=2}']);
+		// 1 列目を右詰めにしたときも、値の違う中央の属性を外す
+		expect(BuildAlignTableColumnsChanges(DATA, 0, 0, 'right')?.map((change) => change.insert)).toEqual(['| ---: | --- |', 'A{colspan=2}']);
+	});
+
+	it('区切り行の横位置だけを変えても、表の再描画判定キーが変わる', () => {
+		// 既定の区切り行の表
+		const BEFORE = TableData(CreateState('| A |\n| --- |\n| 0 |\n'));
+		// 区切り行だけ右寄せにした表
+		const AFTER  = TableData(CreateState('| A |\n| --: |\n| 0 |\n'));
+		expect(GetTableDataIdentity(AFTER)).not.toBe(GetTableDataIdentity(BEFORE));
 	});
 
 	it('1セルだけの矩形は塗らず、複数セルだけ塗る', () => {

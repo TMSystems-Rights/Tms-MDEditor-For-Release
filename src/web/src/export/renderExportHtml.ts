@@ -25,7 +25,7 @@ import { FindCalloutInfo } from '../livePreview/lineDecorations';
 import { FindWidestOrderedListLabel, FormatOrderedListItemLabel, ResolveListNumbering } from '../livePreview/orderedListLabels';
 import { ExtractFencedCodeInfo, ExtractFencedCodeText, IsMermaidFencedCode, RenderMermaidSource, type MermaidRenderFont } from '../livePreview/mermaidWidget';
 import { ExtractTableData, type TableCellNode } from '../livePreview/tableWidget';
-import { BuildTableOccupancy, CellAlignmentClassNames, IsCoveredTableCell, ParseCellSpan, ReadTableLayout } from '../livePreview/tableMerge';
+import { BuildTableOccupancy, CellAlignmentClassNames, GetTableColumnAlign, IsCoveredTableCell, ParseCellSpan, ReadTableLayout, type CellAlign } from '../livePreview/tableMerge';
 import { ClampColumnWidth, ClampRowHeight } from '../livePreview/tableResize';
 import { IsHtmlTableBlock, SanitizeHtmlTable } from '../livePreview/htmlTable';
 import { EXPORT_OUTLINE_CSS, EXPORT_PREVIEW_CSS, EXPORT_PRINT_CSS, EXPORT_THEME_DARK_CSS, EXPORT_THEME_LIGHT_CSS } from './exportCss';
@@ -1133,8 +1133,8 @@ async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<st
 
 		// その列の結合。占有が無ければ 1 マスとして扱う
 		const SPAN  = OCCUPANCY.cells[0]?.[index];
-		// colspan、rowspan、配置。1 や未指定の方向は属性にしない
-		const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.headerSources[index]?.text ?? ''));
+		// colspan、rowspan、配置。1 や未指定の方向は属性にしない。横位置の属性が無ければ区切り行に従う
+		const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.headerSources[index]?.text ?? ''), GetTableColumnAlign(DATA, index));
 		HEAD_CELLS.push(`<th${ATTRS}>${await TableCellToHtml(context, DATA.headers[index] ?? [])}</th>`);
 	}
 
@@ -1162,8 +1162,8 @@ async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<st
 
 			// そのセルの結合。占有が無ければ 1 マス
 			const SPAN  = OCCUPANCY.cells[POSITION.row]?.[POSITION.column];
-			// colspan、rowspan、配置
-			const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.rowSources[rowIndex]?.[index]?.text ?? ''));
+			// colspan、rowspan、配置。横位置の属性が無ければ区切り行に従う
+			const ATTRS = HtmlCellAttribute(SPAN?.colspan ?? 1, SPAN?.rowspan ?? 1, ParseCellSpan(DATA.rowSources[rowIndex]?.[index]?.text ?? ''), GetTableColumnAlign(DATA, index));
 			CELLS.push(`<td${ATTRS}>${await TableCellToHtml(context, ROW[index] ?? [])}</td>`);
 		}
 
@@ -1185,10 +1185,11 @@ async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<st
  * セルの結合と配置を、HTML 属性の文字列にする
  * @param colspan - 横方向の結合数。1 のときは属性を出さない
  * @param rowspan - 縦方向の結合数。1 のときは属性を出さない
- * @param span - 水平と垂直の配置。未指定の方向は属性を出さない
+ * @param span - セルの属性から読んだ水平と垂直の配置
+ * @param columnAlign - 区切り行から読んだ列の横位置。セルに横位置の属性が無いときに使う
  * @returns 先頭に空白を含む属性。何も無ければ空文字
  */
-function HtmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<typeof ParseCellSpan>): string {
+function HtmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<typeof ParseCellSpan>, columnAlign: CellAlign): string {
 	// 出す属性。1 マスで配置も無ければ空のまま
 	const PARTS: string[] = [];
 	// 横に 2 マス以上つながっている
@@ -1201,8 +1202,8 @@ function HtmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<ty
 		PARTS.push(` rowspan="${rowspan}"`);
 	}
 
-	// 配置のクラス。未指定なら空文字
-	const CLASS_NAME = CellAlignmentClassNames(span);
+	// 配置のクラス。左詰めかつ上詰めなら空文字
+	const CLASS_NAME = CellAlignmentClassNames(span, columnAlign);
 	// 配置クラスがある
 	if (CLASS_NAME.length > 0) {
 		PARTS.push(` class="${CLASS_NAME}"`);

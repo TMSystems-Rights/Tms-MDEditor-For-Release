@@ -22,6 +22,9 @@ export const TABLE_MENU_ACTIONS = [
 	'deleteTableColumns',
 	'moveTableColumnsLeft',
 	'moveTableColumnsRight',
+	'alignTableColumnLeft',
+	'alignTableColumnCenter',
+	'alignTableColumnRight',
 	'mergeTableCells',
 	'unmergeTableCells',
 	'alignTableCellLeft',
@@ -68,7 +71,7 @@ export type TableMenuRuntimeContext = {
 	} | null;
 	/**
 	 * セル範囲を選んでいるときの結合可否
-	 * セル選択が無いときは null。配置の変更は選択があるだけで有効にする
+	 * セル選択が無いときは null。セルと列の配置の変更は、選択があるだけで有効にする
 	 */
 	cells: {
 		/** 選択セルを結合できるか */
@@ -119,6 +122,12 @@ export function BuildTableMenuEnabledState(context: TableMenuRuntimeContext): Ta
 		moveTableColumnsLeft    : COLUMNS && context.structure?.canMovePrevious === true,
 		// 選択列を右へ動かせる。列選択かつ次方向へ動けるときだけ true。どちらか一方が欠けても false
 		moveTableColumnsRight   : COLUMNS && context.structure?.canMoveNext === true,
+		// 列を左詰めにできる。列選択かセル範囲があり、編集可能なら true。どちらも無ければ false
+		alignTableColumnLeft    : COLUMNS || CELLS,
+		// 列を中央揃えにできる。列選択かセル範囲があり、編集可能なら true。どちらも無ければ false
+		alignTableColumnCenter  : COLUMNS || CELLS,
+		// 列を右詰めにできる。列選択かセル範囲があり、編集可能なら true。どちらも無ければ false
+		alignTableColumnRight   : COLUMNS || CELLS,
 		// 選択セルを結合できる。セル選択かつ結合可のときだけ true。どちらか一方が欠けても false
 		mergeTableCells         : CELLS && context.cells?.canMerge === true,
 		// 結合を解除できる。セル選択かつ解除可のときだけ true。どちらか一方が欠けても false

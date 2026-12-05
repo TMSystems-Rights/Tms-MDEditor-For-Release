@@ -136,6 +136,15 @@ describe('renderExportHtml', () => {
 		expect(HTML).not.toContain('{align=right');
 	});
 
+	it('GFM 表の区切り行の寄せを class にし、セルの align を優先する', async () => {
+		// 区切り行で中央と右を指定した表。右の列の 2 行目だけ、セルの属性で左へ戻す
+		const HTML = await Render('| A | B | C |\n| --- | :-: | --: |\n| 0 | 1 | 2 |\n| 00 | 11 | 22{align=left} |\n');
+		expect(HTML).toContain('<th class="cm-md-table-align-center">');
+		expect(HTML).toContain('<td class="cm-md-table-align-right">2</td>');
+		expect(HTML).toContain('<td>22</td>');
+		expect(HTML).toContain('<td>0</td>');
+	});
+
 	it('GFM 表の colwidths / rowheights を出す', async () => {
 		// 列幅と行高。col と tr の style になる
 		const HTML = await Render('| {colwidths=120,80 rowheights=32,48} |   |\n| --- | --- |\n| A | B |\n');

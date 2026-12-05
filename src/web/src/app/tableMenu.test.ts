@@ -43,6 +43,31 @@ describe('buildTableMenuEnabledState', () => {
 		expect(STATE.moveTableRowsUp).toBe(false);
 		expect(STATE.moveTableRowsDown).toBe(true);
 		expect(STATE.insertTableColumnsBefore).toBe(false);
+		expect(STATE.alignTableColumnLeft).toBe(false);
+	});
+
+	it('列選択では列の揃えを有効にする', () => {
+		// メニューの各項目の有効と無効
+		const STATE = BuildTableMenuEnabledState({
+			...BASE,
+			// 表の中
+			inMarkdownTable: true,
+			// 先頭以外の列を 1 つ選んでいる
+			structure: {
+				// 列を選んでいる
+				axis: 'column',
+				// 削除できる
+				canDelete: true,
+				// 左へ動かせる
+				canMovePrevious: true,
+				// 右端なので右へは動かせない
+				canMoveNext: false
+			}
+		});
+		expect(STATE.alignTableColumnLeft).toBe(true);
+		expect(STATE.alignTableColumnCenter).toBe(true);
+		expect(STATE.alignTableColumnRight).toBe(true);
+		expect(STATE.alignTableCellLeft).toBe(false);
 	});
 
 	it('セル範囲では配置と可能な結合操作を有効にする', () => {
@@ -56,6 +81,7 @@ describe('buildTableMenuEnabledState', () => {
 		expect(STATE.unmergeTableCells).toBe(false);
 		expect(STATE.alignTableCellCenter).toBe(true);
 		expect(STATE.valignTableCellBottom).toBe(true);
+		expect(STATE.alignTableColumnRight).toBe(true);
 	});
 
 	it.each([
