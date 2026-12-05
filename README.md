@@ -371,6 +371,8 @@ $target = git rev-parse HEAD
 $originalGhToken = $env:GH_TOKEN
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
 $portableHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $portable).Hash.ToLowerInvariant()
+# Release ノート。ハッシュを囲む ` はシングルクォートの中に書く。ダブルクォートの中では PowerShell のエスケープ文字になり、行の間の改行が入らない
+$notes = "TMS-MDEditor $tag`n`n" + 'Installer SHA-256: `' + $hash + '`' + "`n" + 'Portable ZIP SHA-256: `' + $portableHash + '`'
 
 try {
 	if ([string]::IsNullOrWhiteSpace($env:GITHUB_RELEASE_TOKEN)) {
@@ -389,7 +391,7 @@ try {
 			--repo $repo `
 			--target $target `
 			--title $tag `
-			--notes "TMS-MDEditor $tag`n`nInstaller SHA-256: ``$hash``nPortable ZIP SHA-256: ``$portableHash``"
+			--notes $notes
 	}
 	if ($LASTEXITCODE -ne 0) { throw "GitHub Release の作成または更新に失敗しました。" }
 

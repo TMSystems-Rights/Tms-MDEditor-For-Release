@@ -67,6 +67,8 @@ $target = git rev-parse HEAD
 $originalGhToken = $env:GH_TOKEN
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
 $portableHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $portable).Hash.ToLowerInvariant()
+# Release ノート。ハッシュを囲む ` はシングルクォートの中に書く。ダブルクォートの中では PowerShell のエスケープ文字になり、行の間の改行が入らない
+$notes = "TMS-MDEditor $tag`n`n" + 'Installer SHA-256: `' + $hash + '`' + "`n" + 'Portable ZIP SHA-256: `' + $portableHash + '`'
 
 try {
 	if ([string]::IsNullOrWhiteSpace($env:GITHUB_RELEASE_TOKEN)) {
@@ -85,7 +87,7 @@ try {
 			--repo $repo `
 			--target $target `
 			--title $tag `
-			--notes "TMS-MDEditor $tag`n`nInstaller SHA-256: ``$hash``nPortable ZIP SHA-256: ``$portableHash``"
+			--notes $notes
 	}
 	if ($LASTEXITCODE -ne 0) { throw "GitHub Release の作成または更新に失敗しました。" }
 
@@ -99,7 +101,7 @@ try {
 }
 ```
 
-最後の `gh release view` の出力で、GitHub Release の assets にインストーラとポータブル ZIP、ZIP の SHA-256 があることを確認する。Release ノートのインストーラ SHA-256 は自動更新の改ざん検知に使う。
+最後の `gh release view` の出力で、GitHub Release の assets にインストーラとポータブル ZIP、ZIP の SHA-256 があることを確認する。Release ノートのインストーラ SHA-256 は自動更新の改ざん検知に使う。ノートは 4 行とする（1 行目は `TMS-MDEditor v<version>`、2 行目は空行、3 行目は ``Installer SHA-256: `<64 桁>` ``、4 行目は ``Portable ZIP SHA-256: `<64 桁>` ``）。自動更新はノートの中で最初に見つかった SHA-256 を使うため、インストーラの行を先に置く。
 
 ## 公開後の確認（必須）
 
