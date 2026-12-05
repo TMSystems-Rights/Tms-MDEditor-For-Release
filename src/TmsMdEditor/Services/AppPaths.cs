@@ -221,7 +221,7 @@ internal static class AppPaths
 #if DEBUG
 		return DEV_APP_FOLDER;
 #else
-		return ProdAppFolder;
+		return PROD_APP_FOLDER;
 #endif
 	}
 }
