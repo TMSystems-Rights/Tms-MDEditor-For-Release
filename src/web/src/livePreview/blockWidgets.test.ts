@@ -53,6 +53,7 @@ import {
 	NormalizeEditableCellDomText,
 	NormalizeTableCellSource,
 	ObserveTableStructureGeometry,
+	ResolveTableStructureLift,
 	ResolveTableStructureOffset,
 	RestoreTableCellFocus,
 	SnapshotActiveTableMenu,
@@ -143,6 +144,14 @@ describe('blockWidgets', () => {
 		expect(ResolveTableStructureOffset(0, 26, true)).toBe(26);
 		expect(ResolveTableStructureOffset(32, 26, true)).toBe(32);
 		expect(ResolveTableStructureOffset(0, 26, false)).toBe(0);
+	});
+
+	it('選択ヘッダーを重ねる量は余地があれば全量、文書先頭など余地が足りなければ余地の分だけにする', () => {
+		expect(ResolveTableStructureLift(120, 26)).toBe(26);
+		expect(ResolveTableStructureLift(26, 26)).toBe(26);
+		expect(ResolveTableStructureLift(14.6, 26)).toBe(14);
+		expect(ResolveTableStructureLift(-3, 26)).toBe(0);
+		expect(ResolveTableStructureLift(Number.NaN, 26)).toBe(26);
 	});
 
 	it('複数セル選択と右クリックでは単一セル編集位置へ同期しない', () => {

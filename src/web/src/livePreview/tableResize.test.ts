@@ -542,6 +542,12 @@ describe('tableResize', () => {
 		expect(LIVE_PREVIEW_CSS).not.toMatch(/\.cm-md-table-has-structure-controls/);
 	});
 
+	it('行列選択ヘッダーを出しても表本体は動かず、ヘッダーは上と左へ重なる', () => {
+		expect(LIVE_PREVIEW_CSS).toMatch(/div\.cm-md-table-wrap\.cm-md-table-structure-controls-visible\s*\{[^}]*margin-top:\s*calc\(-0\.7em - var\(--tms-mde-table-structure-lift-top,\s*26px\)\);/s);
+		expect(LIVE_PREVIEW_CSS).toMatch(/div\.cm-md-table-wrap\.cm-md-table-structure-controls-visible\s*\{[^}]*margin-left:\s*calc\(var\(--tms-mde-table-structure-lift-left,\s*26px\) \* -1\);/s);
+		expect(LIVE_PREVIEW_CSS).toMatch(/div\.cm-md-table-wrap\.cm-md-table-structure-controls-visible\s*\{[^}]*max-width:\s*max\(0px,\s*calc\(var\(--tms-mde-table-max-width,\s*100%\) - 26px \+ var\(--tms-mde-table-structure-lift-left,\s*26px\)\)\);/s);
+	});
+
 	it('HTML出力でも表本体を縮めずラッパーで横スクロールする', () => {
 		expect(EXPORT_PREVIEW_CSS).toMatch(/\.cm-md-table-wrap,[\s\S]*?\.cm-md-html-table-wrap\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*100%;[^}]*overflow-x:\s*auto;/s);
 		expect(EXPORT_PREVIEW_CSS).toMatch(/\.cm-md-table\s*\{[^}]*width:\s*max-content;[^}]*line-height:\s*1\.4;/s);

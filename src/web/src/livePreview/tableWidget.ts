@@ -4531,6 +4531,10 @@ const TABLE_STRUCTURE_CONTROLS_VISIBLE_CLASS = 'cm-md-table-structure-controls-v
 const TABLE_GEOMETRY_CHANGE_EVENT            = 'tms-mde-table-geometry-change';
 /** 選択ヘッダーのために空ける余白（px） */
 const TABLE_STRUCTURE_CONTROLS_GUTTER_PX     = 26;
+/** 選択ヘッダーを表の上へ重ねる量を枠へ渡す CSS 変数。未設定なら CSS 側で 26px */
+const TABLE_STRUCTURE_LIFT_TOP_PROPERTY      = '--tms-mde-table-structure-lift-top';
+/** 選択ヘッダーを表の左へ重ねる量を枠へ渡す CSS 変数。未設定なら CSS 側で 26px */
+const TABLE_STRUCTURE_LIFT_LEFT_PROPERTY     = '--tms-mde-table-structure-lift-left';
 
 /**
  * 選択ヘッダーの基準となる表本体とラッパーの両方をサイズ監視する
@@ -4553,6 +4557,22 @@ export function ObserveTableStructureGeometry(observer: Pick<ResizeObserver, 'ob
  */
 export function ResolveTableStructureOffset(measuredOffset: number, controlPadding: number, controlsVisible: boolean): number {
 	return controlsVisible ? Math.max(measuredOffset, controlPadding) : measuredOffset;
+}
+
+/**
+ * 選択ヘッダーを表の外側へ重ねる量を、エディタのスクロール領域に残る余地へ収める
+ * 重ねた分だけ、ヘッダーを出しても表本体は動かない。余地が足りない分は表が押される
+ * @param space - 表本体の外側に残る余地（px）。上はスクロール内容の上端まで、左は行番号の列の右端まで
+ * @param controlPadding - 選択ヘッダーのための余白（px）
+ * @returns 重ねる量（px）。0 以上 controlPadding 以下の整数。余地が数値でなければ controlPadding
+ */
+export function ResolveTableStructureLift(space: number, controlPadding: number): number {
+	// 余地が測れないときは全量を重ねる。表が描かれる前の計測で起きる
+	if (!Number.isFinite(space)) {
+		return controlPadding;
+	}
+
+	return Math.max(0, Math.min(controlPadding, Math.floor(space)));
 }
 
 /**
@@ -4662,6 +4682,10 @@ function AttachTableStructureControls(wrap: HTMLElement, table: HTMLTableElement
 	let anchor: { axis: TableStructureAxis; group: TableStructureRange } | null = null;
 	// 左ボタンを押したままか。離すと false
 	let dragging                                                                = false;
+	// 選択ヘッダーを表の上へ重ねている量（px）。CSS 変数の既定と同じ全量から始める
+	let liftTop                                                                 = TABLE_STRUCTURE_CONTROLS_GUTTER_PX;
+	// 選択ヘッダーを表の左へ重ねている量（px）。CSS 変数の既定と同じ全量から始める
+	let liftLeft                                                                = TABLE_STRUCTURE_CONTROLS_GUTTER_PX;
 
 	/**
 	 * 行または列の選択ボタンを作る
@@ -4711,8 +4735,47 @@ function AttachTableStructureControls(wrap: HTMLElement, table: HTMLTableElement
 		ROW_HEAD.style.marginBottom = `${-HEADER_HEIGHT}px`;
 	};
 
-	/** ボタンを表の実寸へ合わせる */
+	/**
+	 * 選択ヘッダーを表の上と左へ重ねる量を、エディタのスクロール領域に残る余地から決める
+	 * 文書先頭の表のように余地が足りないときだけ量を減らし、ヘッダーがスクロール領域の外で切れないようにする
+	 */
+	const SYNC_LIFT = (): void => {
+		// ヘッダーを隠しているときと、表が文書から外れたときは測らない。どちらか一方でも戻る
+		if (CONTROLS.hidden || !table.isConnected) {
+			return;
+		}
+
+		// エディタのスクロール領域。余地を測る基準
+		const SCROLLER      = view.scrollDOM;
+		// スクロール領域の画面上の矩形
+		const SCROLLER_RECT = SCROLLER.getBoundingClientRect();
+		// 表本体の画面上の矩形
+		const TABLE_RECT    = table.getBoundingClientRect();
+		// 行番号の列の幅（px）。左の余地から除く。列が無ければ 0
+		const GUTTERS_WIDTH = SCROLLER.querySelector<HTMLElement>('.cm-gutters')?.offsetWidth ?? 0;
+		// 表本体の上の余地（px）。重ねきれずに表を押した分を引き、ヘッダーが無いときの位置で測る
+		const SPACE_TOP     = TABLE_RECT.top - SCROLLER_RECT.top + SCROLLER.scrollTop + wrap.scrollTop - (TABLE_STRUCTURE_CONTROLS_GUTTER_PX - liftTop);
+		// 表本体の左の余地（px）。上と同じく、押した分を引いて測る
+		const SPACE_LEFT    = TABLE_RECT.left - SCROLLER_RECT.left + SCROLLER.scrollLeft + wrap.scrollLeft - GUTTERS_WIDTH - (TABLE_STRUCTURE_CONTROLS_GUTTER_PX - liftLeft);
+		// 次に上へ重ねる量（px）
+		const NEXT_TOP      = ResolveTableStructureLift(SPACE_TOP, TABLE_STRUCTURE_CONTROLS_GUTTER_PX);
+		// 次に左へ重ねる量（px）
+		const NEXT_LEFT     = ResolveTableStructureLift(SPACE_LEFT, TABLE_STRUCTURE_CONTROLS_GUTTER_PX);
+		// 上の量が変わったときだけ書く。同じ値を書き直してサイズ監視を空回りさせない
+		if (NEXT_TOP !== liftTop) {
+			liftTop = NEXT_TOP;
+			wrap.style.setProperty(TABLE_STRUCTURE_LIFT_TOP_PROPERTY, `${NEXT_TOP}px`);
+		}
+		// 左の量が変わったときだけ書く
+		if (NEXT_LEFT !== liftLeft) {
+			liftLeft = NEXT_LEFT;
+			wrap.style.setProperty(TABLE_STRUCTURE_LIFT_LEFT_PROPERTY, `${NEXT_LEFT}px`);
+		}
+	};
+
+	/** 重ねる量を決めてから、ボタンを表の実寸へ合わせる */
 	const SYNC = (): void => {
+		SYNC_LIFT();
 		// ラッパーの画面上の矩形
 		const WRAP_RECT   = wrap.getBoundingClientRect();
 		// 表本体の画面上の矩形

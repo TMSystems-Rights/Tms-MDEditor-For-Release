@@ -499,10 +499,18 @@
 	overflow-y: auto;
 }
 
-/* 選択帯は 24px。左と上の 26px は帯と枠線の分。見出しセルの sticky は top: 0 だけがこの padding の下に留まる */
+/*
+ * 選択帯は 24px。左と上の 26px は帯と枠線の分。見出しセルの sticky は top: 0 だけがこの padding の下に留まる
+ * padding と同じ量を負の margin で戻し、表本体はヘッダーを出す前と同じ位置に残す。帯は前の行と左の余白へ重なる
+ * 戻す量は tableWidget.ts が --tms-mde-table-structure-lift-top / -left へ書く。文書先頭の表など、スクロール領域の端で余地が足りないときだけ 26px より小さい
+ */
 .tms-mde-editor-host div.cm-md-table-wrap.cm-md-table-structure-controls-visible {
 	box-sizing: content-box;
-	max-width: max(0px, calc(var(--tms-mde-table-max-width, 100%) - 26px));
+	/* 左へ戻した分だけ幅を返す。全量を戻せば非表示のときと同じ右端になる */
+	max-width: max(0px, calc(var(--tms-mde-table-max-width, 100%) - 26px + var(--tms-mde-table-structure-lift-left, 26px)));
+	/* -0.7em は表の上下に 0.5 行を残す通常の相殺。そこへ帯の分を足す */
+	margin-top: calc(-0.7em - var(--tms-mde-table-structure-lift-top, 26px));
+	margin-left: calc(var(--tms-mde-table-structure-lift-left, 26px) * -1);
 	padding-top: 26px;
 	padding-left: 26px;
 }
