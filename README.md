@@ -4,9 +4,16 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.16.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.16.1)
+最新リリース: [v1.17.0](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.17.0)
 
 ## 変更内容
+
+### v1.17.0 の主な変更
+
+- GFM 表の区切り行の寄せ（`---` と `:--` は左、`:--:` は中央、`--:` は右）を、ライブプレビューと HTML / PDF 出力に反映する。セルに個別の寄せ（`{align}`）があれば、そちらを優先する
+- 右クリックと「テーブル → 列」メニューに、列を左詰め・中央揃え・右詰めを追加する。区切り行を書き換え、その列のセルの個別の寄せは外す。対象は、列選択があればその列、無ければ右クリックしたセル（選択範囲）がある列
+- セル単位の寄せで区切り行と違う寄せを選ぶと、左詰めもセルへ記録する（右寄せの列で、そのセルだけ左へ戻せる）。区切り行と同じ寄せを選んだときは、セルの個別の寄せを外す
+- 編集していない表で、マウスを乗せたセルを枠と薄い背景色で示す
 
 ### v1.16.1 の主な変更
 
