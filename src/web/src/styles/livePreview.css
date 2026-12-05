@@ -825,6 +825,18 @@
 	white-space: pre-wrap;
 }
 
+/* ----- 編集していない表のホバー ----- */
+/*
+ * 表のどのセルも編集しておらず、列幅や行高のドラッグ中でもないときだけ、マウスが指すセルを枠と薄い塗りで示す
+ * 選択中のセルは選択の塗りを残すため対象から外す。HTML の表はセル単位で編集しないため対象にしない
+ */
+.tms-mde-editor-host .cm-md-table:not(.cm-md-html-table, .is-resizing, :has(.cm-md-table-cell-editing)) :is(th, td):hover:not(.cm-md-table-cell-selected, .cm-md-table-structure-selected) {
+	/* 見出しと縞模様の背景色を残すため、background ではなく inset で重ねる。固定見出しの sticky を崩さないよう position は変えない */
+	box-shadow:
+		inset 0 0 0 1px var(--tms-mde-color-primary),
+		inset 0 0 0 999px color-mix(in srgb, var(--tms-mde-color-primary) 8%, transparent);
+}
+
 .tms-mde-editor-host .cm-md-table-cell-editing>div {
 	min-height: 1.4em;
 }
