@@ -4,9 +4,15 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.17.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.17.1)
+最新リリース: [v1.18.0](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.18.0)
 
 ## 変更内容
+
+### v1.18.0 の主な変更
+
+- Excel と同じく、`Ctrl+;` で現在の日付、`Ctrl+:` で現在の時刻をキャレット位置へ挿入する。本文のほか、編集中の表セルと検索欄にも入れられる。ショートカットは設定画面の「キーボード」で変えられる
+- 日付と時刻の書式を、設定画面の「エディタ」で変えられるようにする。記号は Java の DateTimeFormatter と同じ（`yyyy`、`MM`、`dd`、`E`、`HH`、`hh`、`a`、`mm`、`ss`、`SSS` など）。`YYYY` と `DD` は `yyyy` と `dd` と同じに、`ddd` と `dddd` は曜日として扱う。既定は `YYYY年MM月DD日（EEEE）` と `HH時mm分`
+- 設定画面で入力しているとき、まれにフォーカスが背面のノートへ移り、そこへ入力できてしまう不具合を直す。設定画面を開いているあいだは、背面のノートの入力、クリック、スクロール、メニューバー、ドラッグ＆ドロップを受け付けない
 
 ### v1.17.1 の主な変更
 
