@@ -100,6 +100,20 @@ describe('keybindings', () => {
 		expect(MatchesShortcut(CreateKeyEvent({ key: ' ', code: 'Space', ctrlKey: true }), 'Ctrl+Space')).toBe(true);
 	});
 
+	it('JIS 配列の Ctrl+; と Ctrl+: を日付と時刻の挿入として判定できる', () => {
+		// JIS 配列の ; と : は別の物理キーで、どちらも Shift を押さずに打てる
+		expect(MatchesShortcut(CreateKeyEvent({ key: ';', code: 'Semicolon', ctrlKey: true }), 'Ctrl+;')).toBe(true);
+		expect(MatchesShortcut(CreateKeyEvent({ key: ':', code: 'Quote', ctrlKey: true }), 'Ctrl+:')).toBe(true);
+		expect(MatchesShortcut(CreateKeyEvent({ key: ';', code: 'Semicolon', ctrlKey: true }), 'Ctrl+:')).toBe(false);
+		// US 配列の : は Shift+; なので、Shift の要らない Ctrl+: とは一致しない
+		expect(MatchesShortcut(CreateKeyEvent({ key: ':', code: 'Semicolon', ctrlKey: true, shiftKey: true }), 'Ctrl+:')).toBe(false);
+	});
+
+	it('Ctrl+; と Ctrl+: のキー入力を設定保存形式へ変換できる', () => {
+		expect(ShortcutFromKeyboardEvent(CreateKeyEvent({ key: ';', code: 'Semicolon', ctrlKey: true }))).toBe('Ctrl+;');
+		expect(ShortcutFromKeyboardEvent(CreateKeyEvent({ key: ':', code: 'Quote', ctrlKey: true }))).toBe('Ctrl+:');
+	});
+
 	it('表記順にかかわらずショートカット競合を検出する', () => {
 		expect(NormalizeShortcut('Shift+Ctrl+U')).toBe(NormalizeShortcut('Ctrl+Shift+U'));
 		expect(

@@ -227,6 +227,29 @@
 }
 
 /* ---------------------------------------------- */
+/* 日付と時刻の挿入の書式 */
+/* ---------------------------------------------- */
+
+/* 書式の入力欄の下に、いまの日時を当てはめた見本を置く */
+.tms-mde-settings-date-time-format {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* 書式の記号を読みやすくするため、入力欄は等幅にする */
+.tms-mde-settings-date-time-format input {
+	font-family: var(--tms-mde-font-mono) !important;
+}
+
+/* 見本は説明文と同じ控えめな色にし、長い書式は途中で折り返す */
+.tms-mde-settings-date-time-sample {
+	color: var(--tms-mde-color-text-muted);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------- */
 /* CSS スニペット */
 /* ---------------------------------------------- */
 

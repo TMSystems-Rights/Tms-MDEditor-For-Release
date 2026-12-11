@@ -117,6 +117,9 @@ internal static class BridgeMethod
 	/// <summary>Web側の選択状態をネイティブのテーブルメニューへ反映する</summary>
 	public const string UI_UPDATE_TABLE_MENU_STATE = "ui:updateTableMenuState";
 
+	/// <summary>Web 側のモーダル画面を開いているあいだ、ネイティブのメニューバーを無効にし、閉じたら戻す</summary>
+	public const string UI_SET_SHELL_MENU_ENABLED = "ui:setShellMenuEnabled";
+
 	/// <summary>クリップボードからプレーンテキストを読み取る</summary>
 	public const string CLIPBOARD_READ_TEXT = "clipboard:readText";
 
@@ -292,6 +295,9 @@ internal static class BridgeProperty
 
 	/// <summary>未保存タブの確認後にウィンドウを閉じてよいかを示す値</summary>
 	public const string ALLOW_CLOSE = "allowClose";
+
+	/// <summary>ネイティブのメニューバーを使えるようにするかを示す値</summary>
+	public const string ENABLED = "enabled";
 
 	/// <summary>保存、クリップボード、または貼り付け処理で受け渡すテキスト</summary>
 	public const string TEXT = "text";

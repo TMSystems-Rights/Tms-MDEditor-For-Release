@@ -75,6 +75,10 @@ export type KeybindingsSettings = {
 	print: string;
 	/** 書式を除いて貼り付ける */
 	pastePlain: string;
+	/** キャレット位置へ現在の日付を入れる。書式は `insertDateFormat` */
+	insertDate: string;
+	/** キャレット位置へ現在の時刻を入れる。書式は `insertTimeFormat` */
+	insertTime: string;
 };
 
 /**
@@ -314,6 +318,10 @@ export type AppSettings = {
 	imageBorder: ImageBorderSettings;
 	/** 番号付きリストの階層ごとの採番ルール。ライブプレビューと書き出しの表示だけに使い、文書の番号は変えない */
 	listNumbering: ListNumberingSettings;
+	/** 日付の挿入で使う書式。Java の DateTimeFormatter に倣う記号で、例は `YYYY-MM-DD` */
+	insertDateFormat: string;
+	/** 時刻の挿入で使う書式。Java の DateTimeFormatter に倣う記号で、例は `HH:mm` */
+	insertTimeFormat: string;
 	/** 新規ファイルの文字コード。既知の `EncodingKind` 文字列 */
 	newFileEncoding: string;
 	/** 新規ファイルの改行。既知の `EolKind` 文字列 */

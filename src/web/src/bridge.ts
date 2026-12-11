@@ -126,6 +126,8 @@ export const BRIDGE_METHOD = {
 	uiDismissMenus        : 'ui:dismissMenus',
 	// Web 側の表選択を、ネイティブのテーブルメニューの活性へ反映する要求名
 	uiUpdateTableMenuState: 'ui:updateTableMenuState',
+	// モーダル画面を開いているあいだ、ネイティブのメニューバーとシェルのショートカットを止める要求名
+	uiSetShellMenuEnabled : 'ui:setShellMenuEnabled',
 	// クリップボードからプレーンテキストを読む要求名
 	clipboardReadText     : 'clipboard:readText',
 	// 指定テキストをクリップボードへ書く要求名

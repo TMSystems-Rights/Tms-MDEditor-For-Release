@@ -120,6 +120,12 @@ internal sealed class MainForm : Form
 	/// </summary>
 	private string? _installerToLaunchAfterClose;
 
+	/// <summary>
+	/// Web 層のモーダル画面（設定画面）を開いているあいだ true。メニューバーを無効にしている
+	/// シェルが WebView より先に取る分割、アウトライン、Alt のメニュー操作も止める。Web 層が SetShellMenuEnabled で切り替える
+	/// </summary>
+	private bool _shellMenuLocked;
+
 	// ==============================================
 	// 初期化
 	// ==============================================
@@ -430,6 +436,30 @@ internal sealed class MainForm : Form
 	}
 
 	/// <summary>
+	/// メニューバー全体と、シェルが先に取るショートカットを使えるか切り替える
+	/// 止めるときは開いているドロップダウンを先に閉じる。各項目の活性は変えないので、戻すと止める前の状態に戻る
+	/// </summary>
+	/// <param name="enabled">false でメニューバーを無効にし、true で戻す</param>
+	internal void SetShellMenuEnabled(bool enabled)
+	{
+		// UI スレッド以外から来たとき。メニュー操作は UI スレッドへ移す
+		if (InvokeRequired)
+		{
+			BeginInvoke(() => SetShellMenuEnabled(enabled));
+			return;
+		}
+
+		// 止めるとき。開いたままのドロップダウンから項目を選ばせない
+		if (!enabled)
+		{
+			DismissShellMenus();
+		}
+
+		_shellMenuLocked   = !enabled;
+		MENU_STRIP.Enabled = enabled;
+	}
+
+	/// <summary>
 	/// テーブルメニュー項目を作り、操作 ID で後から活性を変えられるよう辞書へ入れる。初期状態は無効
 	/// </summary>
 	/// <param name="text">メニューに出す文言。アクセスキーの &amp; を含めてよい</param>
@@ -699,6 +729,12 @@ internal sealed class MainForm : Form
 	/// <param name="e">修飾キーを含むキー情報。処理したときは Handled を true にする</param>
 	private void OnWebViewKeyDown(object? sender, KeyEventArgs e)
 	{
+		// Web 層のモーダル画面を開いているとき。シェルでは処理せず、キーはモーダル画面へ渡す
+		if (_shellMenuLocked)
+		{
+			return;
+		}
+
 		// 分割かアウトラインのショートカットに一致したとき。Web 層へ渡し、キーは WebView に残さない
 		if (TryHandleSplitShortcut(e))
 		{
@@ -765,9 +801,9 @@ internal sealed class MainForm : Form
 	/// <returns>キーを処理した場合 true</returns>
 	protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
 	{
-		// フォーム全体で一致した分割・アウトラインのイベント名。対象外は null
-		string? eventName = GetSplitShortcutEventName(new KeyEventArgs(keyData));
-		// 対象外のキーのとき。基底のコマンドキー処理へ返す
+		// フォーム全体で一致した分割・アウトラインのイベント名。対象外か、モーダル画面を開いているあいだは null
+		string? eventName = _shellMenuLocked ? null : GetSplitShortcutEventName(new KeyEventArgs(keyData));
+		// 対象外のキーか、モーダル画面を開いているとき。基底のコマンドキー処理へ返す
 		if (eventName is null)
 		{
 			return base.ProcessCmdKey(ref msg, keyData);

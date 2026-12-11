@@ -8,6 +8,7 @@ import { IsCssHexColor, ToColorInputValue } from '../app/imageBorder';
 import type { AppSettings, ConfigGetResponse, ContextMenuSettings, CustomDecorationRule, CssSnippetsResponse, DataDirInfo, KeybindingsSettings, ListNumberingSettings, MigrateDataDirResponse, PickFolderResult, SaveConfigResponse } from '../types/app';
 import { FormatListNumberLabel, LIST_NUMBER_ENCLOSURE_OPTIONS, LIST_NUMBER_KIND_OPTIONS, LIST_NUMBERING_LEVEL_KEYS, ResolveListNumbering } from '../livePreview/orderedListLabels';
 import { FindShortcutConflicts, IsKnownWindowsReservedShortcut, ShortcutFromKeyboardEvent } from '../utils/keybindings';
+import { FormatDateTime } from '../utils/dateTimeFormat';
 import { CreateNewCustomDecorationRule, NormalizeCustomDecorationRules, ValidateCustomDecorationRules } from './customDecorationRules';
 import { GetCssSnippetsReloadStatus } from './cssSnippets';
 import { CONTEXT_MENU_ITEM_LABELS, CreateDefaultContextMenuSettings, IsContextMenuSeparator, MoveContextMenuItem, NormalizeContextMenuSettings, type ContextMenuKind } from './contextMenuSettings';
@@ -44,6 +45,11 @@ type SettingsModalOptions = {
 	 * @param response - 読み直したスニペット
 	 */
 	OnCssSnippetsApplied: (response: CssSnippetsResponse) => void;
+	/**
+	 * ダイアログを閉じ、背面の操作を戻したあとに呼ぶ
+	 * 開いているあいだ背面はフォーカスを受けないため、閉じたあとの入力先はここで戻す
+	 */
+	OnClosed: () => void;
 };
 
 /** 設定の 1 入力。テキスト、数値、チェック、選択のいずれか */
@@ -96,7 +102,9 @@ const KEYBINDING_DEFINITIONS: KeybindingDefinition[] = [
 	{ key: 'exportHtml', label: 'HTMLとしてエクスポート' },
 	{ key: 'exportPdf', label: 'PDFとしてエクスポート' },
 	{ key: 'print', label: '印刷' },
-	{ key: 'pastePlain', label: 'プレーンテキストとして貼り付け' }
+	{ key: 'pastePlain', label: 'プレーンテキストとして貼り付け' },
+	{ key: 'insertDate', label: '現在の日付を挿入' },
+	{ key: 'insertTime', label: '現在の時刻を挿入' }
 ];
 
 /**
@@ -146,6 +154,9 @@ export class SettingsModal {
 	/** 保存結果を出す状態行 */
 	private readonly STATUS: HTMLParagraphElement;
 
+	/** 開いているあいだ inert にした背面の要素。閉じるとき、このダイアログが付けた要素だけ inert を外す */
+	private readonly INERT_ELEMENTS: HTMLElement[] = [];
+
 	/** いま画面にある入力と設定キー。再描画で作り直す */
 	private readonly BINDINGS: ControlBinding[] = [];
 
@@ -181,6 +192,9 @@ export class SettingsModal {
 
 	/** 採番ルールの見本を、保持している設定値で書き直す関数。描き直すたびに空から積み直す */
 	private readonly LIST_NUMBERING_SAMPLE_UPDATERS: Array<() => void> = [];
+
+	/** 日付と時刻の書式の見本を、入力欄の値で書き直す関数。描き直すたびに空から積み直す */
+	private readonly DATE_TIME_SAMPLE_UPDATERS: Array<() => void> = [];
 
 	/**
 	 * 設定ダイアログの要素を作り、渡された設定は複製して持つ
@@ -220,14 +234,43 @@ export class SettingsModal {
 	}
 
 	/**
-	 * ダイアログを描いて文書へ出す
+	 * ダイアログを描いて文書へ出し、背面の画面を操作できなくする
 	 * 最初のナビ項目へフォーカスする
 	 */
 	public Open(): void {
 		this.Render();
 		this.BACKDROP.appendChild(this.CONTENT);
 		document.body.appendChild(this.BACKDROP);
+		this.SetBackgroundInert();
 		this.CONTENT.querySelector<HTMLButtonElement>('.tms-mde-settings-nav-button')?.focus();
+	}
+
+	/**
+	 * body 直下のうち、このダイアログ以外の要素へ inert を付ける
+	 * 背面のエディタは設定の反映のたびに描き直され、描画後に自分へフォーカスしようとする
+	 * inert にするとフォーカス、クリック、キー入力、スクロールのどれも受けず、プログラムからの focus() も効かない
+	 * 開いたあとに body へ足される要素（メニュー、通知、他のダイアログ）は対象にしない
+	 */
+	private SetBackgroundInert(): void {
+		Array.from(document.body.children).forEach((element) => {
+			// このダイアログ自身、HTML 以外の要素、もともと inert の要素は触らない。閉じたときに外す対象へも入れない
+			if (element === this.BACKDROP || !(element instanceof HTMLElement) || element.inert) {
+				return;
+			}
+
+			element.inert = true;
+			this.INERT_ELEMENTS.push(element);
+		});
+	}
+
+	/**
+	 * SetBackgroundInert が付けた inert を外す。もともと inert だった要素はそのまま残す
+	 */
+	private RestoreBackgroundInert(): void {
+		this.INERT_ELEMENTS.forEach((element) => {
+			element.inert = false;
+		});
+		this.INERT_ELEMENTS.length = 0;
 	}
 
 	// ----------------------------------------------
@@ -244,6 +287,7 @@ export class SettingsModal {
 		this.BINDINGS.length   = 0;
 		this.CONTEXT_MENU_LISTS.clear();
 		this.LIST_NUMBERING_SAMPLE_UPDATERS.length = 0;
+		this.DATE_TIME_SAMPLE_UPDATERS.length      = 0;
 
 		// タイトルと閉じるボタンを置くヘッダー
 		const HEADER     = document.createElement('header');
@@ -410,6 +454,65 @@ export class SettingsModal {
 		this.RenderAttachmentFolder(section);
 		this.RenderImageBorder(section);
 		this.AddCheckbox(section, 'search.restoreCalloutFoldStateOnMove', '検索移動後にコールアウトの折りたたみを戻す');
+		this.RenderDateTimeInsert(section);
+	}
+
+	/**
+	 * 日付と時刻の挿入で使う書式の入力を、見出しと説明を付けて節へ足す
+	 * @param section - 入力を足す節
+	 */
+	private RenderDateTimeInsert(section: HTMLElement): void {
+		// 日付と時刻の挿入の見出し
+		const HEADING       = document.createElement('h4');
+		HEADING.textContent = '日付と時刻の挿入';
+		section.appendChild(HEADING);
+
+		// 書式の記号の説明文
+		const DESCRIPTION       = document.createElement('p');
+		DESCRIPTION.className   = 'tms-mde-settings-description';
+		DESCRIPTION.textContent = '「現在の日付を挿入」「現在の時刻を挿入」のショートカット（既定は Ctrl+; と Ctrl+:）で入れる文字列の書式です。記号は Java の DateTimeFormatter と同じで、yyyy（年）、yy（年の下2桁）、MM（月）、dd（日）、E または ddd（曜日。EEEE または dddd で「金曜日」）、HH（時・24時間制）、hh（時・12時間制）、a（午前／午後）、mm（分）、ss（秒）、SSS（ミリ秒）を使えます。YYYY と DD は yyyy と dd と同じに扱います。英字を文字のまま出すときは \'T\' のように \' で囲みます。';
+		section.appendChild(DESCRIPTION);
+
+		this.AddDateTimeFormat(section, 'insertDateFormat', '日付の書式');
+		this.AddDateTimeFormat(section, 'insertTimeFormat', '時刻の書式');
+	}
+
+	/**
+	 * 日付か時刻の書式の入力行を足す。入力欄の下に、いまの日時へ書式を当てはめた見本を出す
+	 * 見本は打鍵のたびに書き直し、保存は入力を確定したときだけ行う。空欄で確定すると既定の書式に戻る
+	 * @param section - 行を足す節
+	 * @param key - 書式の設定キー
+	 * @param label - 行のラベル
+	 */
+	private AddDateTimeFormat(section: HTMLElement, key: string, label: string): void {
+		// 書式の入力欄。初期値は保持している設定値
+		const INPUT        = document.createElement('input');
+		INPUT.type         = 'text';
+		INPUT.spellcheck   = false;
+		INPUT.value        = String(this.GetValue(key) ?? '');
+		// いまの日時へ書式を当てはめた見本
+		const SAMPLE       = document.createElement('span');
+		SAMPLE.className   = 'tms-mde-settings-date-time-sample';
+		// 入力欄と見本をまとめる枠。行の入力列に置く
+		const CONTROLS     = document.createElement('div');
+		CONTROLS.className = 'tms-mde-settings-date-time-format';
+		CONTROLS.append(INPUT, SAMPLE);
+
+		/**
+		 * 入力欄の書式を、呼んだ時点の日時へ当てはめて見本へ出す
+		 * 打鍵と、保存やリセットのあとの syncControls が呼ぶ。空欄のときは既定に戻ることを出す
+		 */
+		const UPDATE_SAMPLE = (): void => {
+			SAMPLE.textContent = INPUT.value === '' ? '見本: （空欄で確定すると既定の書式に戻ります）' : `見本: ${FormatDateTime(new Date(), INPUT.value)}`;
+		};
+		// 打鍵のたびに見本を書き直す。保存はしない
+		INPUT.addEventListener('input', UPDATE_SAMPLE);
+		// 入力を確定したときだけ、文字列のまま保存する
+		INPUT.addEventListener('change', () => void this.SaveValue(key, INPUT.value, INPUT));
+
+		this.AddControlRow(section, key, label, INPUT, CONTROLS);
+		this.DATE_TIME_SAMPLE_UPDATERS.push(UPDATE_SAMPLE);
+		UPDATE_SAMPLE();
 	}
 
 	/**
@@ -1920,6 +2023,8 @@ export class SettingsModal {
 		});
 		// 採番ルールの見本も、保存後の値へ合わせる
 		this.LIST_NUMBERING_SAMPLE_UPDATERS.forEach((update) => update());
+		// 日付と時刻の見本も、保存後の書式へ合わせる
+		this.DATE_TIME_SAMPLE_UPDATERS.forEach((update) => update());
 	}
 
 	/**
@@ -1971,11 +2076,13 @@ export class SettingsModal {
 	}
 
 	/**
-	 * 背面ごとダイアログを文書から外す
+	 * 背面ごとダイアログを文書から外し、背面の操作を戻して呼び出し元へ知らせる
 	 * 未保存の入力は捨てる。保存済みの値は呼び出し元に残っている
 	 */
 	private Close(): void {
 		this.BACKDROP.remove();
+		this.RestoreBackgroundInert();
+		this.OPTIONS.OnClosed();
 	}
 }
 

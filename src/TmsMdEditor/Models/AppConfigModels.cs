@@ -161,6 +161,16 @@ internal sealed class AppSettings
 	public ListNumberingSettings ListNumbering { get; set; } = new();
 
 	/// <summary>
+	/// 日付の挿入で使う書式。記号は Java の DateTimeFormatter に倣い、解釈は Web 層が行う。空白は読込時に既定へ戻る
+	/// </summary>
+	public string InsertDateFormat { get; set; } = "YYYY年MM月DD日（EEEE）";
+
+	/// <summary>
+	/// 時刻の挿入で使う書式。HH は 24 時間制、hh は 12 時間制。空白は読込時に既定へ戻る
+	/// </summary>
+	public string InsertTimeFormat { get; set; } = "HH時mm分";
+
+	/// <summary>
 	/// 新規ファイルの文字コード名。空白は utf8 へ戻る。未知の名前は、その設定でファイルを書くときに失敗する
 	/// </summary>
 	public string NewFileEncoding { get; set; } = "utf8";
@@ -578,6 +588,16 @@ internal sealed class KeybindingsSettings
 	/// 書式を付けずに貼り付けるショートカット。既定は Ctrl+Shift+V
 	/// </summary>
 	public string PastePlain { get; set; } = "Ctrl+Shift+V";
+
+	/// <summary>
+	/// キャレット位置へ現在の日付を入れるショートカット。既定は Ctrl+;
+	/// </summary>
+	public string InsertDate { get; set; } = "Ctrl+;";
+
+	/// <summary>
+	/// キャレット位置へ現在の時刻を入れるショートカット。既定は Ctrl+:
+	/// </summary>
+	public string InsertTime { get; set; } = "Ctrl+:";
 }
 
 /// <summary>

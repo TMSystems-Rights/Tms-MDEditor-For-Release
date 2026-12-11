@@ -378,6 +378,65 @@ public class ConfigStoreTests : IDisposable
 	}
 
 	/// <summary>
+	/// 初期設定の日付と時刻の挿入は、書式が YYYY年MM月DD日（EEEE） と HH時mm分、ショートカットが Ctrl+; と Ctrl+: である
+	/// </summary>
+	[Fact]
+	public void Load_supplies_default_date_time_insert_settings()
+	{
+		// 日付と時刻の挿入の項目が無い初期設定
+		LoadConfigResult result = CONFIG_STORE.Load();
+
+		Assert.True(result.Success, result.Message);
+		Assert.Equal("YYYY年MM月DD日（EEEE）", result.Config.Settings.InsertDateFormat);
+		Assert.Equal("HH時mm分", result.Config.Settings.InsertTimeFormat);
+		Assert.Equal("Ctrl+;", result.Config.Settings.Keybindings.InsertDate);
+		Assert.Equal("Ctrl+:", result.Config.Settings.Keybindings.InsertTime);
+	}
+
+	/// <summary>
+	/// 日付と時刻の書式は前後の空白も含めて保存され、空白だけの書式は既定へ戻る
+	/// </summary>
+	[Fact]
+	public void UpdateSettings_persists_date_time_formats_and_restores_blank_to_default()
+	{
+		CONFIG_STORE.Load();
+
+		// 日付は空白入りの書式、時刻は空白だけを渡した保存結果
+		SaveConfigResult update = CONFIG_STORE.UpdateSettings(
+			System.Text.Json.JsonDocument.Parse(
+				"""{"insertDateFormat":"yyyy年M月d日(E) ","insertTimeFormat":"   "}"""
+			).RootElement);
+
+		Assert.True(update.Success, update.Message);
+		Assert.Equal("yyyy年M月d日(E) ", update.Config?.Settings.InsertDateFormat);
+		Assert.Equal("HH時mm分", update.Config?.Settings.InsertTimeFormat);
+		Assert.Equal("yyyy年M月d日(E) ", CONFIG_STORE.Load().Config.Settings.InsertDateFormat);
+	}
+
+	/// <summary>
+	/// 日付の書式と日付の挿入のショートカットは、個別リセットで既定へ戻る
+	/// </summary>
+	[Fact]
+	public void ResetSettingItem_restores_date_insert_settings()
+	{
+		CONFIG_STORE.Load();
+		CONFIG_STORE.UpdateSettings(
+			System.Text.Json.JsonDocument.Parse(
+				"""{"insertDateFormat":"yyyy/MM/dd","keybindings":{"insertDate":"Ctrl+Shift+D"}}"""
+			).RootElement);
+
+		// 書式を既定へ戻した結果
+		SaveConfigResult formatReset   = CONFIG_STORE.ResetSettingItem("insertDateFormat");
+		// ショートカットを既定へ戻した結果
+		SaveConfigResult shortcutReset = CONFIG_STORE.ResetSettingItem("keybindings.insertDate");
+
+		Assert.True(formatReset.Success, formatReset.Message);
+		Assert.True(shortcutReset.Success, shortcutReset.Message);
+		Assert.Equal("YYYY年MM月DD日（EEEE）", shortcutReset.Config?.Settings.InsertDateFormat);
+		Assert.Equal("Ctrl+;", shortcutReset.Config?.Settings.Keybindings.InsertDate);
+	}
+
+	/// <summary>
 	/// 書き出し様式 clean は保存され、再読込でも clean のままである
 	/// </summary>
 	[Fact]

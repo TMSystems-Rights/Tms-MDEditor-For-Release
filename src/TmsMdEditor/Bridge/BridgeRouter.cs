@@ -198,6 +198,8 @@ internal sealed class BridgeRouter
 				BridgeMethod.UI_DISMISS_MENUS          => APP_API.DismissMenus(),
 				// テーブル選択に合わせて上部メニューの活性を変える。未知の操作 ID は無視する
 				BridgeMethod.UI_UPDATE_TABLE_MENU_STATE  => APP_API.UpdateTableMenuState(paramsElement),
+				// 設定画面などを開いているあいだ、メニューバーとシェルが先に取るショートカットを止める
+				BridgeMethod.UI_SET_SHELL_MENU_ENABLED   => APP_API.SetShellMenuEnabled(paramsElement),
 				// Unicode テキストを読む。テキストが無ければ空文字
 				BridgeMethod.CLIPBOARD_READ_TEXT       => CLIPBOARD_API.ReadText(),
 				// Unicode テキストを書く。空文字のときはクリップボードを空にする

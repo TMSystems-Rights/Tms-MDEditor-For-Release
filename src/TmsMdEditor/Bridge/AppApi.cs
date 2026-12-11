@@ -64,4 +64,21 @@ internal sealed class AppApi
 		MAIN_FORM.UpdateTableMenuState(paramsElement);
 		return new { ok = true };
 	}
+
+	/// <summary>
+	/// メニューバーと、シェルが WebView より先に処理するショートカットを使えるか切り替える
+	/// Web 層のモーダル画面を開いているあいだ、背面のノートをメニューから操作させないために使う
+	/// </summary>
+	/// <param name="paramsElement">enabled を持つ JSON。false のときだけ止める。無い、または真偽値でないときは使えるままにする</param>
+	/// <returns>受付済みを表す ok。失敗は返さない</returns>
+	public object SetShellMenuEnabled(JsonElement paramsElement)
+	{
+		// 止めるのは false が明示されたときだけ。値が壊れていてもメニューが戻らなくならないよう、既定は使える側にする
+		bool enabled = !(paramsElement.ValueKind == JsonValueKind.Object
+			&& paramsElement.TryGetProperty(BridgeProperty.ENABLED, out JsonElement enabledElement)
+			&& enabledElement.ValueKind is JsonValueKind.False);
+
+		MAIN_FORM.SetShellMenuEnabled(enabled);
+		return new { ok = true };
+	}
 }

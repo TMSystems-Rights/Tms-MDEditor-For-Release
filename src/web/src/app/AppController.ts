@@ -27,6 +27,7 @@ import { BuildTabTitle, BuildWindowTitle, FormatEncodingLabel, FormatEolLabel, I
 import { CreateUniformLineEols, ReconstructWithLineEols, SplitPreservingEol, SyncLineEols, ToCm6Text } from '../utils/lineEol';
 import { IsFileDrag } from '../utils/dragDrop';
 import { MatchesShortcut } from '../utils/keybindings';
+import { FormatDateTime } from '../utils/dateTimeFormat';
 import { ShouldSkipEditorPasteCapture } from '../editor/pasteCapture';
 import { CloseOpenSearchPanel, MoveToSearchMatch, OpenFindPanel, OpenReplacePanel } from '../search/searchPanel';
 import { CalculateSplitRatio, CreateSynchronizedTransaction, type SplitDirection } from '../split/splitView';
@@ -114,6 +115,8 @@ const DEFAULT_SETTINGS: AppSettings = {
 	attachmentFolder: '',
 	imageBorder: { ...DEFAULT_IMAGE_BORDER },
 	listNumbering: ResolveListNumbering(null),
+	insertDateFormat: 'YYYY年MM月DD日（EEEE）',
+	insertTimeFormat: 'HH時mm分',
 	newFileEncoding: 'utf8',
 	newFileEol: 'crlf',
 	restoreSessionOnStartup: false,
@@ -165,7 +168,9 @@ const DEFAULT_SETTINGS: AppSettings = {
 		exportHtml: 'Ctrl+Shift+H',
 		exportPdf: 'Ctrl+Shift+P',
 		print: 'Ctrl+P',
-		pastePlain: 'Ctrl+Shift+V'
+		pastePlain: 'Ctrl+Shift+V',
+		insertDate: 'Ctrl+;',
+		insertTime: 'Ctrl+:'
 	},
 	search: {
 		restoreCalloutFoldStateOnMove: false
@@ -496,6 +501,7 @@ export class AppController {
 		);
 
 		// ファイルのドラッグ中だけ、ドロップを受け付けるカーソルにする。ファイル以外はブラウザに任せる
+		// 設定画面などのダイアログを開いているあいだは、禁止のカーソルにしてドロップさせない
 		window.addEventListener(
 			'dragover',
 			(event) => {
@@ -504,11 +510,13 @@ export class AppController {
 					return;
 				}
 
+				// 既定の動作を残すと、WebView がドロップしたファイルそのものを表示しかねない。止めたうえで効果を決める
 				event.preventDefault();
 				event.stopPropagation();
-				// dataTransfer が無いドラッグでは、コピー効果を書けない
+				// dataTransfer が無いドラッグでは、効果を書けない
 				if (event.dataTransfer) {
-					event.dataTransfer.dropEffect = 'copy';
+					// ダイアログ表示中は none にし、drop を起こさない。それ以外はコピーとして受け付ける
+					event.dataTransfer.dropEffect = this.IsModalDialogOpen() ? 'none' : 'copy';
 				}
 			},
 			true
@@ -525,6 +533,11 @@ export class AppController {
 
 				event.preventDefault();
 				event.stopPropagation();
+				// ダイアログを開いているあいだは開かない。dragover で禁止にしてあるので、通常はここへ来ない
+				if (this.IsModalDialogOpen()) {
+					return;
+				}
+
 				this.DismissAllMenus();
 
 				// ドロップされたファイル一覧。dataTransfer が無いときは undefined
@@ -1091,9 +1104,16 @@ export class AppController {
 					this.cssSnippets = response;
 					ApplyCssSnippets(response);
 					this.RequestEditorMeasure();
+				},
+				/** メニューバーを戻し、開いているあいだフォーカスを受けなかった前面ペインのエディタへ入力先を戻す */
+				OnClosed: () => {
+					this.SetShellMenuEnabled(true);
+					this.editorView?.focus();
 				}
 			});
 			MODAL.Open();
+			// 開いているあいだ、メニューバーから背面のノートを操作させない。開けなかったときは止めない
+			this.SetShellMenuEnabled(false);
 		} catch (error) {
 			ShowErrorMessage(this.FormatError(error));
 		}
@@ -1314,6 +1334,26 @@ export class AppController {
 		} catch (error) {
 			ShowErrorMessage(this.FormatError(error));
 		}
+	}
+
+	/**
+	 * 設定画面や確認ダイアログなど、背面を覆うダイアログを開いているかを返す
+	 * 開いているあいだは、背面のノートへのショートカットとファイルのドロップを受け付けない
+	 * @returns ダイアログの背面が文書にあれば true
+	 */
+	private IsModalDialogOpen(): boolean {
+		return document.querySelector('.tms-mde-dialog-backdrop') !== null;
+	}
+
+	/**
+	 * ネイティブのメニューバーと、シェルが先に取るショートカットを使えるか切り替える
+	 * シェルが応答しなくても画面の操作は止めない。失敗はログにだけ残す
+	 * @param enabled - false で止め、true で戻す
+	 */
+	private SetShellMenuEnabled(enabled: boolean): void {
+		void InvokeBridge(BRIDGE_METHOD.uiSetShellMenuEnabled, { enabled }).catch((error: unknown) => {
+			void WriteLog('WARN', `Shell menu state update failed: ${this.FormatError(error)}`);
+		});
 	}
 
 	/**
@@ -2317,7 +2357,7 @@ export class AppController {
 	 */
 	private async HandleGlobalKeydown(event: KeyboardEvent): Promise<void> {
 		// ダイアログ表示中はショートカットを奪わない
-		if (document.querySelector('.tms-mde-dialog-backdrop')) {
+		if (this.IsModalDialogOpen()) {
 			return;
 		}
 
@@ -2413,6 +2453,22 @@ export class AppController {
 			return;
 		}
 
+		// 現在の日付を入れるショートカット
+		if (MatchesShortcut(event, KEYBINDINGS.insertDate ?? DEFAULT_SETTINGS.keybindings.insertDate)) {
+			event.preventDefault();
+			event.stopPropagation();
+			this.InsertCurrentDateTime(event.target, this.settings.insertDateFormat || DEFAULT_SETTINGS.insertDateFormat);
+			return;
+		}
+
+		// 現在の時刻を入れるショートカット
+		if (MatchesShortcut(event, KEYBINDINGS.insertTime ?? DEFAULT_SETTINGS.keybindings.insertTime)) {
+			event.preventDefault();
+			event.stopPropagation();
+			this.InsertCurrentDateTime(event.target, this.settings.insertTimeFormat || DEFAULT_SETTINGS.insertTimeFormat);
+			return;
+		}
+
 		// ファイルを開くショートカット
 		if (MatchesShortcut(event, KEYBINDINGS.openFile)) {
 			event.preventDefault();
@@ -2504,6 +2560,60 @@ export class AppController {
 			this.ToggleOutline();
 			return;
 		}
+	}
+
+	/**
+	 * 押した時点の日時を書式どおりに並べ、キーを受けた入力欄の選択範囲へ入れる
+	 * 本文のエディタ、表のセル、検索欄などに入れる。読み取り専用の欄と、入力欄以外が受けたキーでは何もしない
+	 * @param target - キーイベントの送り先。フォーカスしている要素
+	 * @param format - 日付か時刻の書式。記号は `FormatDateTime` に従う
+	 */
+	private InsertCurrentDateTime(target: EventTarget | null, format: string): void {
+		// 入れる文字列。押した時点のローカル日時で作る
+		const TEXT = FormatDateTime(new Date(), format);
+		// 書式から何も出ないときは、どの欄も変えない
+		if (TEXT === '') {
+			return;
+		}
+
+		// キーを受けた本文のエディタ。本文以外の欄がキーを受けたときは undefined
+		const VIEW = [...this.EDITOR_VIEWS.values()].find((view) => view.contentDOM === target);
+		// 本文のエディタがキーを受けた。読み取り専用のときは入れない
+		if (VIEW) {
+			// 読み取り専用の本文は変えない
+			if (VIEW.state.readOnly) {
+				return;
+			}
+
+			VIEW.dispatch({ ...VIEW.state.replaceSelection(TEXT), scrollIntoView: true, userEvent: 'input' });
+			return;
+		}
+
+		// 本文以外の入力欄（表のセル、検索欄など）がキーを受けた。ブラウザの入力として入れ、欄の input イベントで本文へ書き戻させる
+		if (target instanceof HTMLElement && this.IsEditableTextField(target)) {
+			target.ownerDocument.execCommand('insertText', false, TEXT);
+		}
+	}
+
+	/**
+	 * 本文のエディタ以外で、文字を入れられる欄かを返す
+	 * 文字の input、textarea、編集中の contenteditable（表のセル）を対象にし、読み取り専用と無効の欄は除く
+	 * @param element - 判定する要素
+	 * @returns 文字を入れられる欄なら true
+	 */
+	private IsEditableTextField(element: HTMLElement): boolean {
+		// 複数行の入力欄。読み取り専用か無効のときは入れない
+		if (element instanceof HTMLTextAreaElement) {
+			return !element.readOnly && !element.disabled;
+		}
+
+		// 1 行の入力欄。文字を打てる種類だけを対象にし、チェックボックスや数値の欄は除く
+		if (element instanceof HTMLInputElement) {
+			return ['text', 'search', 'url', 'email', 'tel'].includes(element.type) && !element.readOnly && !element.disabled;
+		}
+
+		// 本文のエディタ自身（cm-content）を除いた contenteditable。表のセルは編集中だけ true になる
+		return element.isContentEditable && !element.classList.contains('cm-content');
 	}
 
 	/**

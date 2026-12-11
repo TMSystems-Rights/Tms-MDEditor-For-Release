@@ -119,6 +119,8 @@ internal sealed class ConfigStore
 		"listNumbering.level7.enclosure",
 		"listNumbering.level8.kind",
 		"listNumbering.level8.enclosure",
+		"insertDateFormat",
+		"insertTimeFormat",
 		"newFileEncoding",
 		"newFileEol",
 		"externalChangeBehavior",
@@ -159,6 +161,8 @@ internal sealed class ConfigStore
 		"keybindings.exportPdf",
 		"keybindings.print",
 		"keybindings.pastePlain",
+		"keybindings.insertDate",
+		"keybindings.insertTime",
 		"contextMenu.editorOrder",
 		"contextMenu.editorHidden",
 		"contextMenu.tabOrder",
@@ -1174,6 +1178,10 @@ internal sealed class ConfigStore
 			ImageBorder           = NormalizeImageBorder(settings.ImageBorder, defaults.ImageBorder),
 			// 番号付きリストの採番ルール。null と未知の値は階層ごとの既定
 			ListNumbering         = NormalizeListNumbering(settings.ListNumbering, defaults.ListNumbering),
+			// 日付の挿入の書式。空白は既定。前後の空白も書式の一部として残す
+			InsertDateFormat      = Coalesce(settings.InsertDateFormat, defaults.InsertDateFormat),
+			// 時刻の挿入の書式。空白は既定。前後の空白も書式の一部として残す
+			InsertTimeFormat      = Coalesce(settings.InsertTimeFormat, defaults.InsertTimeFormat),
 			// 新規ファイルの文字コード。空白は既定
 			NewFileEncoding       = string.IsNullOrWhiteSpace(settings.NewFileEncoding) ? defaults.NewFileEncoding : settings.NewFileEncoding,
 			// 新規ファイルの改行。未知値は既定
@@ -1603,6 +1611,10 @@ internal sealed class ConfigStore
 			Print            = Coalesce(source.Print, defaults.Print),
 			// プレーンテキスト貼り付け。空は既定
 			PastePlain       = Coalesce(source.PastePlain, defaults.PastePlain),
+			// 日付の挿入。空は既定
+			InsertDate       = Coalesce(source.InsertDate, defaults.InsertDate),
+			// 時刻の挿入。空は既定
+			InsertTime       = Coalesce(source.InsertTime, defaults.InsertTime),
 		};
 	}
 
