@@ -567,11 +567,12 @@ export function CreateLivePreviewExtensions(initialViewMode: ViewMode, documentC
 		EditorView.domEventHandlers({
 			/**
 			 * チェックボックストグル / コールアウト折りたたみ
+			 * 名前は CodeMirror が DOM のイベント名として読むため、小文字の mousedown から変えない
 			 * @param event - マウスイベント
 			 * @param view - エディタビュー
 			 * @returns チェックボックストグル / コールアウト折りたたみなら true
 			 */
-			Mousedown(event, view) {
+			mousedown(event, view) {
 				// 左ボタン以外の押下は、折りたたみもチェックも扱わない
 				if (event.button !== 0) {
 					return false;

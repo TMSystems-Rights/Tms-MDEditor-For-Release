@@ -254,13 +254,14 @@ function CreateEditorExtensions(options: CreateEditorOptions): Extension[] {
 		Prec.high(
 			EditorView.domEventHandlers({
 				/**
-				 * クリップボード貼り付けを、呼び出し側の onPaste へ委譲する
-				 * onPaste が無い、表や検索欄、読み取り専用のときは既定の貼り付けに任せる
+				 * クリップボード貼り付けを、呼び出し側の OnPaste へ委譲する
+				 * OnPaste が無い、表や検索欄、読み取り専用のときは既定の貼り付けに任せる
+				 * 名前は CodeMirror が DOM のイベント名として読むため、小文字の paste から変えない
 				 * @param event - 貼り付けイベント
 				 * @param view - 貼り付け先のエディタ
-				 * @returns onPaste が処理したとき、その戻り値。任せたときは false
+				 * @returns OnPaste が処理したとき、その戻り値。任せたときは false
 				 */
-				Paste(event, view) {
+				paste(event, view) {
 					// onPaste が無いときは本文の横取りをせず、既定の貼り付けへ返す
 					if (!options.OnPaste) {
 						return false;
