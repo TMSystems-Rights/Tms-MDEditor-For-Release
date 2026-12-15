@@ -4,9 +4,13 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.18.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.18.1)
+最新リリース: [v1.18.2](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.18.2)
 
 ## 変更内容
+
+### v1.18.2 の主な変更
+
+- 表のセルの先頭か末尾に全角スペースがあると、そのセルの `<br>` の改行とインラインコードなどの装飾が効かず、記法がそのまま表示されていた不具合を直す。表示中と編集中のどちらも直る
 
 ### v1.18.1 の主な変更
 
