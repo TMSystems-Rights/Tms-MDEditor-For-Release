@@ -156,6 +156,15 @@ describe('renderExportHtml', () => {
 		expect(HTML).not.toContain('{colwidths=');
 	});
 
+	it('GFM 表の行マーカーを tr の class にし、マーカー自体は出さない', async () => {
+		// 2 行目の 2 列目にだけ成功のマーカーを書いた表
+		const HTML = await Render('| 名前 | 結果 |\n| --- | --- |\n| A | 未実施 |\n| B | 完了<tms-mark-success /> |\n');
+		expect(HTML).toContain('<tr class="tms-highlight-row-success">');
+		expect(HTML).toContain('<td>完了</td>');
+		expect(HTML).not.toContain('tms-mark-success');
+		expect(HTML).not.toContain('&lt;tms-mark');
+	});
+
 	it('フェンス無し HTML 表を出す', async () => {
 		// フェンスの外の HTML 表。colspan ごと残す
 		const HTML = await Render('<table>\n<tr><th colspan="2">見出し</th></tr>\n<tr><td>A</td><td>B</td></tr>\n</table>\n');

@@ -88,16 +88,6 @@ body.tms-mde-body {
 	/* 完了タスク（- [x]）の文字色と打ち消し線色 */
 	--mde-snippet-task-done-fg: #6f7f6f;
 	--mde-snippet-task-done-decoration: #9caf9c;
-
-	/* テーブル行ハイライト（成功／注意／エラー／情報） */
-	--mde-snippet-row-success-bg: rgba(22, 101, 52, 0.13);
-	--mde-snippet-row-success-accent: #2f9e63;
-	--mde-snippet-row-warn-bg: rgba(161, 98, 7, 0.14);
-	--mde-snippet-row-warn-accent: #c58a24;
-	--mde-snippet-row-error-bg: rgba(185, 28, 28, 0.13);
-	--mde-snippet-row-error-accent: #dc4c4c;
-	--mde-snippet-row-info-bg: rgba(14, 116, 144, 0.13);
-	--mde-snippet-row-info-accent: #3192c2;
 }
 
 /*
@@ -156,14 +146,6 @@ html[data-os-theme='dark'] body.tms-mde-body:not(.tms-mde-theme-light) {
 	--mde-snippet-strong-fg: #d1ac61;
 	--mde-snippet-task-done-fg: rgba(116, 158, 116, 0.82);
 	--mde-snippet-task-done-decoration: rgba(138, 162, 138, 0.82);
-	--mde-snippet-row-success-bg: rgba(13, 43, 31, 0.56);
-	--mde-snippet-row-success-accent: #4cc38a;
-	--mde-snippet-row-warn-bg: rgba(47, 37, 8, 0.56);
-	--mde-snippet-row-warn-accent: #f0b84a;
-	--mde-snippet-row-error-bg: rgba(39, 8, 8, 0.56);
-	--mde-snippet-row-error-accent: #fd5c5c;
-	--mde-snippet-row-info-bg: rgba(11, 34, 51, 0.56);
-	--mde-snippet-row-info-accent: #5aa7e8;
 }
 
 /*
@@ -494,6 +476,24 @@ html[data-os-theme='dark'] body.tms-mde-body:not(.tms-mde-theme-light) {
 .tms-mde-editor-host .cm-md-table td .cm-md-code {
 	color: var(--mde-snippet-inline-code-fg);
 }
+
+/*
+ * ----------------------------------------------
+ * 行ハイライト（<tms-mark-success /> など）
+ * ----------------------------------------------
+ * 行ハイライトはアプリの標準機能なので、このスニペットが無くても色とアイコンが付きます
+ * 本体行のどれかのセルに <tms-mark-success />、<tms-mark-warn />、<tms-mark-error />、<tms-mark-info /> を書くと、
+ * その行（tr）に .tms-highlight-row-success などのクラスが付きます
+ *
+ * 色だけ変えたいときは、アプリ標準の CSS 変数を上書きします
+ *   --tms-mde-color-table-row-{success|warn|error|info}-bg      行の背景
+ *   --tms-mde-color-table-row-{success|warn|error|info}-accent  左端の線とアイコンの色
+ * 例（ダークテーマの成功の行を濃い緑にする）:
+ *   body.tms-mde-theme-dark,
+ *   html[data-os-theme='dark'] body.tms-mde-body:not(.tms-mde-theme-light) {
+ *       --tms-mde-color-table-row-success-bg: rgba(20, 83, 45, 0.6);
+ *       --tms-mde-color-table-row-success-accent: #22c55e;
+ *   } */
 
 /*
  * ==============================================

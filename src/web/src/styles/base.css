@@ -67,6 +67,15 @@
 	--tms-mde-color-search-match: rgba(250, 204, 21, 0.48);
 	--tms-mde-color-search-current: rgba(37, 99, 235, 0.34);
 	--tms-mde-color-error: #b91c1c;
+	/* 表の行ハイライト（<tms-mark-success /> など）。bg は行の背景、accent は左端の線とアイコンの色 */
+	--tms-mde-color-table-row-success-bg: rgba(22, 101, 52, 0.13);
+	--tms-mde-color-table-row-success-accent: #2f9e63;
+	--tms-mde-color-table-row-warn-bg: rgba(161, 98, 7, 0.14);
+	--tms-mde-color-table-row-warn-accent: #c58a24;
+	--tms-mde-color-table-row-error-bg: rgba(185, 28, 28, 0.13);
+	--tms-mde-color-table-row-error-accent: #dc4c4c;
+	--tms-mde-color-table-row-info-bg: rgba(14, 116, 144, 0.13);
+	--tms-mde-color-table-row-info-accent: #3192c2;
 
 	/* ---------------------------------------------- */
 	/* フォント、余白、影 */
@@ -133,6 +142,15 @@ html[data-os-theme='dark'] body.tms-mde-body:not(.tms-mde-theme-light) {
 	--tms-mde-color-search-match: rgba(250, 204, 21, 0.34);
 	--tms-mde-color-search-current: rgba(96, 165, 250, 0.42);
 	--tms-mde-color-error: #fca5a5;
+	/* 暗い地では薄い背景が見えないため、ライトより不透明にする */
+	--tms-mde-color-table-row-success-bg: rgba(13, 43, 31, 0.56);
+	--tms-mde-color-table-row-success-accent: #4cc38a;
+	--tms-mde-color-table-row-warn-bg: rgba(47, 37, 8, 0.56);
+	--tms-mde-color-table-row-warn-accent: #f0b84a;
+	--tms-mde-color-table-row-error-bg: rgba(39, 8, 8, 0.56);
+	--tms-mde-color-table-row-error-accent: #fd5c5c;
+	--tms-mde-color-table-row-info-bg: rgba(11, 34, 51, 0.56);
+	--tms-mde-color-table-row-info-accent: #5aa7e8;
 	--tms-mde-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 	color-scheme: dark;
 }
@@ -178,6 +196,14 @@ body.tms-mde-theme-light {
 	--tms-mde-color-search-match: rgba(250, 204, 21, 0.48);
 	--tms-mde-color-search-current: rgba(37, 99, 235, 0.34);
 	--tms-mde-color-error: #b91c1c;
+	--tms-mde-color-table-row-success-bg: rgba(22, 101, 52, 0.13);
+	--tms-mde-color-table-row-success-accent: #2f9e63;
+	--tms-mde-color-table-row-warn-bg: rgba(161, 98, 7, 0.14);
+	--tms-mde-color-table-row-warn-accent: #c58a24;
+	--tms-mde-color-table-row-error-bg: rgba(185, 28, 28, 0.13);
+	--tms-mde-color-table-row-error-accent: #dc4c4c;
+	--tms-mde-color-table-row-info-bg: rgba(14, 116, 144, 0.13);
+	--tms-mde-color-table-row-info-accent: #3192c2;
 	color-scheme: light;
 }
 

@@ -34,6 +34,14 @@ export const EXPORT_THEME_LIGHT_CSS = `
 	--tms-mde-color-heading: #111827;
 	--tms-mde-color-highlight-bg: rgba(250, 204, 21, 0.4);
 	--tms-mde-color-error: #b91c1c;
+	--tms-mde-color-table-row-success-bg: rgba(22, 101, 52, 0.13);
+	--tms-mde-color-table-row-success-accent: #2f9e63;
+	--tms-mde-color-table-row-warn-bg: rgba(161, 98, 7, 0.14);
+	--tms-mde-color-table-row-warn-accent: #c58a24;
+	--tms-mde-color-table-row-error-bg: rgba(185, 28, 28, 0.13);
+	--tms-mde-color-table-row-error-accent: #dc4c4c;
+	--tms-mde-color-table-row-info-bg: rgba(14, 116, 144, 0.13);
+	--tms-mde-color-table-row-info-accent: #3192c2;
 	--tms-mde-font-family: "Segoe UI", "Meiryo", sans-serif;
 	--tms-mde-font-mono: Consolas, "Cascadia Mono", "Meiryo UI", monospace;
 	color-scheme: light;
@@ -70,6 +78,14 @@ export const EXPORT_THEME_DARK_CSS = `
 	--tms-mde-color-heading: #f8fafc;
 	--tms-mde-color-highlight-bg: rgba(250, 204, 21, 0.28);
 	--tms-mde-color-error: #fca5a5;
+	--tms-mde-color-table-row-success-bg: rgba(13, 43, 31, 0.56);
+	--tms-mde-color-table-row-success-accent: #4cc38a;
+	--tms-mde-color-table-row-warn-bg: rgba(47, 37, 8, 0.56);
+	--tms-mde-color-table-row-warn-accent: #f0b84a;
+	--tms-mde-color-table-row-error-bg: rgba(39, 8, 8, 0.56);
+	--tms-mde-color-table-row-error-accent: #fd5c5c;
+	--tms-mde-color-table-row-info-bg: rgba(11, 34, 51, 0.56);
+	--tms-mde-color-table-row-info-accent: #5aa7e8;
 	color-scheme: dark;
 }
 `;
@@ -217,6 +233,32 @@ export const EXPORT_PREVIEW_CSS = `
 .tms-mde-export .cm-md-table th.cm-md-table-valign-middle, .tms-mde-export .cm-md-table td.cm-md-table-valign-middle { vertical-align: middle; }
 .tms-mde-export .cm-md-table th.cm-md-table-valign-bottom, .tms-mde-export .cm-md-table td.cm-md-table-valign-bottom { vertical-align: bottom; }
 .tms-mde-export .cm-md-table th { font-weight: 600; background: color-mix(in srgb, var(--tms-mde-color-primary) 16%, var(--tms-mde-color-surface)); }
+/* 行マーカーを書いた本体行。種類ごとの色とアイコンを行の変数へ割り当てる */
+.tms-mde-export .cm-md-table tr.tms-highlight-row-success { --tms-mde-table-row-bg: var(--tms-mde-color-table-row-success-bg); --tms-mde-table-row-accent: var(--tms-mde-color-table-row-success-accent); --tms-mde-table-row-icon: "\\2713"; }
+/* FE0E は文字として描く指定。無いと絵文字の色付きの記号になり、accent の色が付かない */
+.tms-mde-export .cm-md-table tr.tms-highlight-row-warn { --tms-mde-table-row-bg: var(--tms-mde-color-table-row-warn-bg); --tms-mde-table-row-accent: var(--tms-mde-color-table-row-warn-accent); --tms-mde-table-row-icon: "\\26A0\\FE0E"; }
+.tms-mde-export .cm-md-table tr.tms-highlight-row-error { --tms-mde-table-row-bg: var(--tms-mde-color-table-row-error-bg); --tms-mde-table-row-accent: var(--tms-mde-color-table-row-error-accent); --tms-mde-table-row-icon: "\\00D7"; }
+.tms-mde-export .cm-md-table tr.tms-highlight-row-info { --tms-mde-table-row-bg: var(--tms-mde-color-table-row-info-bg); --tms-mde-table-row-accent: var(--tms-mde-color-table-row-info-accent); --tms-mde-table-row-icon: "\\24D8"; }
+/* 縞模様と同じくセルに塗る。左端の線は、罫線を重ねる表で太い方が残るため最初のセルの左罫線にする */
+.tms-mde-export .cm-md-table tr[class*="tms-highlight-row-"] > td { background: var(--tms-mde-table-row-bg); }
+.tms-mde-export .cm-md-table tr[class*="tms-highlight-row-"] > td:first-child { border-left: 3px solid var(--tms-mde-table-row-accent); }
+/* アイコンは表の左の 26px に出す。印刷では本文の余白が 0 になり負の margin では用紙の外へ出るため、padding だけで空ける */
+.tms-mde-export .cm-md-table-wrap:has(tr[class*="tms-highlight-row-"]) { padding-left: 26px; }
+/* 基準は最初のセル。行（tr）の疑似要素は、絶対配置でも Chromium では表の 1 列分を占め、セルが右へずれる */
+.tms-mde-export .cm-md-table tr[class*="tms-highlight-row-"] > td:first-child { position: relative; }
+.tms-mde-export .cm-md-table tr[class*="tms-highlight-row-"] > td:first-child::before {
+	content: var(--tms-mde-table-row-icon);
+	position: absolute;
+	/* セルの上の padding と同じ。複数行のセルでも 1 行目の文字の高さに置く */
+	top: 0.35em;
+	/* 基準はセルの罫線の内側のため、左罫線の 3px も足して表の左の 26px に収める */
+	left: -29px;
+	width: 26px;
+	color: var(--tms-mde-table-row-accent);
+	font-weight: 700;
+	line-height: 1.4;
+	text-align: center;
+}
 .tms-mde-export .cm-md-image { max-width: min(100%, 720px); height: auto; box-sizing: border-box; border: var(--tms-mde-image-border-width, 1px) solid var(--tms-mde-image-border-color, #888888); }
 .tms-mde-export .cm-md-image.is-sized { max-width: 100%; max-height: none; height: auto; }
 .tms-mde-export .cm-md-image-fallback {

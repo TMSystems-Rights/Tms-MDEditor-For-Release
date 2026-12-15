@@ -1167,7 +1167,7 @@ async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<st
 			CELLS.push(`<td${ATTRS}>${await TableCellToHtml(context, ROW[index] ?? [])}</td>`);
 		}
 
-		BODY_ROWS.push(`<tr${HtmlRowHeightAttribute(LAYOUT.heights?.[rowIndex + 1])}>${CELLS.join('')}</tr>`);
+		BODY_ROWS.push(`<tr${HtmlRowClassAttribute(DATA.rowHighlightClasses[rowIndex] ?? [])}${HtmlRowHeightAttribute(LAYOUT.heights?.[rowIndex + 1])}>${CELLS.join('')}</tr>`);
 	}
 
 	// 列幅の colgroup。幅が無ければ空文字
@@ -1226,6 +1226,16 @@ function HtmlTableColGroup(widths: number[] | undefined): string {
 	// 列ごとの col。幅が 0 以下の列は幅を指定しない
 	const COLS = widths.map((width) => (width > 0 ? `<col style="width:${ClampColumnWidth(width)}px">` : '<col>'));
 	return `<colgroup>${COLS.join('')}</colgroup>`;
+}
+
+/**
+ * 本体行の行マーカー（`<tms-mark-success />` など）に対応する class 属性を返す
+ * エディタの表と同じクラスにする。色とアイコンは exportCss.ts の規則が付ける
+ * @param classes - 行に付けるクラス。TableData.rowHighlightClasses の 1 行分
+ * @returns 先頭に空白を付けた class 属性。クラスが無ければ空文字
+ */
+function HtmlRowClassAttribute(classes: readonly string[]): string {
+	return classes.length > 0 ? ` class="${EscapeAttribute(classes.join(' '))}"` : '';
 }
 
 /**

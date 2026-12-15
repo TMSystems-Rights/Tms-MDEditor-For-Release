@@ -864,6 +864,85 @@
 	height: 1.4em;
 }
 
+/* ----- 行ハイライト（<tms-mark-success /> など） ----- */
+/*
+ * tableWidget.ts が、行マーカーを書いた本体行（tr）へ tms-highlight-row-* を付ける。色は base.css のテーマ変数
+ * 種類ごとの色とアイコンを行の変数へ割り当て、下の共通の規則がそれを読む
+ */
+.tms-mde-editor-host .cm-md-table tr.tms-highlight-row-success {
+	--tms-mde-table-row-bg: var(--tms-mde-color-table-row-success-bg);
+	--tms-mde-table-row-accent: var(--tms-mde-color-table-row-success-accent);
+	--tms-mde-table-row-icon: '\2713';
+}
+
+.tms-mde-editor-host .cm-md-table tr.tms-highlight-row-warn {
+	--tms-mde-table-row-bg: var(--tms-mde-color-table-row-warn-bg);
+	--tms-mde-table-row-accent: var(--tms-mde-color-table-row-warn-accent);
+	/* FE0E は文字として描く指定。無いと絵文字の色付きの記号になり、accent の色が付かない */
+	--tms-mde-table-row-icon: '\26A0\FE0E';
+}
+
+.tms-mde-editor-host .cm-md-table tr.tms-highlight-row-error {
+	--tms-mde-table-row-bg: var(--tms-mde-color-table-row-error-bg);
+	--tms-mde-table-row-accent: var(--tms-mde-color-table-row-error-accent);
+	--tms-mde-table-row-icon: '\00D7';
+}
+
+.tms-mde-editor-host .cm-md-table tr.tms-highlight-row-info {
+	--tms-mde-table-row-bg: var(--tms-mde-color-table-row-info-bg);
+	--tms-mde-table-row-accent: var(--tms-mde-color-table-row-info-accent);
+	--tms-mde-table-row-icon: '\24D8';
+}
+
+/* 縞模様がセルに塗られ、行の背景はその下に隠れるため、背景はセルに塗る。編集中のセルは編集中の色を残す */
+.tms-mde-editor-host .cm-md-table tr[class*='tms-highlight-row-']>td:not(.cm-md-table-cell-editing) {
+	background: var(--tms-mde-table-row-bg);
+}
+
+/*
+ * 罫線を重ねる表では太い方の線が残るため、先頭列のセルの左罫線を太くして左端の線にする
+ * 先頭列が上の行から縦に結合されている行では、td:first-child が 2 列目になるため、列番号で選ぶ
+ */
+.tms-mde-editor-host .cm-md-table tr[class*='tms-highlight-row-']>td[data-table-column='0'] {
+	border-left: 3px solid var(--tms-mde-table-row-accent);
+}
+
+/* ----- 行ハイライトのアイコン（表示モードだけ） ----- */
+/*
+ * 編集モードは同じ場所に行選択のボタンが出るため、選択ヘッダーを出していない表だけに出す
+ * 左の 26px は編集モードと同じく padding で空けて負の margin で戻し、表本体の位置はどちらのモードでも変えない
+ */
+.tms-mde-editor-host div.cm-md-table-wrap:not(.cm-md-table-structure-controls-visible):has(tr[class*='tms-highlight-row-']) {
+	box-sizing: content-box;
+	/* 左へ戻した分だけ幅を返す。選択ヘッダーを出したときと同じ右端になる */
+	max-width: max(0px, calc(var(--tms-mde-table-max-width, 100%) - 26px + var(--tms-mde-table-structure-lift-left, 26px)));
+	margin-left: calc(var(--tms-mde-table-structure-lift-left, 26px) * -1);
+	padding-left: 26px;
+}
+
+/*
+ * アイコンは先頭列のセルを基準に置く。行（tr）の疑似要素は、絶対配置でも Chromium では表の 1 列分を占め、セルが右へずれる
+ * 編集中のセルは入力欄になるため、疑似要素を出さない
+ */
+.tms-mde-editor-host div.cm-md-table-wrap:not(.cm-md-table-structure-controls-visible) tr[class*='tms-highlight-row-']>td[data-table-column='0'] {
+	position: relative;
+}
+
+.tms-mde-editor-host div.cm-md-table-wrap:not(.cm-md-table-structure-controls-visible) tr[class*='tms-highlight-row-']>td[data-table-column='0']:not(.cm-md-table-cell-editing)::before {
+	content: var(--tms-mde-table-row-icon);
+	position: absolute;
+	/* セルの上の padding と同じ。複数行のセルでも 1 行目の文字の高さに置く */
+	top: 0.35em;
+	/* 基準はセルの罫線の内側のため、左罫線の 3px も足して表の左の 26px に収める */
+	left: -29px;
+	width: 26px;
+	color: var(--tms-mde-table-row-accent);
+	font-weight: 700;
+	line-height: 1.4;
+	text-align: center;
+	pointer-events: none;
+}
+
 /* ---------------------------------------------- */
 /* 画像 */
 /* ---------------------------------------------- */

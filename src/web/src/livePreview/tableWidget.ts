@@ -9,6 +9,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common';
 import { ApplySanitizedAttributes, IsBreakHtmlTag, ParseHtmlTag, SanitizeHtmlAttributes, type SanitizedHtmlAttributes } from './htmlSanitizer';
+import { ApplyTableRowHighlightClasses, CollectTableRowHighlightClasses, IsTableRowMarkerTag, SyncTableRowHighlightForCell } from './tableRowHighlight';
 import { AppendHighlightedCodeText, AppendHighlightedInlineCode } from '../editor/codeHighlight';
 import { CollectInlineCodeContentRanges, GetCodeLanguageGeneration, ParseInlineCodeLanguagePrefix, RequestCodeLanguage, ResolveCodeLanguage } from '../editor/codeLanguage';
 import { DOCUMENT_CONTEXT_FACET } from './documentContext';
@@ -56,6 +57,8 @@ export type TableData = {
 	headerSources: TableCellSource[];
 	/** 本体セルのソース範囲。行、列の順 */
 	rowSources: TableCellSource[][];
+	/** 本体行ごとの、行マーカー（`<tms-mark-success />` など）に対応する CSS クラス。行の順で、マーカーが無い行は空配列 */
+	rowHighlightClasses: string[][];
 	/** 区切り行から読んだ列ごとの横位置。左の列から順で、区切り行に無い列は含まない */
 	columnAligns: CellAlign[];
 	/** 区切り行のソース。列の横位置を書き換えるときに使う。区切り行が無ければ null */
@@ -131,6 +134,8 @@ type TableRowData = {
 	nodes: TableCellNode[][];
 	/** セルごとのソース */
 	sources: TableCellSource[];
+	/** 行マーカーに対応する CSS クラス。見出し行では使わない。マーカーが無ければ空配列 */
+	highlightClasses: string[];
 };
 
 /** 表の中のセル位置。行は見出しを 0 とする */
@@ -649,7 +654,9 @@ function ExtractTableRowData(state: EditorState, rowNode: SyntaxNode): TableRowD
 		// 結合属性を外したセルの表示ノード
 		nodes: NODES.map((cellNodes, index) => StripCellSpanFromNodes(cellNodes, SOURCES[index]?.text ?? '')),
 		// 範囲と本文とインライン範囲
-		sources: SOURCES
+		sources: SOURCES,
+		// 行マーカーに対応するクラス。コードの中に書いたマーカーは数えない
+		highlightClasses: CollectTableRowHighlightClasses(state, rowNode)
 	};
 }
 
@@ -770,6 +777,12 @@ function ExtractInlineNodes(state: EditorState, node: SyntaxNode): TableCellNode
 			// 改行タグは br ノードにする
 			if (IsBreakHtmlTag(RAW)) {
 				current.push({ kind: 'br' });
+				cursor = child.to;
+				continue;
+			}
+
+			// 行マーカーは本体行のクラスにするだけで、セルの表示には出さない。ソースと編集欄には残る
+			if (IsTableRowMarkerTag(RAW)) {
 				cursor = child.to;
 				continue;
 			}
@@ -1055,6 +1068,8 @@ export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): Tab
 	const HEADER_SOURCES: TableCellSource[]          = [];
 	// 本体行ごとのセルソース。行が無ければ空
 	const ROW_SOURCES: TableCellSource[][]           = [];
+	// 本体行ごとの行マーカーのクラス。行が無ければ空
+	const ROW_HIGHLIGHT_CLASSES: string[][]          = [];
 	// 区切り行の列ごとの横位置。区切り行が無ければ空で、全列を左として扱う
 	let columnAligns: CellAlign[]                    = [];
 	// 区切り行のソース。区切り行が無ければ null
@@ -1091,6 +1106,7 @@ export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): Tab
 			const ROW = ExtractTableRowData(state, child);
 			ROWS.push(ROW.nodes);
 			ROW_SOURCES.push(ROW.sources);
+			ROW_HIGHLIGHT_CLASSES.push(ROW.highlightClasses);
 		}
 	}
 
@@ -1104,6 +1120,8 @@ export function ExtractTableData(state: EditorState, tableNode: SyntaxNode): Tab
 		headerSources: HEADER_SOURCES,
 		// 本体行のセルソース
 		rowSources: ROW_SOURCES,
+		// 本体行ごとの行マーカーのクラス
+		rowHighlightClasses: ROW_HIGHLIGHT_CLASSES,
 		// 区切り行の列ごとの横位置
 		columnAligns,
 		// 区切り行のソース。無ければ null
@@ -3719,6 +3737,8 @@ function RefreshInactiveTableCellsFromDocument(view: EditorView, editingCell: HT
 			continue;
 		}
 
+		// 取り消しで行マーカーが戻ったときも、行のクラスを文書に合わせる
+		SyncTableRowHighlightForCell(CELL, POSITION.row, DATA.rowHighlightClasses);
 		// 同じ位置のセルソース。範囲外は null
 		const SOURCE = GetTableCellSource(DATA, POSITION);
 		// セルが無い、または表示がすでに文書と同じなら埋め直さない。どちらか一方でも次へ
@@ -6186,6 +6206,8 @@ export class TableWidget extends WidgetType {
 				continue;
 			}
 
+			// 行マーカーの書き足しと削除は表の構造を変えないため、DOM を作り直さずに行のクラスだけ合わせる
+			SyncTableRowHighlightForCell(CELL, POSITION.row, DATA.rowHighlightClasses);
 			// ソース文字列が前回の表示と違うか。同じなら DOM を埋め直さない
 			const CHANGED             = CELL.dataset.source !== SOURCE.text;
 			CELL.dataset.inlineRanges = JSON.stringify(SOURCE.inlineRanges);
@@ -6850,6 +6872,7 @@ export class TableWidget extends WidgetType {
 				const ROW = this.DATA.rows[rowIndex]!;
 				// 本体の 1 行
 				const TR  = document.createElement('tr');
+				ApplyTableRowHighlightClasses(TR, this.DATA.rowHighlightClasses[rowIndex] ?? []);
 				for (let index = 0; index < COLUMN_COUNT; index += 1) {
 					// 見出しを 1 ずらした行と列。結合判定に使う
 					const POSITION = {
