@@ -196,12 +196,18 @@ function IsEscapedPipe(text: string, index: number): boolean {
 }
 
 /**
- * セル境界の前後空白を除く
+ * セル境界で除く空白。@lezer/markdown が TableCell の前後から除く文字と同じにする
+ * 全角スペースなど `\s` の他の文字はセルの中身として残す。除くと範囲が TableCell より狭くなり、ノードが見つからずにセル全体が素の文字列になる
+ */
+const TABLE_CELL_EDGE_SPACE_PATTERN = /[ \t\n\r]/;
+
+/**
+ * セル境界の前後空白を除く。除く文字は構文木の TableCell と揃える
  * @param text - 行文字列
  * @param from - 行内開始位置
  * @param to - 行内終了位置
  * @param lineFrom - 行の絶対開始位置
- * @returns セル境界の前後空白を除く
+ * @returns 前後の半角空白を除いたセルの文書範囲
  */
 function TrimCellRange(text: string, from: number, to: number, lineFrom: number): TableCellRange {
 	// 空白を除いた開始。行内の位置
@@ -209,11 +215,11 @@ function TrimCellRange(text: string, from: number, to: number, lineFrom: number)
 	// 空白を除いた終端。行内の位置
 	let end   = to;
 
-	while (start < end && /\s/.test(text[start]!)) {
+	while (start < end && TABLE_CELL_EDGE_SPACE_PATTERN.test(text[start]!)) {
 		start += 1;
 	}
 
-	while (end > start && /\s/.test(text[end - 1]!)) {
+	while (end > start && TABLE_CELL_EDGE_SPACE_PATTERN.test(text[end - 1]!)) {
 		end -= 1;
 	}
 

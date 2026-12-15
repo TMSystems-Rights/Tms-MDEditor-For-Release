@@ -347,6 +347,20 @@ describe('blockWidgets', () => {
 		expect(DATA.rowSources[0]![0]!.editableText).toBe('100');
 	});
 
+	it('前後に全角スペースがあるセルも、改行とインラインコードを表示ノードにする', () => {
+		// 行頭と末尾に全角スペースを持つセル。構文木の TableCell は全角スペースを含む。カーソルは先頭
+		const STATE = CreateState('|   |\n| --- |\n| 　説明<br>・ `false`：取り出す<br>　　続き　　 |\n', 0);
+		// 最初の Table。無ければ null
+		const TABLE = FindNode(STATE, 'Table');
+		// 表示ノードと、記法を残したソース
+		const DATA  = ExtractTableData(STATE, TABLE!);
+		// 先頭セルの表示ノード
+		const NODES = DATA.rows[0]![0]!;
+		expect(NODES.some((node) => node.kind === 'code')).toBe(true);
+		expect(NODES.some((node) => node.kind === 'text' && node.text.includes('<br>'))).toBe(false);
+		expect(DATA.rowSources[0]![0]!.text).toBe('　説明<br>・ `false`：取り出す<br>　　続き　　');
+	});
+
 	it('フェンス無し HTML 表をブロック widget にする', () => {
 		// フェンス無しの HTML 表
 		const DOC     = '<table>\n<tr><th>見出し１</th><th>見出し２</th></tr>\n<tr><td>データ１－１</td><td>データ１－２</td></tr>\n</table>\n';
