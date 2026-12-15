@@ -4,9 +4,15 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.18.2](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.18.2)
+最新リリース: [v1.19.0](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.0)
 
 ## 変更内容
+
+### v1.19.0 の主な変更
+
+- 表の行ハイライトを追加する。本体行のどれかのセルに `<tms-mark-success />`（成功）、`<tms-mark-warn />`（注意）、`<tms-mark-error />`（エラー）、`<tms-mark-info />`（情報）を書くと、その行の背景と左端の線に色が付く。表示中は表の左にアイコン（✓ ⚠ × ⓘ）も出る。要素はセルには表示せず、セルを編集しているあいだだけ見える。HTML / PDF 出力にも反映する
+- 書き方と CSS クラス名（`tms-highlight-row-success` など）は、Obsidian のプラグイン TMS TableRow Highlighter と同じにする
+- 行ハイライトの色は CSS 変数 `--tms-mde-color-table-row-{success|warn|error|info}-{bg|accent}` で、CSS スニペットから変えられる。CSS スニペットのサンプル（`css_snipets_sample/sample.css`）の、使われていなかった行ハイライトの変数を外し、この変数を上書きする例に差し替え
 
 ### v1.18.2 の主な変更
 
