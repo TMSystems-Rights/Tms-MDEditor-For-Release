@@ -4,9 +4,13 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.19.0](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.0)
+最新リリース: [v1.19.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.1)
 
 ## 変更内容
+
+### v1.19.1 の主な変更
+
+- 折りたたまれたコールアウトを上下キーで越えるとき、隠れた本文の行数だけキーを押さないと進まなかった不具合を直す。見出し行だけの1行として扱い、1回で越える。`Shift` を押しながらの選択でも同じ
 
 ### v1.19.0 の主な変更
 
