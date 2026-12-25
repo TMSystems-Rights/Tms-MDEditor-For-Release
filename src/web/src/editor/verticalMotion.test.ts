@@ -1,11 +1,47 @@
 /**
  * 見出し接頭辞の長さと、論理行単位の上下移動が文字列上の列を維持することを検証する
+ * 折りたたみ中のコールアウトは、ライブプレビューの拡張を載せた状態で 1 行として跨ぐことを見る
  * ピクセル移動と表ウィジェットは持たず、EditorState 上の位置だけを見る
  * @file
  */
 import { EditorState, EditorSelection } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
+import { SET_CALLOUT_FOLD_EFFECT } from '../livePreview/calloutFold';
+import { CreateLivePreviewExtensions } from '../livePreview/livePreviewPlugin';
+import type { ViewMode } from '../types/app';
+import { CreateTmsMarkdownSupport } from './createTmsMarkdown';
 import { HeadingPrefixLength, MoveByDocumentLine } from './verticalMotion';
+
+/** 折りたたみコールアウトを空行と本文で挟んだ文書。タイトルは 3 行目、隠れる本文は 4〜6 行目 */
+const COLLAPSED_CALLOUT_LINES = ['above', '', '>[!note]- aa', '>aaa', '>bbb', '>ccc', '', 'below'];
+
+/**
+ * コールアウトの折りたたみを表示する EditorState を作る
+ * @param lines - 文書の各行
+ * @param viewMode - 表示モード。省略時はライブプレビュー
+ * @returns Markdown の構文とライブプレビューの装飾を載せた状態。選択は文書先頭
+ */
+function CreateCalloutState(lines: string[], viewMode: ViewMode = 'live-preview'): EditorState {
+	return EditorState.create({
+		// 改行でつないだ本文
+		doc: lines.join('\n'),
+		// 引用のノードを得る Markdown サポートと、折りたたみの装飾
+		extensions: [CreateTmsMarkdownSupport(), ...CreateLivePreviewExtensions(viewMode)]
+	});
+}
+
+/**
+ * 指定行の行頭から 1 行移動し、着いた行番号を返す
+ * @param state - 移動元の文書
+ * @param lineNumber - 起点の行番号。1 始まり
+ * @param forward - true で下、false で上
+ * @returns 着いた行番号。1 始まり。動けないときは起点と同じ
+ */
+function MovedLineNumber(state: EditorState, lineNumber: number, forward: boolean): number {
+	// 列 0 で移動した結果
+	const MOVED = MoveByDocumentLine(state, EditorSelection.cursor(state.doc.line(lineNumber).from), forward, 0);
+	return state.doc.lineAt(MOVED.head).number;
+}
 
 describe('verticalMotion', () => {
 	it('headingPrefixLength は # + 空白の長さを返す', () => {
@@ -94,5 +130,61 @@ describe('verticalMotion', () => {
 
 		expect(NEXT.head).toBe(LINE3.from + 2);
 		expect(AGAIN.head).toBe(STATE.doc.line(4).from + 2);
+	});
+
+	it('折りたたみ中のコールアウトは、上下どちらからも 1 回で跨ぐ', () => {
+		// 3〜6 行目が 1 行に見えている文書
+		const STATE = CreateCalloutState(COLLAPSED_CALLOUT_LINES);
+
+		expect(MovedLineNumber(STATE, 2, true)).toBe(3);
+		expect(MovedLineNumber(STATE, 3, true)).toBe(7);
+		expect(MovedLineNumber(STATE, 7, false)).toBe(3);
+		expect(MovedLineNumber(STATE, 3, false)).toBe(2);
+	});
+
+	it('隠れた本文にキャレットがあるときは、タイトル行から移動したのと同じ行へ着く', () => {
+		// 本文にキャレットを置いたまま折りたたんだ場合にあたる
+		const STATE = CreateCalloutState(COLLAPSED_CALLOUT_LINES);
+
+		expect(MovedLineNumber(STATE, 5, true)).toBe(7);
+		expect(MovedLineNumber(STATE, 5, false)).toBe(2);
+	});
+
+	it('展開したコールアウトとソース表示では、本文を 1 行ずつ移動する', () => {
+		// 記法の既定どおり、折りたたみ中の状態
+		const COLLAPSED = CreateCalloutState(COLLAPSED_CALLOUT_LINES);
+		// タイトルのボタンで開いたあとの状態
+		const OPENED    = COLLAPSED.update({
+			effects: SET_CALLOUT_FOLD_EFFECT.of({
+				// 上書きのキー。引用の開始位置
+				from: COLLAPSED.doc.line(3).from,
+				// 本文を表示する
+				collapsed: false
+			})
+		}).state;
+		// ソース表示。記法が折りたたみでも本文は隠れない
+		const SOURCE    = CreateCalloutState(COLLAPSED_CALLOUT_LINES, 'source');
+
+		expect(MovedLineNumber(OPENED, 3, true)).toBe(4);
+		expect(MovedLineNumber(OPENED, 7, false)).toBe(6);
+		expect(MovedLineNumber(SOURCE, 3, true)).toBe(4);
+		expect(MovedLineNumber(SOURCE, 7, false)).toBe(6);
+	});
+
+	it('文書の端が折りたたみ中のコールアウトなら、隠れた本文へ入らず留まる', () => {
+		// コールアウトだけの文書。上にも下にも行が無い
+		const STATE = CreateCalloutState(['>[!note]- aa', '>aaa', '>bbb']);
+
+		expect(MovedLineNumber(STATE, 1, true)).toBe(1);
+		expect(MovedLineNumber(STATE, 1, false)).toBe(1);
+	});
+
+	it('入れ子のコールアウトも、外側が折りたたみ中なら全体を 1 行として跨ぐ', () => {
+		// 外側の本文に、折りたたみ中のコールアウトを含む文書。隠れるのは 3〜6 行目
+		const STATE = CreateCalloutState(['above', '>[!note]- outer', '>aaa', '>>[!tip]- inner', '>>bbb', '>>ccc', '', 'below']);
+
+		expect(MovedLineNumber(STATE, 2, true)).toBe(7);
+		expect(MovedLineNumber(STATE, 7, false)).toBe(2);
+		expect(MovedLineNumber(STATE, 5, false)).toBe(1);
 	});
 });

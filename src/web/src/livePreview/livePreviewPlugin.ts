@@ -14,7 +14,7 @@ import { NormalizeCaretSelection } from '../editor/caretNormalize';
 import { CODE_LANGUAGE_READY_EFFECT } from '../editor/inlineCodeHighlight';
 import { CollectBlockDecorationEntries } from './blockWidgets';
 import { CALLOUT_FOLD_FIELD, SET_CALLOUT_FOLD_EFFECT } from './calloutFold';
-import { FilterEntriesOutsideCollapseRanges } from './calloutFoldWidget';
+import { CalloutCollapseWidget, FilterEntriesOutsideCollapseRanges } from './calloutFoldWidget';
 import { CollectSourceLineNumbers, IsPreviewLineNumber } from './cursorLine';
 import { CreateDocumentContextExtensions, SET_DOCUMENT_CONTEXT_EFFECT, type DocumentContext } from './documentContext';
 import { CollectCustomDecorationEntries, CreateCustomDecorationsExtensions, SET_CUSTOM_DECORATIONS_EFFECT, type CompiledCustomDecorationRule } from './customDecorations';
@@ -211,6 +211,32 @@ const LIVE_PREVIEW_DECORATIONS_FIELD = StateField.define<DecorationSet>({
 	 */
 	provide: (field) => EditorView.decorations.from(field)
 });
+
+/**
+ * 指定範囲に触れる、折りたたみ中のコールアウトが隠している範囲を返す
+ * 記法や折りたたみ状態から計算し直さず、いま画面へ出している装飾を読む。ソース表示では何も隠れていない
+ * @param state - エディタ状態。ライブプレビューの拡張が無ければ空配列になる
+ * @param from - 調べる範囲の開始位置。隠れた範囲の端と接するだけでも触れているとみなす
+ * @param to - 調べる範囲の終端位置。from と同じでもよい
+ * @returns 隠れた範囲。from はタイトル行の行末、to はコールアウトの末尾。無ければ空配列
+ */
+export function FindCollapsedCalloutBodyRanges(state: EditorState, from: number, to: number): Array<{ from: number; to: number }> {
+	// 隠れた範囲。入れ子のコールアウトでは、外側と内側の両方が入ることがある
+	const RANGES: Array<{ from: number; to: number }> = [];
+	state.field(LIVE_PREVIEW_DECORATIONS_FIELD, false)?.between(from, to, (rangeFrom, rangeTo, decoration) => {
+		// コールアウトの本文を隠す装飾だけを集める。表や画像の置き換えは含めない
+		if (decoration.spec.widget instanceof CalloutCollapseWidget) {
+			// 隠れた範囲 1 件。装飾の位置をそのまま使う
+			RANGES.push({
+				// 隠れ始める位置。タイトル行の行末
+				from: rangeFrom,
+				// 隠れ終わる位置。コールアウトの末尾
+				to: rangeTo
+			});
+		}
+	});
+	return RANGES;
+}
 
 /**
  * キャレット補正を実行してよい更新か判定する

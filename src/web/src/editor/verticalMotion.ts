@@ -1,11 +1,13 @@
 /**
  * 文字列上の列をゴールにして、論理行単位の上下移動を行う
  * CodeMirror の goalColumn はピクセルなので使わず、本ファイルが文字列のゴールを状態として持つ
+ * 折りたたみ中のコールアウトは、隠れた本文も含めてタイトル行の 1 行として数える
  * 表セルへの出入りは tableWidget に任せ、本ファイルは文書上の選択とゴールだけを更新する
  * @file
  */
-import { countColumn, EditorSelection, findColumn, StateEffect, StateField, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
+import { countColumn, EditorSelection, findColumn, StateEffect, StateField, type EditorState, type Extension, type Line, type SelectionRange } from '@codemirror/state';
 import type { Command, EditorView } from '@codemirror/view';
+import { FindCollapsedCalloutBodyRanges } from '../livePreview/livePreviewPlugin';
 import { GetTableVerticalEntryTarget, HasRenderedTableWidget, MoveActiveTableCellVertically, RestoreTableCellFocus, type TableVerticalEntryTarget } from '../livePreview/tableWidget';
 import { NormalizeCaretRange } from './caretNormalize';
 
@@ -98,7 +100,43 @@ function CharacterColumnAt(state: EditorState, range: SelectionRange): number {
 }
 
 /**
+ * 指定行と、画面上で同じ 1 行に見えている論理行の範囲を返す
+ * 折りたたみ中のコールアウトは、タイトル行から隠れた本文の最終行までを 1 行とみなす
+ * @param state - 折りたたみの表示を読むエディタ状態
+ * @param line - 起点の論理行。タイトル行でも、隠れた本文の行でもよい
+ * @returns 最初と最後の論理行。折りたたみに触れていなければ、どちらも line と同じ行
+ */
+function DisplayedLineSpan(state: EditorState, line: Line): { first: Line; last: Line } {
+	// 画面に見えている側の行。隠れた本文から始めたときは、タイトル行まで戻る
+	let first    = line;
+	// 隠れた本文の最終行。折りたたみが無ければ起点の行のまま
+	let last     = line;
+	// 直前の走査で範囲が広がったか。広がらなくなったら終える
+	let expanded = true;
+	// 入れ子では、内側の範囲で広げた行が外側の範囲に触れることがあるため、広がらなくなるまで繰り返す
+	while (expanded) {
+		expanded = false;
+		for (const RANGE of FindCollapsedCalloutBodyRanges(state, first.from, last.to)) {
+			// 隠れた範囲がより上の行から始まるとき、その行まで広げる
+			if (RANGE.from < first.from) {
+				first    = state.doc.lineAt(RANGE.from);
+				expanded = true;
+			}
+
+			// 隠れた範囲がより下の行で終わるとき、その行まで広げる
+			if (RANGE.to > last.to) {
+				last     = state.doc.lineAt(RANGE.to);
+				expanded = true;
+			}
+		}
+	}
+
+	return { first, last };
+}
+
+/**
  * 論理行単位でカーソルを 1 行移動する（ソース文字位置 (a) を維持）
+ * 折りたたみ中のコールアウトは 1 行として跨ぎ、着地はタイトル行にする
  * 文書の端では範囲を変えない。着地後はキャレット正規化を通す
  * @param state - 移動元の文書
  * @param range - 現在の選択。head の行から 1 行進む
@@ -107,17 +145,17 @@ function CharacterColumnAt(state: EditorState, range: SelectionRange): number {
  * @returns 移動後の空選択。端で動けないときは range
  */
 export function MoveByDocumentLine(state: EditorState, range: SelectionRange, forward: boolean, charGoal: number): SelectionRange {
-	// head がある論理行。次に進む行番号の基準
-	const LINE          = state.doc.lineAt(range.head);
-	// 移動先の行番号（1 始まり）。前へは 1 減らす。文書の外になり得る
-	const TARGET_NUMBER = forward ? LINE.number + 1 : LINE.number - 1;
+	// head の行と、画面上で同じ 1 行に見えている論理行の範囲。次に進む行番号の基準
+	const SPAN          = DisplayedLineSpan(state, state.doc.lineAt(range.head));
+	// 移動先の行番号（1 始まり）。下へは範囲の最後の次、上へは範囲の最初の前。文書の外になり得る
+	const TARGET_NUMBER = forward ? SPAN.last.number + 1 : SPAN.first.number - 1;
 	// 先頭より前、または最終行より後なら移動しない。どちらか一方でも範囲は変えない
 	if (TARGET_NUMBER < 1 || TARGET_NUMBER > state.doc.lines) {
 		return range;
 	}
 
-	// 着地する論理行。行番号は文書内に収まったものだけ
-	const TARGET = state.doc.line(TARGET_NUMBER);
+	// 着地する論理行。移動先が折りたたみの隠れた行なら、見えているタイトル行にする
+	const TARGET = DisplayedLineSpan(state, state.doc.line(TARGET_NUMBER)).first;
 	// 着地行での文字位置。行が短いときは行末。負のゴールは 0 として数える
 	const OFFSET = findColumn(TARGET.text, Math.max(0, charGoal), state.tabSize);
 	// 着地位置の空キャレット。行末の assoc は、このあと正規化が付ける
