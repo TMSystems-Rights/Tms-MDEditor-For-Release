@@ -4,9 +4,14 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.19.1](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.1)
+最新リリース: [v1.19.2](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.2)
 
 ## 変更内容
+
+### v1.19.2 の主な変更
+
+- 見出しの折りたたみ状態を、見出しの位置ではなく、見出しのレベルと文言で保存する。見出しより前の本文をアプリの外（Obsidian など）で書き換えても、開き直したときに同じ見出しが折りたたまれる。見出しのレベルや文言を変えた見出しは折りたたまない
+- 開いているノートが外部で変更されて再読込したとき、見出しの折りたたみがすべて展開されていた不具合を直す。再読込の前と同じ見出しを折りたたみ直す
 
 ### v1.19.1 の主な変更
 
