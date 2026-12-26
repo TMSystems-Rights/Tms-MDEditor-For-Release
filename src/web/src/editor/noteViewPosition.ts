@@ -5,10 +5,16 @@
  * @file
  */
 import type { EditorView } from '@codemirror/view';
-import { GetCollapsedHeadingFroms } from './headingFold';
+import { GetCollapsedHeadingKeys, NormalizeHeadingText, type CollapsedHeadingKey } from './headingFold';
 
-/** 表示位置ドキュメントの版。2 は折りたたみ見出しの位置を含む */
-export const NOTE_VIEW_POSITION_SCHEMA_VERSION = 2;
+/** 表示位置ドキュメントのバージョン。3 は折りたたんだ見出しを、レベルと文言のキーで持つ */
+export const NOTE_VIEW_POSITION_SCHEMA_VERSION = 3;
+
+/** 折りたたんだ見出しを文書位置で持つ旧バージョン。読むだけで、書くときは現行へ上げる */
+const HEADING_POSITION_SCHEMA_VERSION = 2;
+
+/** 折りたたみを持たない最初のバージョン。読むだけで、書くときは現行へ上げる */
+const INITIAL_SCHEMA_VERSION = 1;
 
 /** 保存するノート数の上限。古い記録から捨てる */
 export const NOTE_VIEW_POSITION_LIMIT = 200;
@@ -39,8 +45,10 @@ export type NoteViewPosition = {
 	selectionAnchor: number;
 	/** 選択の head（文書オフセット） */
 	selectionHead: number;
-	/** 折りたたみ中の見出し先頭。スキーマ 1 の記録には無く、空配列として読む */
+	/** 旧バージョン（スキーマ 2）で保存した、折りたたみ中の見出し先頭の文書位置。新しく記録するときは空にする */
 	collapsedHeadingFroms: number[];
+	/** 折りたたみ中の見出しのキー。文書順。スキーマ 3 より前の記録には無く、空配列として読む */
+	collapsedHeadings: CollapsedHeadingKey[];
 };
 
 /**
@@ -56,10 +64,10 @@ export type NoteViewPositionRecord = NoteViewPosition & {
 
 /**
  * 保存先へ書く表示位置ドキュメント
- * 版が 1 または 2 でない JSON は空の記録として読む
+ * バージョンが 1 から 3 でない JSON は空の記録として読む
  */
 export type NoteViewPositionDocument = {
-	/** ドキュメントの版。現在は 2 */
+	/** ドキュメントのバージョン。書くときは常に現行の 3 */
 	schemaVersion: typeof NOTE_VIEW_POSITION_SCHEMA_VERSION;
 	/** パスごとの記録。件数は NOTE_VIEW_POSITION_LIMIT 以下 */
 	entries: NoteViewPositionRecord[];
@@ -116,6 +124,7 @@ export function NoteViewPositionKey(filePath: string): string {
 
 /**
  * 行塊座標から保存用の表示位置を作る
+ * 折りたたみはキーだけを記録し、旧バージョンの文書位置は空にする
  * @param input - 計測値
  * @param input.scrollTop - 縦スクロール
  * @param input.scrollLeft - 横スクロール
@@ -124,21 +133,30 @@ export function NoteViewPositionKey(filePath: string): string {
  * @param input.selectionAnchor - 選択アンカー
  * @param input.selectionHead - 選択ヘッド
  * @param input.docLength - 文書長
- * @param input.collapsedHeadingFroms - 折りたたみ中の見出し位置。未指定時は空配列
+ * @param input.collapsedHeadings - 折りたたみ中の見出しのキー。未指定時は空配列
  * @returns 保存する表示位置。非数のスクロールは 0 として扱う
  */
-export function CaptureNoteViewPositionFromMetrics(input: { scrollTop: number; scrollLeft: number; blockFrom: number; blockTop: number; selectionAnchor: number; selectionHead: number; docLength: number; collapsedHeadingFroms?: readonly number[] }): NoteViewPosition {
+export function CaptureNoteViewPositionFromMetrics(input: { scrollTop: number; scrollLeft: number; blockFrom: number; blockTop: number; selectionAnchor: number; selectionHead: number; docLength: number; collapsedHeadings?: readonly CollapsedHeadingKey[] }): NoteViewPosition {
 	// 縦スクロール（px）。非数は 0 として、行塊上端との差を計算する
 	const SCROLL_TOP = Number.isFinite(input.scrollTop) ? input.scrollTop : 0;
 	// 行塊上端（px）。非数は 0。scrollTop との差が yMargin
 	const BLOCK_TOP  = Number.isFinite(input.blockTop) ? input.blockTop : 0;
+	// 保存する表示位置。位置は文書長へ収める
 	return {
+		// 上端行塊の文書オフセット
 		anchor: ClampNoteViewOffset(input.blockFrom, input.docLength),
+		// 行塊上端から scrollTop を引いた差（px）
 		yMargin: BLOCK_TOP - SCROLL_TOP,
+		// 横スクロール（px）。非数と負は 0
 		scrollLeft: Number.isFinite(input.scrollLeft) ? Math.max(0, input.scrollLeft) : 0,
+		// 選択の起点（文書オフセット）
 		selectionAnchor: ClampNoteViewOffset(input.selectionAnchor, input.docLength),
+		// 選択の終点（文書オフセット）
 		selectionHead: ClampNoteViewOffset(input.selectionHead, input.docLength),
-		collapsedHeadingFroms: NormalizeHeadingFroms(input.collapsedHeadingFroms, input.docLength)
+		// 旧バージョンの文書位置。キーで記録し直すので空にする
+		collapsedHeadingFroms: [],
+		// 折りたたみ中の見出しのキー。重複と不正な値は除く
+		collapsedHeadings: NormalizeHeadingKeys(input.collapsedHeadings)
 	};
 }
 
@@ -227,7 +245,7 @@ export function CaptureNoteViewPosition(view: EditorView): NoteViewPosition | nu
 		selectionAnchor: SELECTION.anchor,
 		selectionHead: SELECTION.head,
 		docLength: view.state.doc.length,
-		collapsedHeadingFroms: ReadCollapsedHeadingFroms(view)
+		collapsedHeadings: ReadCollapsedHeadingKeys(view)
 	});
 }
 
@@ -247,13 +265,13 @@ export function ComputeRestoredScrollTop(blockTop: number, yMargin: number, maxS
 }
 
 /**
- * 実EditorStateから折りたたみ状態を読み、簡易テストビューなど未構成状態では空として扱う
+ * 実 EditorState から折りたたみ中の見出しのキーを読む。簡易テストビューなど未構成の状態では空として扱う
  * @param view - エディタ
- * @returns 折りたたんだ見出しの先頭の位置。読めないときは空
+ * @returns 折りたたんだ見出しのキー。読めないときは空
  */
-function ReadCollapsedHeadingFroms(view: EditorView): number[] {
+function ReadCollapsedHeadingKeys(view: EditorView): CollapsedHeadingKey[] {
 	try {
-		return GetCollapsedHeadingFroms(view.state);
+		return GetCollapsedHeadingKeys(view.state);
 	} catch {
 		return [];
 	}
@@ -298,19 +316,20 @@ export function SelectionFromNoteViewPosition(position: NoteViewPosition, docLen
 
 /**
  * 外部 JSON を検証し、新しい記録を優先して上限内へ正規化する
+ * バージョン 1 から 3 を読む。1 は折りたたみを持たず、2 は文書位置、3 は見出しのキーで持つ
  * @param value - 外部 JSON
  * @returns 記録
  */
 export function NormalizeNoteViewPositionDocument(value: unknown): NoteViewPositionRecord[] {
-	// 知らない形か、記録の一覧が無ければ空
-	if (!IsRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== NOTE_VIEW_POSITION_SCHEMA_VERSION) || !Array.isArray(value.entries)) return [];
-	// 折りたたみを持つ版の記録か
-	const INCLUDE_COLLAPSED_HEADINGS = value.schemaVersion >= NOTE_VIEW_POSITION_SCHEMA_VERSION;
+	// 知らない形か、読めないバージョンか、記録の一覧が無ければ空
+	if (!IsRecord(value) || !IsSupportedSchemaVersion(value.schemaVersion) || !Array.isArray(value.entries)) return [];
+	// 記録を読むときのバージョン。折りたたみのどの項目を読むかを決める
+	const SCHEMA_VERSION = value.schemaVersion;
 	return MergeNoteViewPositionRecords(
 		[],
 		value.entries.flatMap((entry) => {
 			// 正規化した記録。正しくないときは null
-			const RECORD = NormalizeNoteViewPositionRecord(entry, INCLUDE_COLLAPSED_HEADINGS);
+			const RECORD = NormalizeNoteViewPositionRecord(entry, SCHEMA_VERSION);
 			return RECORD ? [RECORD] : [];
 		})
 	);
@@ -375,20 +394,29 @@ export class NoteViewPositionMemory {
 	/**
 	 * パスに対応する表示位置を返す
 	 * @param filePath - 探すノートのパス。区切りと大文字小文字は比較時に吸収する
-	 * @returns 表示位置。記録が無ければ null。折りたたみ位置はコピーして返す
+	 * @returns 表示位置。記録が無ければ null。折りたたみの位置とキーはコピーして返す
 	 */
 	public Get(filePath: string): NoteViewPosition | null {
 		// このパスの記録
 		const RECORD = this.ENTRIES.get(NoteViewPositionKey(filePath));
 		// 記録が無い
 		if (!RECORD) return null;
+		// 呼び出し側へ渡す表示位置。配列は呼び出し側が変えても表に響かないようコピーする
 		return {
+			// 上端行塊の文書オフセット
 			anchor: RECORD.anchor,
+			// 行塊上端から scrollTop を引いた差（px）
 			yMargin: RECORD.yMargin,
+			// 横スクロール（px）
 			scrollLeft: RECORD.scrollLeft,
+			// 選択の起点（文書オフセット）
 			selectionAnchor: RECORD.selectionAnchor,
+			// 選択の終点（文書オフセット）
 			selectionHead: RECORD.selectionHead,
-			collapsedHeadingFroms: [...RECORD.collapsedHeadingFroms]
+			// 旧バージョンの折りたたみの文書位置
+			collapsedHeadingFroms: [...RECORD.collapsedHeadingFroms],
+			// 折りたたみ中の見出しのキー
+			collapsedHeadings: CopyHeadingKeys(RECORD.collapsedHeadings)
 		};
 	}
 
@@ -403,16 +431,30 @@ export class NoteViewPositionMemory {
 		const TRIMMED = filePath.trim();
 		// パスが空
 		if (!TRIMMED) return;
-		this.ENTRIES.set(NoteViewPositionKey(TRIMMED), {
-			filePath: TRIMMED,
-			updatedAt,
-			anchor: position.anchor,
-			yMargin: position.yMargin,
-			scrollLeft: position.scrollLeft,
-			selectionAnchor: position.selectionAnchor,
-			selectionHead: position.selectionHead,
-			collapsedHeadingFroms: [...position.collapsedHeadingFroms]
-		});
+		this.ENTRIES.set(
+			NoteViewPositionKey(TRIMMED),
+			// 表へ入れる記録。配列は渡された表示位置と共有しないようコピーする
+			{
+				// ノートのパス。前後の空白は除く
+				filePath: TRIMMED,
+				// 記録した時刻
+				updatedAt,
+				// 上端行塊の文書オフセット
+				anchor: position.anchor,
+				// 行塊上端から scrollTop を引いた差（px）
+				yMargin: position.yMargin,
+				// 横スクロール（px）
+				scrollLeft: position.scrollLeft,
+				// 選択の起点（文書オフセット）
+				selectionAnchor: position.selectionAnchor,
+				// 選択の終点（文書オフセット）
+				selectionHead: position.selectionHead,
+				// 旧バージョンの折りたたみの文書位置
+				collapsedHeadingFroms: [...position.collapsedHeadingFroms],
+				// 折りたたみ中の見出しのキー
+				collapsedHeadings: CopyHeadingKeys(position.collapsedHeadings)
+			}
+		);
 		// 上限件数に切った記録。新しい順
 		const KEPT = TrimNoteViewPositionRecords([...this.ENTRIES.values()]);
 		this.ENTRIES.clear();
@@ -636,13 +678,22 @@ export function RestoreNoteViewScroll(view: EditorView, position: NoteViewPositi
 }
 
 /**
+ * 読み取りを受け付けるドキュメントのバージョンかを返す
+ * @param value - JSON の schemaVersion。数値でなければ受け付けない
+ * @returns 1、2、3 のいずれかなら true
+ */
+function IsSupportedSchemaVersion(value: unknown): value is number {
+	return value === INITIAL_SCHEMA_VERSION || value === HEADING_POSITION_SCHEMA_VERSION || value === NOTE_VIEW_POSITION_SCHEMA_VERSION;
+}
+
+/**
  * 外部入力の 1 件を、記録として読めるか検証する
- * 必須の数値やパスが欠けていれば捨てる
+ * 必須の数値やパスが欠けていれば捨てる。折りたたみはバージョンが持つ項目だけを読む
  * @param value - JSON の 1 要素。オブジェクトでなければ記録にしない
- * @param includeCollapsedHeadings - true のとき見出し位置を残す。スキーマ 1 では false で、空配列にする
+ * @param schemaVersion - ドキュメントのバージョン。2 以上で文書位置、3 以上で見出しのキーを読む
  * @returns 検証できた記録。必須項目が欠けていれば null
  */
-function NormalizeNoteViewPositionRecord(value: unknown, includeCollapsedHeadings: boolean): NoteViewPositionRecord | null {
+function NormalizeNoteViewPositionRecord(value: unknown, schemaVersion: number): NoteViewPositionRecord | null {
 	// オブジェクトでないか、パスか日時が無い
 	if (!IsRecord(value) || !IsNonEmptyString(value.filePath) || !IsNonEmptyString(value.updatedAt)) return null;
 	// 基準の位置が負か数でない
@@ -655,15 +706,26 @@ function NormalizeNoteViewPositionRecord(value: unknown, includeCollapsedHeading
 	if (!IsFiniteNumber(value.selectionAnchor) || value.selectionAnchor < 0) return null;
 	// 選択の終わりが負か数でない
 	if (!IsFiniteNumber(value.selectionHead) || value.selectionHead < 0) return null;
+	// 検証を通った記録。位置は整数へ切り捨てる
 	return {
+		// ノートのパス。前後の空白は除く
 		filePath: value.filePath.trim(),
+		// 記録した時刻
 		updatedAt: value.updatedAt,
+		// 上端行塊の文書オフセット
 		anchor: Math.trunc(value.anchor),
+		// 行塊上端から scrollTop を引いた差（px）
 		yMargin: value.yMargin,
+		// 横スクロール（px）
 		scrollLeft: value.scrollLeft,
+		// 選択の起点（文書オフセット）
 		selectionAnchor: Math.trunc(value.selectionAnchor),
+		// 選択の終点（文書オフセット）
 		selectionHead: Math.trunc(value.selectionHead),
-		collapsedHeadingFroms: includeCollapsedHeadings ? NormalizeHeadingFroms(value.collapsedHeadingFroms, Number.MAX_SAFE_INTEGER) : []
+		// 文書位置の折りたたみ。バージョン 1 には無く空。3 でも、まだ開き直していないノートに残っていることがある
+		collapsedHeadingFroms: schemaVersion >= HEADING_POSITION_SCHEMA_VERSION ? NormalizeHeadingFroms(value.collapsedHeadingFroms, Number.MAX_SAFE_INTEGER) : [],
+		// 見出しのキーの折りたたみ。バージョン 3 より前には無く空
+		collapsedHeadings: schemaVersion >= NOTE_VIEW_POSITION_SCHEMA_VERSION ? NormalizeHeadingKeys(value.collapsedHeadings) : []
 	};
 }
 
@@ -679,6 +741,49 @@ function NormalizeHeadingFroms(value: unknown, docLength: number): number[] {
 	// 位置の上限
 	const MAX = Number.isFinite(docLength) ? Math.max(0, Math.trunc(docLength)) : Number.MAX_SAFE_INTEGER;
 	return [...new Set(value.filter((entry): entry is number => Number.isInteger(entry) && entry >= 0 && entry <= MAX).map((entry) => Math.trunc(entry)))].sort((left, right) => left - right);
+}
+
+/**
+ * 外部入力の見出しのキーを検証し、重複を除いて返す
+ * レベルが 1 から 6 の整数、文言が文字列、番号が 0 以上の整数のものだけを残す。文言の空白は揃え直す
+ * @param value - 外部入力のキーの配列。配列でなければ空配列
+ * @returns 検証できたキー。入力の順。同じレベル、文言、番号のキーは最初の 1 つだけ
+ */
+function NormalizeHeadingKeys(value: unknown): CollapsedHeadingKey[] {
+	// 配列でなければ折りたたみなし
+	if (!Array.isArray(value)) return [];
+	// 既に残したキー。レベル、番号、文言をつないだ文字列で重複を見分ける
+	const SEEN = new Set<string>();
+	return value.flatMap((entry: unknown) => {
+		// オブジェクトでない要素は捨てる
+		if (!IsRecord(entry)) return [];
+		// レベルが 1 から 6 の整数でない、文言が文字列でない、番号が 0 以上の整数でない。どれか一つでも捨てる
+		if (!Number.isInteger(entry.level) || (entry.level as number) < 1 || (entry.level as number) > 6 || typeof entry.text !== 'string' || !Number.isInteger(entry.occurrence) || (entry.occurrence as number) < 0) return [];
+		// 検証したキー。文言は記録時と同じ規則で空白を揃える
+		const KEY: CollapsedHeadingKey = {
+			// 見出しレベル。1 から 6
+			level: entry.level as number,
+			// 空白を揃えた文言
+			text: NormalizeHeadingText(entry.text),
+			// 同じレベルと文言の中での番号。0 から
+			occurrence: entry.occurrence as number
+		};
+		// 重複を見分ける文字列。文言は改行を含まないため、改行で区切る
+		const SEEN_KEY                 = `${KEY.level}\n${KEY.occurrence}\n${KEY.text}`;
+		// 同じキーが先にあれば捨てる
+		if (SEEN.has(SEEN_KEY)) return [];
+		SEEN.add(SEEN_KEY);
+		return [KEY];
+	});
+}
+
+/**
+ * 見出しのキーの配列を、要素ごとコピーする
+ * @param keys - コピー元。呼び出し側と表で同じオブジェクトを共有しないために使う
+ * @returns 新しい配列と新しい要素
+ */
+function CopyHeadingKeys(keys: readonly CollapsedHeadingKey[]): CollapsedHeadingKey[] {
+	return keys.map((key) => ({ ...key }));
 }
 
 /**

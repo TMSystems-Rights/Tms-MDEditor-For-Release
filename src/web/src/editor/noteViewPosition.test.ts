@@ -30,8 +30,10 @@ function CreateRecord(overrides: Partial<NoteViewPositionRecord> = {}): NoteView
 		selectionAnchor: 140,
 		// 固定の選択終点。文書オフセット
 		selectionHead: 150,
-		// 折りたたんだ見出しの開始位置。固定値では空
+		// 旧バージョンの折りたたみの文書位置。固定値では空
 		collapsedHeadingFroms: [],
+		// 折りたたんだ見出しのキー。固定値では空
+		collapsedHeadings: [],
 		// 呼び出し側が差し替える項目。未指定なら上の固定値のまま
 		...overrides
 	};
@@ -54,8 +56,25 @@ describe('noteViewPosition', () => {
 				selectionAnchor: 90,
 				// 選択の終点。文書オフセット。空のキャレットではない
 				selectionHead: 94,
-				// 折りたたみ。空は折りたたんでいない
-				collapsedHeadingFroms: [],
+				// 折りたたみ中の見出しのキー。同じキーの重複は 1 つにする
+				collapsedHeadings: [
+					{
+						// 見出しレベル
+						level: 2,
+						// 記号を除いた文言
+						text: '概要',
+						// 同名の 1 件目
+						occurrence: 0
+					},
+					{
+						// 上と同じキー。記録には残らない
+						level: 2,
+						// 上と同じ文言
+						text: '概要',
+						// 上と同じ番号
+						occurrence: 0
+					}
+				],
 				// 文書長。範囲外の切り詰めには使わない
 				docLength: 200
 			})
@@ -70,8 +89,19 @@ describe('noteViewPosition', () => {
 			selectionAnchor: 90,
 			// 記録する選択の終点
 			selectionHead: 94,
-			// 折りたたみ。空は保存しない
-			collapsedHeadingFroms: []
+			// 旧バージョンの文書位置。新しく記録するときは常に空
+			collapsedHeadingFroms: [],
+			// 重複を除いた見出しのキー
+			collapsedHeadings: [
+				{
+					// 見出しレベル
+					level: 2,
+					// 記号を除いた文言
+					text: '概要',
+					// 同名の 1 件目
+					occurrence: 0
+				}
+			]
 		});
 	});
 
@@ -184,8 +214,10 @@ describe('noteViewPosition', () => {
 			selectionAnchor: 12,
 			// 選択の終点
 			selectionHead: 18,
+			// 旧バージョンの文書位置。新しく記録するときは常に空
+			collapsedHeadingFroms: [],
 			// 折りたたみ。このビューは持たないので空
-			collapsedHeadingFroms: []
+			collapsedHeadings: []
 		});
 		expect(flushed).toBe(false);
 	});
@@ -277,6 +309,76 @@ describe('noteViewPosition', () => {
 				]
 			})[0].collapsedHeadingFroms
 		).toEqual([4, 8]);
+		// バージョン 2 の記録に見出しのキーがあっても読まない
+		expect(
+			NormalizeNoteViewPositionDocument({
+				// 見出しのキーを持たないバージョン
+				schemaVersion: 2,
+				// キーを混ぜたバージョン 2 の記録
+				entries: [
+					CreateRecord({
+						// バージョン 2 では捨てるキー
+						collapsedHeadings: [
+							{
+								// 見出しレベル
+								level: 1,
+								// 文言
+								text: 'A',
+								// 番号
+								occurrence: 0
+							}
+						]
+					})
+				]
+			})[0].collapsedHeadings
+		).toEqual([]);
+		// バージョン 3 は見出しのキーを残す。壊れたキーと重複は捨て、文言の空白は揃え直す。文書位置も残す
+		expect(
+			NormalizeNoteViewPositionDocument({
+				// 見出しのキーを持つ現行のバージョン
+				schemaVersion: 3,
+				// 有効なキー、重複、レベル範囲外、番号が小数、文言が数値のキーを持つ記録
+				entries: [
+					{
+						// 固定値の記録
+						...CreateRecord(),
+						// まだ開き直していないノートに残る文書位置
+						collapsedHeadingFroms: [7],
+						// 検証するキー。外部 JSON なので型の外の値も入れる
+						collapsedHeadings: [
+							{ level: 2, text: '  概要  ', occurrence: 0 }, // 空白を揃えて残す
+							{ level: 2, text: '概要', occurrence: 0 }, // 揃えたあとで上と同じになるので捨てる
+							{ level: 7, text: '範囲外', occurrence: 0 }, // レベルが 6 を超えるので捨てる
+							{ level: 3, text: '小数', occurrence: 0.5 }, // 番号が整数でないので捨てる
+							{ level: 3, text: 5, occurrence: 0 }, // 文言が文字列でないので捨てる
+							{ level: 1, text: '', occurrence: 1 } // 記号だけの見出し。空の文言も残す
+						]
+					}
+				]
+			})[0]
+		).toMatchObject({
+			// 文書位置はバージョン 3 でも残す
+			collapsedHeadingFroms: [7],
+			// 検証を通ったキーだけ。入力の順
+			collapsedHeadings: [
+				{
+					// 見出しレベル
+					level: 2,
+					// 空白を揃えた文言
+					text: '概要',
+					// 番号
+					occurrence: 0
+				},
+				{
+					// 見出しレベル
+					level: 1,
+					// 空の文言
+					text: '',
+					// 番号
+					occurrence: 1
+				}
+			]
+		});
 	});
 
 	it('他ウィンドウの新しい記録を残し、上限を超えた古い記録を捨てる', () => {

@@ -1,11 +1,12 @@
 /**
  * 見出し単位の折りたたみ範囲と、見出しガターのマーカーを持つ
- * 折りたたみ状態の保存先は呼び出し側が持ち、本ファイルは構文木から範囲を作り、渡された位置を折りたたみへ戻す
+ * 折りたたみ状態の保存先は呼び出し側が持ち、本ファイルは構文木から範囲を作り、渡された位置か見出しのキーを折りたたみへ戻す
  * @file
  */
 import { codeFolding, ensureSyntaxTree, foldEffect, foldedRanges, foldState, syntaxTree, unfoldEffect } from '@codemirror/language';
 import { EditorSelection, RangeSet, RangeSetBuilder, type EditorState, type Extension, type StateEffect } from '@codemirror/state';
 import { EditorView, GutterMarker, gutter, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import type { SyntaxNode } from '@lezer/common';
 
 /** ATX または Setext の見出しノード名。キャプチャは見出しレベル 1 から 6 */
 const HEADING_NODE_PATTERN  = /^(?:ATXHeading|SetextHeading)([1-6])$/;
@@ -13,14 +14,31 @@ const HEADING_NODE_PATTERN  = /^(?:ATXHeading|SetextHeading)([1-6])$/;
 const FULL_PARSE_TIMEOUT_MS = 200;
 
 /**
+ * 折りたたんだ見出しを、文書位置ではなく見出しのレベルと文言で表すキー
+ * 見出しより前の本文が書き換わって位置がずれても、同じ見出しを指せる。表示位置の保存と、外部変更の再読込で使う
+ */
+export type CollapsedHeadingKey = {
+	/** 見出しレベル。1 から 6 */
+	level: number;
+	/** 見出しの文言。# や Setext の下線を除き、連続する空白を 1 つにまとめる。記号だけの見出しは空文字 */
+	text: string;
+	/** レベルと文言が同じ見出しの中で、文書の先頭から何番目か。0 から数える */
+	occurrence: number;
+};
+
+/**
  * 見出し本文の折りたたみ範囲
  * 見出し行自身は含めず、次の同レベル以上の見出しの手前までを畳む
  */
 export type HeadingFoldRange = {
-	/** 見出しノード先頭の文書オフセット。折りたたみ状態のキーに使う */
+	/** 見出しノード先頭の文書オフセット。同じ文書の中で折りたたみを引き継ぐときのキーに使う */
 	headingFrom: number;
 	/** 見出しレベル。1 から 6 */
 	level: number;
+	/** 見出しの文言。CollapsedHeadingKey の text と同じ規則で揃える */
+	text: string;
+	/** レベルと文言が同じ見出しの中での番号。本文が空の見出しも数える。0 から */
+	occurrence: number;
 	/** 折りたたむ本文の先頭（含む）。見出しノードの直後 */
 	from: number;
 	/** 折りたたむ本文の末尾（含まない）。次の境界の改行は含めない */
@@ -42,30 +60,45 @@ type HeadingFoldExtensionOptions = {
 
 /**
  * Markdown 構文木から、見出しごとの本文折りたたみ範囲を作る
- * 本文が空の見出しは範囲に含めない
+ * 本文が空の見出しは範囲に含めない。ただし、同じ見出しの番号には数える
  * @param state - 構文木を持つ文書。折りたたみ後でも文書全体を解析してから範囲を決める
  * @returns 文書順の折りたたみ範囲。見出しが無いときは空配列
  */
 export function CollectHeadingFoldRanges(state: EditorState): HeadingFoldRange[] {
 	// 文書順の見出し。本文が空でも一旦集め、範囲を作る段で落とす
-	const HEADINGS: Array<{ headingFrom: number; headingTo: number; level: number }> = [];
+	const HEADINGS: Array<{ headingFrom: number; headingTo: number; level: number; text: string; occurrence: number }> = [];
+	// レベルと文言ごとに、ここまでに見つけた見出しの数。同じ見出しが複数あるときの番号に使う
+	const OCCURRENCES                                                                                                  = new Map<string, number>();
 	// 折りたたみ後は表示範囲外の構文解析が省略されるため、保存・復元でも文書全体を明示的に解析する
-	const TREE                                                                       = ensureSyntaxTree(state, state.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(state);
+	const TREE                                                                                                         = ensureSyntaxTree(state, state.doc.length, FULL_PARSE_TIMEOUT_MS) ?? syntaxTree(state);
 	// 構文木の走査位置。見出し名のノードだけを集める
-	const CURSOR                                                                     = TREE.cursor();
+	const CURSOR                                                                                                       = TREE.cursor();
 	do {
 		// 見出しノード名に一致したレベル。ATX でも Setext でも、名前が違えば null
 		const MATCH = HEADING_NODE_PATTERN.exec(CURSOR.name);
 		// 見出しでないノードは範囲の材料にしない
 		if (!MATCH) continue;
-		// 見出しの位置とレベル。本文の終わりは後段で決める
+		// 見出しレベル。1 から 6。キャプチャの数字
+		const LEVEL      = Number(MATCH[1]);
+		// 見出しの文言。記号を除き、空白をまとめたもの
+		const TEXT       = HeadingText(state, CURSOR.node);
+		// 同じレベルと文言の見出しを数える表のキー
+		const COUNT_KEY  = HeadingCountKey(LEVEL, TEXT);
+		// 同じレベルと文言で、この見出しより前にある数。初めて出た見出しは 0
+		const OCCURRENCE = OCCURRENCES.get(COUNT_KEY) ?? 0;
+		OCCURRENCES.set(COUNT_KEY, OCCURRENCE + 1);
+		// 見出しの位置、レベル、文言、番号。本文の終わりは後段で決める
 		HEADINGS.push({
-			// 見出しノード先頭（文書オフセット）。折りたたみ状態のキー
+			// 見出しノード先頭（文書オフセット）。同じ文書の中での折りたたみのキー
 			headingFrom: CURSOR.from,
 			// 見出しノード末尾（文書オフセット、含まない）
 			headingTo: CURSOR.to,
-			// 見出しレベル。1 から 6。キャプチャの数字
-			level: Number(MATCH[1])
+			// 見出しレベル。1 から 6
+			level: LEVEL,
+			// 記号を除いた文言。保存するキーの一部
+			text: TEXT,
+			// 同じレベルと文言の中での番号。0 から
+			occurrence: OCCURRENCE
 		});
 	} while (CURSOR.next());
 
@@ -85,12 +118,31 @@ export function CollectHeadingFoldRanges(state: EditorState): HeadingFoldRange[]
 		const FROM = heading.headingTo;
 		// 本文の末尾（文字、含まない）。文書末尾以外は、次の見出し直前の改行を含めない
 		const TO   = nextBoundary < state.doc.length ? Math.max(FROM, nextBoundary - state.lineBreak.length) : state.doc.length;
-		return FROM < TO ? [{ headingFrom: heading.headingFrom, level: heading.level, from: FROM, to: TO }] : [];
+		// 本文が空なら範囲を作らない
+		if (FROM >= TO) return [];
+		return [
+			// この見出しの折りたたみ範囲
+			{
+				// 見出しノード先頭（文書オフセット）
+				headingFrom: heading.headingFrom,
+				// 見出しレベル。1 から 6
+				level: heading.level,
+				// 記号を除いた文言
+				text: heading.text,
+				// 同じレベルと文言の中での番号
+				occurrence: heading.occurrence,
+				// 折りたたむ本文の先頭（文字、含む）
+				from: FROM,
+				// 折りたたむ本文の末尾（文字、含まない）
+				to: TO
+			}
+		];
 	});
 }
 
 /**
  * 現在折りたたまれている見出しの文書位置を返す
+ * 同じ文書の中で折りたたみを引き継ぐとき（ペインの追加など）に使う。保存には GetCollapsedHeadingKeys を使う
  * @param state - 折りたたみ状態を持つ文書
  * @returns 折りたたみ中の見出し先頭オフセット。無いときは空配列
  */
@@ -98,6 +150,37 @@ export function GetCollapsedHeadingFroms(state: EditorState): number[] {
 	// 見出しの折りたたみの範囲
 	const RANGES = CollectHeadingFoldRanges(state);
 	return RANGES.filter((range) => IsFoldedRange(state, range)).map((range) => range.headingFrom);
+}
+
+/**
+ * 現在折りたたまれている見出しを、レベルと文言のキーで返す
+ * 文書位置と違い、見出しより前の本文が変わっても同じ見出しを指す
+ * @param state - 折りたたみ状態を持つ文書
+ * @returns 折りたたみ中の見出しのキー。文書順。無いときは空配列
+ */
+export function GetCollapsedHeadingKeys(state: EditorState): CollapsedHeadingKey[] {
+	// 見出しの折りたたみの範囲。文言と番号を持つ
+	const RANGES = CollectHeadingFoldRanges(state);
+	return RANGES.filter((range) => IsFoldedRange(state, range)).map((range) => ToCollapsedHeadingKey(range));
+}
+
+/**
+ * 保存した見出しのキーを、いまの文書での見出しの先頭位置へ置き換える
+ * レベル、文言、番号の 3 つが一致する見出しだけを返す。一致しないキーは捨て、近い別の見出しを代わりに畳まない
+ * @param state - 位置を探す文書
+ * @param keys - 保存した見出しのキー。空なら構文木を読まずに空配列を返す
+ * @returns 一致した見出しの先頭オフセット。keys の順。一致が無ければ空配列
+ */
+export function ResolveCollapsedHeadingFroms(state: EditorState, keys: readonly CollapsedHeadingKey[]): number[] {
+	// 探すキーが無ければ、文書全体の構文解析を省く
+	if (keys.length === 0) return [];
+	// 照合用の文字列から、見出しの先頭位置への表。番号を含むため、同じ文字列の見出しは文書に 1 つしか無い
+	const FROM_BY_KEY = new Map(CollectHeadingFoldRanges(state).map((range): [string, number] => [HeadingMatchKey(range), range.headingFrom]));
+	return keys.flatMap((key) => {
+		// このキーに一致した見出しの先頭位置。いまの文書に無ければ undefined
+		const FROM = FROM_BY_KEY.get(HeadingMatchKey(key));
+		return FROM === undefined ? [] : [FROM];
+	});
 }
 
 // ==============================================
@@ -112,29 +195,42 @@ export function GetCollapsedHeadingFroms(state: EditorState): number[] {
  * @returns 折りたたみを適用した状態。適用するものが無ければ state と同じ
  */
 export function RestoreCollapsedHeadings(state: EditorState, headingFroms: readonly number[]): EditorState {
-	// 折りたたむ見出し先頭。整数でない値と負の値は捨てる。残らなければ空集合
-	const REQUESTED = new Set(headingFroms.filter((value) => Number.isInteger(value) && value >= 0));
-	// 有効な位置が 1 つも無ければ、状態を変えない
-	if (REQUESTED.size === 0) return state;
-
-	// 主選択の head（文字）。この位置を隠す範囲は折りたたまない
-	const SELECTION_HEAD = state.selection.main.head;
 	// 保存位置に一致し、選択を隠さない折りたたみ Effect。一致が無ければ空
-	const EFFECTS        = CollectHeadingFoldRanges(state)
-		.filter((range) => REQUESTED.has(range.headingFrom))
-		.filter((range) => !(range.from < SELECTION_HEAD && SELECTION_HEAD <= range.to))
-		.map((range) =>
-			foldEffect.of(
-				// この見出しの本文を折りたたむ範囲。見出し行自体は含めない
-				{
-					// 本文の開始（文字、含む）。見出しノードの直後
-					from: range.from,
-					// 本文の終端（文字、含まない）。次の同レベル以上の見出しの手前
-					to: range.to
-				}
-			)
-		);
+	const EFFECTS = CollapseEffectsForHeadingFroms(state, headingFroms);
 	return EFFECTS.length > 0 ? state.update({ effects: EFFECTS }).state : state;
+}
+
+/**
+ * 保存した見出しのキーに一致する見出しを、初期折りたたみ状態へ戻す
+ * 一致の規則は ResolveCollapsedHeadingFroms、選択を隠す見出しを畳まない規則は RestoreCollapsedHeadings と同じ
+ * @param state - 復元先の文書
+ * @param keys - 折りたたむ見出しのキー。空なら状態を変えない
+ * @returns 折りたたみを適用した状態。一致するものが無ければ state と同じ
+ */
+export function RestoreCollapsedHeadingKeys(state: EditorState, keys: readonly CollapsedHeadingKey[]): EditorState {
+	return RestoreCollapsedHeadings(state, ResolveCollapsedHeadingFroms(state, keys));
+}
+
+/**
+ * 表示中のエディタで、見出しのキーに一致する見出しを折りたたむ
+ * 外部変更の再読込で全文を置き換えたあと、置き換える前の折りたたみを戻すのに使う
+ * @param view - 折りたたみを dispatch するエディタ
+ * @param keys - 折りたたむ見出しのキー。空なら何もしない
+ * @returns 1 件以上折りたたんだとき true。一致が無い、またはすべて選択を隠すときは false
+ */
+export function CollapseHeadingsByKeys(view: EditorView, keys: readonly CollapsedHeadingKey[]): boolean {
+	// 一致した見出しのうち、選択を隠さず、まだ畳んでいないものの折りたたみ Effect。無ければ空
+	const EFFECTS = CollapseEffectsForHeadingFroms(view.state, ResolveCollapsedHeadingFroms(view.state, keys));
+	// 折りたたむものが無ければ dispatch しない
+	if (EFFECTS.length === 0) return false;
+	// 置き換える前の折りたたみを戻す。選択は動かさない
+	view.dispatch({
+		// 一致した見出しの本文を折りたたむ Effect
+		effects: EFFECTS,
+		// 保存や再読込からの復元。ガター操作と区別する
+		userEvent: 'fold.heading.restore'
+	});
+	return true;
 }
 
 /**
@@ -518,6 +614,38 @@ function IsFoldedRange(state: EditorState, range: HeadingFoldRange): boolean {
 }
 
 /**
+ * 見出しの先頭位置から、まだ畳んでいない見出しの折りたたみ Effect を作る
+ * 選択の head を隠す見出しは除く。整数でない位置と負の位置は無視する
+ * @param state - 折りたたむ文書
+ * @param headingFroms - 折りたたむ見出しの先頭オフセット。一致しない位置は捨てる
+ * @returns 文書順の折りたたみ Effect。畳むものが無ければ空配列
+ */
+function CollapseEffectsForHeadingFroms(state: EditorState, headingFroms: readonly number[]): StateEffect<unknown>[] {
+	// 折りたたむ見出し先頭。整数でない値と負の値は捨てる。残らなければ空集合
+	const REQUESTED = new Set(headingFroms.filter((value) => Number.isInteger(value) && value >= 0));
+	// 有効な位置が 1 つも無ければ、構文木を読まずに終える
+	if (REQUESTED.size === 0) return [];
+
+	// 主選択の head（文字）。この位置を隠す範囲は折りたたまない
+	const SELECTION_HEAD = state.selection.main.head;
+	return CollectHeadingFoldRanges(state)
+		.filter((range) => REQUESTED.has(range.headingFrom))
+		.filter((range) => !(range.from < SELECTION_HEAD && SELECTION_HEAD <= range.to))
+		.filter((range) => !IsFoldedRange(state, range))
+		.map((range) =>
+			foldEffect.of(
+				// この見出しの本文を折りたたむ範囲。見出し行自体は含めない
+				{
+					// 本文の開始（文字、含む）。見出しノードの直後
+					from: range.from,
+					// 本文の終端（文字、含まない）。次の同レベル以上の見出しの手前
+					to: range.to
+				}
+			)
+		);
+}
+
+/**
  * 現在の選択を隠している折りたたみ見出しの展開 Effect を返す
  * @param state - 選択と折りたたみを持つ文書
  * @returns 選択の anchor または head を隠している範囲の展開 Effect。無ければ空配列
@@ -560,4 +688,76 @@ function UnfoldEffectsForHeading(state: EditorState, headingFrom: number): State
 				}
 			)
 		);
+}
+
+// ==============================================
+// 見出しの文言とキー
+// ==============================================
+
+/**
+ * 見出しの文言の空白を揃える。連続する空白と改行を 1 つの空白にし、前後を除く
+ * 構文木から取り出した文言と、保存から読んだ文言の両方に通し、照合の表記を揃える
+ * @param text - 揃える文言。空文字なら空文字を返す
+ * @returns 空白を揃えた文言
+ */
+export function NormalizeHeadingText(text: string): string {
+	return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * 見出しノードから、# や Setext の下線を除いた文言を取り出す
+ * 複数行の Setext 見出しは、行を空白でつないで 1 行にする
+ * @param state - 見出しを含む文書
+ * @param node - ATXHeading または SetextHeading のノード。記号は HeaderMark の子ノードで見分ける
+ * @returns 空白を揃えた文言。記号だけの見出しは空文字
+ */
+function HeadingText(state: EditorState, node: SyntaxNode): string {
+	// 記号を除いた文言の断片。記号の前後で区切る
+	const PARTS: string[] = [];
+	// 次に切り出す位置（文字）。見出しの先頭から始め、記号を越えるたびに進める
+	let position          = node.from;
+	for (const MARK of node.getChildren('HeaderMark')) {
+		PARTS.push(state.sliceDoc(position, MARK.from));
+		// 記号の直後。次の断片はここから切り出す
+		position = MARK.to;
+	}
+	PARTS.push(state.sliceDoc(position, node.to));
+	return NormalizeHeadingText(PARTS.join(' '));
+}
+
+/**
+ * 同じレベルと文言の見出しを数える表のキーを作る
+ * 文言は空白を揃えてあり改行を含まないため、改行を区切りにする
+ * @param level - 見出しレベル。1 から 6
+ * @param text - 空白を揃えた文言
+ * @returns レベルと文言をつないだ文字列
+ */
+function HeadingCountKey(level: number, text: string): string {
+	return `${level}\n${text}`;
+}
+
+/**
+ * 保存したキーと、いまの文書の見出しを照合する文字列を作る
+ * レベル、番号、文言の 3 つが同じときだけ同じ文字列になる
+ * @param key - 照合する見出し。HeadingFoldRange もこの形を満たす
+ * @returns レベル、番号、文言を改行でつないだ文字列
+ */
+function HeadingMatchKey(key: CollapsedHeadingKey): string {
+	return `${key.level}\n${key.occurrence}\n${key.text}`;
+}
+
+/**
+ * 折りたたみ範囲から、保存に使う見出しのキーだけを取り出す
+ * @param range - 折りたたみ中の見出しの範囲
+ * @returns 文書位置を含まないキー
+ */
+function ToCollapsedHeadingKey(range: HeadingFoldRange): CollapsedHeadingKey {
+	return {
+		// 見出しレベル。1 から 6
+		level: range.level,
+		// 記号を除いた文言
+		text: range.text,
+		// 同じレベルと文言の中での番号。0 から
+		occurrence: range.occurrence
+	};
 }

@@ -44,7 +44,7 @@ import { CONTEXT_MENU_ITEM_LABELS, CreateDefaultContextMenuSettings, IsContextMe
 import { CreateSessionSnapshot, IsEmptySessionSnapshot, NormalizeSessionSnapshot, PrunePaneLayout, SESSION_SCHEMA_VERSION, type SessionSnapshot } from '../session/sessionState';
 import { CreateCaretRedrawSpec } from '../editor/caretRedraw';
 import { CaptureNoteViewPosition, NormalizeNoteViewPositionDocument, NoteViewPositionMemory, RestoreNoteViewScroll, SelectionFromNoteViewPosition, type NoteViewPosition } from '../editor/noteViewPosition';
-import { CollapseAllHeadings, ExpandAllHeadings, ExpandHeadingAt, GetCollapsedHeadingFroms, HasCollapsedHeadings, HasFoldableHeadings } from '../editor/headingFold';
+import { CollapseAllHeadings, ExpandAllHeadings, ExpandHeadingAt, GetCollapsedHeadingFroms, GetCollapsedHeadingKeys, HasCollapsedHeadings, HasFoldableHeadings, RestoreCollapsedHeadingKeys } from '../editor/headingFold';
 import { BuildOutlineTree, CollectOutlineAncestorFroms, CollectFoldableOutlineFroms, CollectOutlineItems, ComputeOutlineListScrollTop, FindActiveOutlineItemIndex, JumpToOutlineItem, PreserveEditorFocusOnOutlineMouseDown, type OutlineItem, type OutlineTreeNode } from '../outline/outline';
 import { CalculateOutlineWidth, ClampOutlineWidth, DEFAULT_OUTLINE_WIDTH, OUTLINE_KEYBOARD_RESIZE_STEP } from '../outline/outlineResize';
 import { RenderExportHtml, type ExportImageRequest } from '../export/renderExportHtml';
@@ -5129,8 +5129,10 @@ export class AppController {
 			customDecorations: this.customDecorationRules,
 			// 保存位置から戻す選択。記録が無ければエディタの既定
 			selection: SAVED_VIEW ? SelectionFromNoteViewPosition(SAVED_VIEW, options.text.length) : undefined,
-			// 保存されていた折りたたみ位置。記録が無ければ undefined
+			// 旧バージョンで保存された折りたたみの文書位置。記録し直したノートでは空。記録が無ければ undefined
 			collapsedHeadingFroms: SAVED_VIEW?.collapsedHeadingFroms,
+			// 保存されていた折りたたみ見出しのレベルと文言。外部で本文が変わっても同じ見出しを畳む。記録が無ければ undefined
+			collapsedHeadings: SAVED_VIEW?.collapsedHeadings,
 			/**
 			 * ドキュメント変更時
 			 */
@@ -5230,25 +5232,33 @@ export class AppController {
 			}
 			// 裏に保持している状態。無ければ undefined
 			const STATE = pane.editorStates.get(tab.tabId);
-			// 保持状態があるときだけ、履歴に残さず本文を置き換える
+			// 保持状態があるときだけ、履歴に残さず本文を置き換える。全文の置換で消える折りたたみは、同じ文言の見出しへ戻す
 			if (STATE)
 				pane.editorStates.set(
 					tab.tabId,
-					STATE.update({
-						// 文書全体を新しい本文へ置き換える。from と to は文書位置、insert は置換後の文字列
-						changes: { from: 0, to: STATE.doc.length, insert: text },
-						// 再読込なのでアンドゥ履歴には残さない
-						annotations: Transaction.addToHistory.of(false)
-					}).state
+					RestoreCollapsedHeadingKeys(
+						STATE.update({
+							// 文書全体を新しい本文へ置き換える。from と to は文書位置、insert は置換後の文字列
+							changes: { from: 0, to: STATE.doc.length, insert: text },
+							// 再読込なのでアンドゥ履歴には残さない
+							annotations: Transaction.addToHistory.of(false)
+						}).state,
+						GetCollapsedHeadingKeys(STATE)
+					)
 				);
 		});
-		// タブ本体の本文も、履歴に残さず同じ文字列へ置き換える
-		tab.editorState = tab.editorState.update({
-			// 文書全体を新しい本文へ置き換える。from と to は文書位置、insert は置換後の文字列
-			changes: { from: 0, to: tab.editorState.doc.length, insert: text },
-			// 再読込なのでアンドゥ履歴には残さない
-			annotations: Transaction.addToHistory.of(false)
-		}).state;
+		// タブ本体の置き換える前の折りたたみ。全文の置換で消えるため、見出しの文言で覚えておく
+		const COLLAPSED = GetCollapsedHeadingKeys(tab.editorState);
+		// タブ本体の本文も、履歴に残さず同じ文字列へ置き換え、同じ文言の見出しを折りたたみ直す
+		tab.editorState = RestoreCollapsedHeadingKeys(
+			tab.editorState.update({
+				// 文書全体を新しい本文へ置き換える。from と to は文書位置、insert は置換後の文字列
+				changes: { from: 0, to: tab.editorState.doc.length, insert: text },
+				// 再読込なのでアンドゥ履歴には残さない
+				annotations: Transaction.addToHistory.of(false)
+			}).state,
+			COLLAPSED
+		);
 	}
 
 	/**

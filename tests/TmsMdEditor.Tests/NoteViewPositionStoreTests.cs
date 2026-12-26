@@ -94,6 +94,87 @@ public class NoteViewPositionStoreTests : IDisposable
 		Assert.Equal("C:\\docs\\one.md", entry.GetProperty("filePath").GetString());
 		Assert.Equal(NoteViewPositionStore.CURRENT_SCHEMA_VERSION, load.Document.GetProperty("schemaVersion").GetInt32());
 		Assert.Empty(entry.GetProperty("collapsedHeadingFroms").EnumerateArray());
+		Assert.Empty(entry.GetProperty("collapsedHeadings").EnumerateArray());
+	}
+
+	/// <summary>
+	/// 見出しのキーを受け取った順に読み戻し、壊れたキーと重複は捨てる
+	/// </summary>
+	[Fact]
+	public void Save_and_load_round_trips_collapsed_heading_keys()
+	{
+		// 有効なキー 2 件と、重複、レベルが範囲外、番号が負、文言が文字列でないキーを持つ保存結果。失敗時は Success が false
+		NoteViewPositionSaveResult save = Save("""
+			{
+			  "schemaVersion": 3,
+			  "entries": [
+			    {
+			      "filePath": "C:\\docs\\keys.md",
+			      "anchor": 10,
+			      "yMargin": 0,
+			      "scrollLeft": 0,
+			      "selectionAnchor": 10,
+			      "selectionHead": 10,
+			      "collapsedHeadingFroms": [],
+			      "collapsedHeadings": [
+			        { "level": 2, "text": "概要", "occurrence": 0 },
+			        { "level": 3, "text": "", "occurrence": 1 },
+			        { "level": 2, "text": "概要", "occurrence": 0 },
+			        { "level": 7, "text": "範囲外", "occurrence": 0 },
+			        { "level": 2, "text": "負の番号", "occurrence": -1 },
+			        { "level": 2, "text": 5, "occurrence": 0 }
+			      ],
+			      "updatedAt": "2026-12-26T01:00:00.000Z"
+			    }
+			  ]
+			}
+			""");
+
+		// 読み戻した表示位置。キーは先頭エントリにある
+		NoteViewPositionLoadResult load = STORE.Load();
+		// 読み戻した見出しのキー。壊れたものと重複を除いた 2 件のはず
+		JsonElement collapsed = load.Document.GetProperty("entries")[0].GetProperty("collapsedHeadings");
+
+		Assert.True(save.Success, save.Message);
+		// レベル、番号、文言をつないで、順序と中身をまとめて比べる。文言が空のキーも残す
+		Assert.Equal(["2:0:概要", "3:1:"], collapsed.EnumerateArray().Select(item => $"{item.GetProperty("level").GetInt32()}:{item.GetProperty("occurrence").GetInt32()}:{item.GetProperty("text").GetString()}"));
+	}
+
+	/// <summary>
+	/// バージョン 2 のファイルは、文書位置を残したまま現行バージョンで読み、見出しのキーは空にする
+	/// </summary>
+	[Fact]
+	public void Load_keeps_heading_positions_from_schema_2_without_keys()
+	{
+		// バージョン 2 の表示位置ファイル。2 には無い collapsedHeadings を混ぜても読まないことを見る
+		File.WriteAllText(AppPaths.GetNoteViewPositionsPath(AppPaths.DefaultDataDir), """
+			{
+			  "schemaVersion": 2,
+			  "entries": [
+			    {
+			      "filePath": "C:\\docs\\old.md",
+			      "anchor": 0,
+			      "yMargin": 0,
+			      "scrollLeft": 0,
+			      "selectionAnchor": 0,
+			      "selectionHead": 0,
+			      "collapsedHeadingFroms": [12],
+			      "collapsedHeadings": [{ "level": 1, "text": "読まない", "occurrence": 0 }],
+			      "updatedAt": "2026-10-13T01:00:00.000Z"
+			    }
+			  ]
+			}
+			""");
+
+		// 読み込み結果。Web 層へは現行バージョンで渡す
+		NoteViewPositionLoadResult load = STORE.Load();
+		// 読み戻した先頭エントリ。文書位置は残り、キーは空
+		JsonElement entry = load.Document.GetProperty("entries")[0];
+
+		Assert.True(load.Success);
+		Assert.Equal(NoteViewPositionStore.CURRENT_SCHEMA_VERSION, load.Document.GetProperty("schemaVersion").GetInt32());
+		Assert.Equal([12], entry.GetProperty("collapsedHeadingFroms").EnumerateArray().Select(item => item.GetInt32()));
+		Assert.Empty(entry.GetProperty("collapsedHeadings").EnumerateArray());
 	}
 
 	/// <summary>

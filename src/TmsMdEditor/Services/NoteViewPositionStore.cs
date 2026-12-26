@@ -1,8 +1,8 @@
 // ==============================================
-// ノートのカーソルとスクロールを保存する
+// ノートのカーソル、スクロール、見出しの折りたたみを保存する
 // ==============================================
 
-// カーソルとスクロールは dataDir/note-view-positions.json が所有する
+// カーソル、スクロール、折りたたみは dataDir/note-view-positions.json が所有する
 // 複数ウィンドウは同じファイルへマージし、復元そのものは Web 層が行う
 
 using System.Globalization;
@@ -21,14 +21,24 @@ internal sealed class NoteViewPositionStore
 	// ==============================================
 
 	/// <summary>
-	/// これから書く schemaVersion。見出しの折りたたみ位置を含む
+	/// これから書く schemaVersion。見出しの折りたたみを、レベルと文言のキーで持つ
 	/// </summary>
-	public const int CURRENT_SCHEMA_VERSION = 2;
+	public const int CURRENT_SCHEMA_VERSION = 3;
 
 	/// <summary>
-	/// 折りたたみ位置を持たない旧版。読み取りだけ受け付け、保存時は現行へ上げる
+	/// 見出しの折りたたみを文書位置で持つ旧バージョン。読み取りだけ受け付け、保存時は現行へ上げる
+	/// </summary>
+	private const int HEADING_POSITION_SCHEMA_VERSION = 2;
+
+	/// <summary>
+	/// 折りたたみを持たない最初のバージョン。読み取りだけ受け付け、保存時は現行へ上げる
 	/// </summary>
 	private const int LEGACY_SCHEMA_VERSION = 1;
+
+	/// <summary>
+	/// 見出しレベルの最大値。Markdown の見出しは 1 から 6 まで
+	/// </summary>
+	private const int MAX_HEADING_LEVEL = 6;
 
 	/// <summary>
 	/// ファイルへ残すノート数の上限。更新が新しい順に残し、超えた分は捨てる
@@ -85,7 +95,7 @@ internal sealed class NoteViewPositionStore
 		{
 			// 読み終えたら破棄する文書
 			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-			// 版が読めない、または 1 と 2 以外ならファイル全体を不正にする。どちらか一方でも入る
+			// バージョンが読めない、または 1 から 3 以外ならファイル全体を不正にする。どちらか一方でも入る
 			if (!TryReadSchemaVersion(document.RootElement, out int schemaVersion) || !IsSupportedSchema(schemaVersion))
 			{
 				throw new InvalidDataException("未対応または不正な表示位置形式です。");
@@ -94,7 +104,7 @@ internal sealed class NoteViewPositionStore
 			// 有効なエントリだけを現行スキーマで返す
 			return new NoteViewPositionLoadResult
 			{
-				// 対応する版として読めた
+				// 対応するバージョンとして読めた
 				Success = true,
 				// 壊れた 1 件を除いた JSON
 				Document = SerializeDocument(ReadEntries(document.RootElement, schemaVersion)),
@@ -117,14 +127,14 @@ internal sealed class NoteViewPositionStore
 	/// <summary>
 	/// 受け取った位置を既存ファイルへマージし、現行スキーマで原子的に書く
 	/// </summary>
-	/// <param name="incoming">マージする文書。schemaVersion が 1 または 2 でなければ既存ファイルは変えない</param>
+	/// <param name="incoming">マージする文書。schemaVersion が 1 から 3 でなければ既存ファイルは変えない</param>
 	/// <returns>成否。失敗時は利用者向けメッセージを入れ、例外は出さない</returns>
 	public NoteViewPositionSaveResult Save(JsonElement incoming)
 	{
 		try
 		{
 			// 壊れたクライアント入力を既存ファイルへ混ぜる前に、文書単位で形式を拒否する
-			// 版が読めない、または 1 と 2 以外なら既存ファイルを変えない。どちらか一方でも入る
+			// バージョンが読めない、または 1 から 3 以外なら既存ファイルを変えない。どちらか一方でも入る
 			if (!TryReadSchemaVersion(incoming, out int incomingSchemaVersion) || !IsSupportedSchema(incomingSchemaVersion))
 			{
 				throw new InvalidDataException("未対応または不正な表示位置形式です。");
@@ -136,7 +146,7 @@ internal sealed class NoteViewPositionStore
 			// マージ結果を現行スキーマで原子的に書く。空なら空配列
 			JsonFileHelper.WriteAtomic(GetPath(), new NoteViewPositionDocument
 			{
-				// 保存時は折りたたみを含む現行版へ上げる
+				// 保存時は見出しのキーを持つ現行バージョンへ上げる
 				SchemaVersion = CURRENT_SCHEMA_VERSION,
 				// 更新が新しい順の最大 200 件。空なら空配列
 				Entries       = merged,
@@ -176,7 +186,7 @@ internal sealed class NoteViewPositionStore
 		{
 			// 既存文書。壊れていれば catch で空にする
 			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-			// 版が読めない、または未対応なら既存を空として新しい位置だけ保存する。どちらか一方でも入る
+			// バージョンが読めない、または未対応なら既存を空として新しい位置だけ保存する。どちらか一方でも入る
 			if (!TryReadSchemaVersion(document.RootElement, out int schemaVersion) || !IsSupportedSchema(schemaVersion)) return [];
 			return ReadEntries(document.RootElement, schemaVersion);
 		}
@@ -238,7 +248,7 @@ internal sealed class NoteViewPositionStore
 	/// 配列の中から、必須項目が揃ったエントリだけを回収する。1 件の破損では残りを捨てない
 	/// </summary>
 	/// <param name="document">entries を持つ JSON オブジェクト</param>
-	/// <param name="schemaVersion">1 なら折りたたみ位置を読まず、2 なら読む</param>
+	/// <param name="schemaVersion">1 なら折りたたみを読まず、2 なら文書位置、3 なら文書位置と見出しのキーを読む</param>
 	/// <returns>有効なエントリ。配列が無ければ空</returns>
 	private static List<NoteViewPositionEntry> ReadEntries(JsonElement document, int schemaVersion)
 	{
@@ -264,7 +274,7 @@ internal sealed class NoteViewPositionStore
 	/// 1 件のオブジェクトから表示位置を読む。必須の数値や文字列が欠ければ失敗
 	/// </summary>
 	/// <param name="element">1 件の JSON。オブジェクト以外は失敗</param>
-	/// <param name="schemaVersion">現行以上のときだけ折りたたみ位置を読む</param>
+	/// <param name="schemaVersion">2 以上で折りたたみの文書位置、3 以上で見出しのキーを読む</param>
 	/// <param name="entry">成功時のエントリ。失敗時は空のエントリ</param>
 	/// <returns>必須項目が揃い、負の位置や無限大が無ければ true</returns>
 	private static bool TryReadEntry(JsonElement element, int schemaVersion, out NoteViewPositionEntry entry)
@@ -284,9 +294,13 @@ internal sealed class NoteViewPositionStore
 			return false;
 		}
 
-		// 折りたたんだ見出しの開始位置。旧版は読まず空。単位は文字
-		List<int> collapsedHeadingFroms = schemaVersion >= CURRENT_SCHEMA_VERSION
+		// 折りたたんだ見出しの開始位置。単位は文字。バージョン 1 は読まず空。3 でも、開き直していないノートには残っている
+		List<int> collapsedHeadingFroms = schemaVersion >= HEADING_POSITION_SCHEMA_VERSION
 			? ReadCollapsedHeadingFroms(element)
+			: [];
+		// 折りたたんだ見出しのレベルと文言。バージョン 3 より前は読まず空
+		List<CollapsedHeadingEntry> collapsedHeadings = schemaVersion >= CURRENT_SCHEMA_VERSION
+			? ReadCollapsedHeadings(element)
 			: [];
 
 		// 必須が揃った 1 件。失敗時の空エントリを置き換える
@@ -306,8 +320,10 @@ internal sealed class NoteViewPositionStore
 			SelectionAnchor = selectionAnchor,
 			// 選択範囲の終点。単位は文字
 			SelectionHead   = selectionHead,
-			// 折りたたみ位置。旧版は空
+			// 折りたたみの文書位置。バージョン 1 は空
 			CollapsedHeadingFroms = collapsedHeadingFroms,
+			// 折りたたみの見出しのキー。バージョン 3 より前は空
+			CollapsedHeadings = collapsedHeadings,
 		};
 		return true;
 	}
@@ -315,8 +331,8 @@ internal sealed class NoteViewPositionStore
 	/// <summary>
 	/// 文書の schemaVersion を整数として読む
 	/// </summary>
-	/// <param name="document">版を持つ JSON オブジェクト</param>
-	/// <param name="version">読めた版。失敗時は 0</param>
+	/// <param name="document">バージョンを持つ JSON オブジェクト</param>
+	/// <param name="version">読めたバージョン。失敗時は 0</param>
 	/// <returns>数値の schemaVersion があれば true</returns>
 	private static bool TryReadSchemaVersion(JsonElement document, out int version)
 	{
@@ -328,11 +344,11 @@ internal sealed class NoteViewPositionStore
 	}
 
 	/// <summary>
-	/// 読み取りを受け付ける版かを返す。現行と、折りたたみ無しの旧版だけ
+	/// 読み取りを受け付けるバージョンかを返す。最初のバージョンから現行まで
 	/// </summary>
 	/// <param name="version">文書の schemaVersion</param>
-	/// <returns>1 または 2 なら true</returns>
-	private static bool IsSupportedSchema(int version) => version == LEGACY_SCHEMA_VERSION || version == CURRENT_SCHEMA_VERSION;
+	/// <returns>1 から 3 なら true</returns>
+	private static bool IsSupportedSchema(int version) => version >= LEGACY_SCHEMA_VERSION && version <= CURRENT_SCHEMA_VERSION;
 
 	/// <summary>
 	/// 折りたたんだ見出しの開始位置を、0 以上の重複無しで昇順に読む。配列が無ければ空
@@ -353,6 +369,56 @@ internal sealed class NoteViewPositionStore
 			.Distinct()
 			.Order()
 			.ToList();
+	}
+
+	/// <summary>
+	/// 折りたたんだ見出しのレベル、文言、番号を読む。壊れた 1 件は捨て、同じキーは最初の 1 件だけ残す
+	/// 文言の空白は Web 層が揃えて渡すため、ここでは変えない
+	/// </summary>
+	/// <param name="element">collapsedHeadings を持つエントリ</param>
+	/// <returns>見出しのキー。受け取った順。配列が無ければ空</returns>
+	private static List<CollapsedHeadingEntry> ReadCollapsedHeadings(JsonElement element)
+	{
+		// プロパティが無い、または配列でないときは折りたたみなし。どちらか一方でも入る
+		if (!element.TryGetProperty("collapsedHeadings", out JsonElement property) || property.ValueKind != JsonValueKind.Array)
+		{
+			return [];
+		}
+
+		// 読めたキー。受け取った順
+		List<CollapsedHeadingEntry> result = [];
+		// 既に残したキー。レベル、番号、文言の組で重複を見分ける
+		HashSet<(int Level, int Occurrence, string Text)> seen = [];
+		foreach (JsonElement item in property.EnumerateArray())
+		{
+			// オブジェクトであり、レベルが 1 から 6、文言が文字列、番号が 0 以上のときだけ読む。どれか一つでも欠ければ捨てる
+			if (item.ValueKind != JsonValueKind.Object
+				|| !TryReadInt(item, "level", out int level)
+				|| level < 1
+				|| level > MAX_HEADING_LEVEL
+				|| !item.TryGetProperty("text", out JsonElement textProperty)
+				|| textProperty.ValueKind != JsonValueKind.String
+				|| !TryReadInt(item, "occurrence", out int occurrence))
+			{
+				continue;
+			}
+
+			// 見出しの文言。記号だけの見出しは空文字で、それも有効なキーとする
+			string text = textProperty.GetString() ?? string.Empty;
+			// 同じレベル、番号、文言が先にあれば捨てる
+			if (!seen.Add((level, occurrence, text))) continue;
+			result.Add(new CollapsedHeadingEntry
+			{
+				// 見出しレベル。1 から 6
+				Level      = level,
+				// 見出しの文言
+				Text       = text,
+				// 同じレベルと文言の中での番号。0 から
+				Occurrence = occurrence,
+			});
+		}
+
+		return result;
 	}
 
 	/// <summary>
@@ -487,7 +553,7 @@ internal sealed class NoteViewPositionStore
 		// 現行スキーマの JSON。プロパティ名は camelCase
 		return JsonSerializer.SerializeToElement(new NoteViewPositionDocument
 		{
-			// Web 層へ返す版。保存と同じ現行
+			// Web 層へ返すバージョン。保存と同じ現行
 			SchemaVersion = CURRENT_SCHEMA_VERSION,
 			// 載せるエントリ。上限の切り捨ては呼び出し側が済ませている
 			Entries       = entries,
@@ -515,7 +581,7 @@ internal sealed class NoteViewPositionStore
 internal sealed class NoteViewPositionDocument
 {
 	/// <summary>
-	/// 文書の版。現行は 2。1 は折りたたみ位置を持たない
+	/// 文書のバージョン。現行は 3。2 は折りたたみを文書位置で持ち、1 は折りたたみを持たない
 	/// </summary>
 	public int SchemaVersion { get; set; }
 
@@ -561,9 +627,15 @@ internal sealed class NoteViewPositionEntry
 	public int SelectionHead { get; set; }
 
 	/// <summary>
-	/// 折りたたんだ見出しの開始位置。単位は文字。schema 2 だけが持ち、重複は保存前に除く
+	/// バージョン 2 で保存した、折りたたんだ見出しの開始位置。単位は文字。重複は保存前に除く
+	/// Web 層はそのノートを開いて記録し直すときに空にし、代わりに <see cref="CollapsedHeadings"/> を書く
 	/// </summary>
 	public List<int> CollapsedHeadingFroms { get; set; } = [];
+
+	/// <summary>
+	/// 折りたたんだ見出しのレベル、文言、番号。バージョン 3 から持つ。旧バージョンから読んだエントリは空
+	/// </summary>
+	public List<CollapsedHeadingEntry> CollapsedHeadings { get; set; } = [];
 
 	/// <summary>
 	/// この位置を書いた時刻の文字列。解釈できない値は最古としてマージする
@@ -572,12 +644,34 @@ internal sealed class NoteViewPositionEntry
 }
 
 /// <summary>
+/// 折りたたんだ見出しを、文書位置ではなくレベルと文言で表すキー
+/// 見出しより前の本文が外部で書き換わっても、Web 層が同じ見出しを探し直せる
+/// </summary>
+internal sealed class CollapsedHeadingEntry
+{
+	/// <summary>
+	/// 見出しレベル。1 から 6
+	/// </summary>
+	public int Level { get; set; }
+
+	/// <summary>
+	/// 見出しの文言。# や Setext の下線を除き、空白を揃えたもの。記号だけの見出しは空文字
+	/// </summary>
+	public string Text { get; set; } = string.Empty;
+
+	/// <summary>
+	/// レベルと文言が同じ見出しの中で、文書の先頭から何番目か。0 から数える
+	/// </summary>
+	public int Occurrence { get; set; }
+}
+
+/// <summary>
 /// 表示位置の読み込み結果。失敗時も空の現行文書を渡し、起動は続ける
 /// </summary>
 internal sealed class NoteViewPositionLoadResult
 {
 	/// <summary>
-	/// ファイルが無い、または現行か旧版として読めたとき true
+	/// ファイルが無い、または現行か旧バージョンとして読めたとき true
 	/// </summary>
 	public bool Success { get; init; }
 

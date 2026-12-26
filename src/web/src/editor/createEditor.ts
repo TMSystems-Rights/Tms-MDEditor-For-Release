@@ -30,7 +30,7 @@ import { CreateListHangingIndentExtensions } from '../livePreview/listHangingInd
 import { ResolveListNumbering } from '../livePreview/orderedListLabels';
 import { CreateOutlineScrollExtension } from '../outline/outline';
 import { CreateSearchExtensions } from '../search/searchPanel';
-import { CreateHeadingFoldExtensions, RestoreCollapsedHeadings } from './headingFold';
+import { CollapseHeadingsByKeys, CreateHeadingFoldExtensions, GetCollapsedHeadingKeys, ResolveCollapsedHeadingFroms, RestoreCollapsedHeadings, type CollapsedHeadingKey } from './headingFold';
 
 /**
  * エディタ状態を組み立てるときの入力
@@ -53,8 +53,10 @@ type CreateEditorOptions = {
 	readOnly?: boolean;
 	/** 初期選択の anchor と head（文書オフセット）。未指定時は CodeMirror の既定。文書長を超える位置は収める */
 	selection?: { anchor: number; head: number };
-	/** 復元する折りたたみ見出しの先頭オフセット。未指定時は折りたたまない */
+	/** 復元する折りたたみ見出しの先頭オフセット。同じ文書を引き継ぐときと、旧バージョンの保存から戻すときに使う。未指定時は折りたたまない */
 	collapsedHeadingFroms?: readonly number[];
+	/** 復元する折りたたみ見出しのレベルと文言のキー。保存した表示位置から戻すときに使う。未指定時は折りたたまない */
+	collapsedHeadings?: readonly CollapsedHeadingKey[];
 	/** 文書が変わったときに呼ぶ */
 	OnDocChange: (view: EditorView) => void;
 	/** 選択または文書が変わったときに呼ぶ */
@@ -67,14 +69,15 @@ type CreateEditorOptions = {
 
 /**
  * CM6 の EditorState を生成し、保存済みの見出し折りたたみを戻す
- * @param options - 本文、設定、コールバック。collapsedHeadingFroms が未指定のときは折りたたまない
+ * 見出しの位置とキーの両方を受け、どちらかに一致した見出しを折りたたむ
+ * @param options - 本文、設定、コールバック。collapsedHeadingFroms と collapsedHeadings が両方未指定のときは折りたたまない
  * @returns 拡張と初期選択を載せた状態。折りたたみの復元後
  */
 export function CreateEditorState(options: CreateEditorOptions): EditorState {
 	// 初期本文の文字数。選択の復元位置を文書内へ収める上限。空文書は 0
-	const DOC_LENGTH = options.text.length;
+	const DOC_LENGTH    = options.text.length;
 	// 折りたたみを戻す前の状態。選択は文書長を超えない位置へ収めてから作る
-	const STATE      = EditorState.create({
+	const STATE         = EditorState.create({
 		// 開く本文。空文字の文書もそのまま渡す
 		doc: options.text,
 		// 復元する選択。未指定なら CodeMirror の既定。指定時は文書長へ収めた anchor と head
@@ -89,7 +92,9 @@ export function CreateEditorState(options: CreateEditorOptions): EditorState {
 		// 行番号やキーマップを含む拡張。設定が有効なものだけ後段で足す
 		extensions: CreateEditorExtensions(options)
 	});
-	return RestoreCollapsedHeadings(STATE, options.collapsedHeadingFroms ?? []);
+	// 折りたたむ見出しの先頭位置。渡された位置と、キーから探した位置を合わせる。重複は復元側で 1 つにする
+	const HEADING_FROMS = [...(options.collapsedHeadingFroms ?? []), ...ResolveCollapsedHeadingFroms(STATE, options.collapsedHeadings ?? [])];
+	return RestoreCollapsedHeadings(STATE, HEADING_FROMS);
 }
 
 /**
@@ -421,11 +426,13 @@ export function MountEditorView(parent: HTMLElement, state: EditorState, dispatc
 
 /**
  * エディタの全文を、渡したテキストで置き換える
- * 選択の維持は CodeMirror の置換に任せる
+ * 選択の維持は CodeMirror の置換に任せる。見出しの折りたたみは、置き換えのあとに同じレベルと文言の見出しへ戻す
  * @param view - 置き換えるエディタ
  * @param text - 新しい全文。空文字なら文書を空にする
  */
 export function ReplaceEditorText(view: EditorView, text: string): void {
+	// 置き換える前に折りたたんでいた見出し。全文の置換で折りたたみはすべて消えるため、位置ではなく文言で覚えておく
+	const COLLAPSED = GetCollapsedHeadingKeys(view.state);
 	// 全文を一括で置き換える変更。選択の置き場所は CodeMirror の置換に任せる
 	view.dispatch({
 		// 文書全体を insert で置き換える範囲
@@ -438,4 +445,6 @@ export function ReplaceEditorText(view: EditorView, text: string): void {
 			insert: text
 		}
 	});
+	// 新しい本文の中で、置き換える前と同じ見出しを折りたたみ直す。一致しない見出しと、選択を隠す見出しは畳まない
+	CollapseHeadingsByKeys(view, COLLAPSED);
 }
