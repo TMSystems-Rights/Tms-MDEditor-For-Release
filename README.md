@@ -4,9 +4,14 @@ Windows 11 向けの軽量 Markdown エディタ。C# / .NET 8 / WinForms + WebV
 
 リポジトリ: [TMSystems-Rights/Tms-MDEditor-For-Release](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release)
 
-最新リリース: [v1.19.2](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.2)
+最新リリース: [v1.19.3](https://github.com/TMSystems-Rights/Tms-MDEditor-For-Release/releases/tag/v1.19.3)
 
 ## 変更内容
+
+### v1.19.3 の主な変更
+
+- 列幅を調整した表に列を追加すると、追加した列が幅 0 になって見えなくなる不具合を直す。HTML / PDF 出力も同じ
+- 表に追加した列が狭すぎて入力しづらかった点を直す。幅を指定していない列は、表を新規作成したときの「見出し 1」の列と同じ幅を下限にする。既存の表の短い列（「No」や「○」だけの列など）も、この幅まで広がる。罫線のドラッグで指定した幅は、下限より細くてもそのまま使う。PDF 出力と印刷には、この下限を付けない
 
 ### v1.19.2 の主な変更
 
