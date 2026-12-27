@@ -60,6 +60,9 @@ const TABLE_SCROLL_FOCUS_JUMP_PX             = 48;
 /** セル内で折り返すクラス。はみ出し判定と対で使う */
 const TABLE_CELL_WRAP_CLASS = 'cm-md-table-cell-wrap';
 
+/** 幅の指定が無い列の col に付けるクラス。最低幅は CSS が持ち、幅の指定がある列には付けない */
+export const TABLE_AUTO_COLUMN_CLASS = 'cm-md-table-auto-column';
+
 /** 列・行ハンドルのヒット幅（px） */
 export const TABLE_RESIZE_HANDLE_PX = 14;
 
@@ -620,7 +623,27 @@ export function ClampRowHeight(height: number): number {
 }
 
 /**
+ * 表全体へ固定する幅を返す。列幅の指定が全列にそろっているときだけ固定する
+ * 列の追加直後や、ソースへ手で列を足した表には、幅の指定が無い列が残る
+ * その表を指定済みの列幅の合計で固定すると、残りの列へ割り当てる幅が 0 になり、列が見えなくなる
+ * @param widths - 左からの列幅（px）。0 以下は未指定。列数より短いときは、足りない列を未指定とみなす
+ * @param columnCount - 表の列数
+ * @returns 下限を適用した列幅の合計（px）。未指定の列が1つでもあるか、列が無いときは null
+ */
+export function ResolveFixedTableWidth(widths: number[] | undefined, columnCount: number): number | null {
+	// 列数に収まる列幅。列数を超えた分は表示されないので合計に入れない
+	const VISIBLE_WIDTHS = (widths ?? []).slice(0, columnCount);
+	// 列が無い、列幅が列数に足りない、または未指定の列がある。どれか一つでも表の幅を固定しない
+	if (columnCount <= 0 || VISIBLE_WIDTHS.length < columnCount || VISIBLE_WIDTHS.some((width) => width <= 0)) {
+		return null;
+	}
+
+	return VISIBLE_WIDTHS.reduce((total, width) => total + ClampColumnWidth(width), 0);
+}
+
+/**
  * 保存した列幅・行高を表へ適用する
+ * 幅の指定が無い列は内容に合う幅にし、短い内容でも最低幅より細くしない
  * @param table - 表
  * @param layout - レイアウト
  */
@@ -632,43 +655,29 @@ export function ApplyTableLayout(table: HTMLTableElement, layout: TableLayout | 
 		table.classList.remove('is-resized');
 		table.style.tableLayout = '';
 		table.style.width       = '';
-		ClearColWidths(table);
+		ApplyColumnWidths(table, COLUMN_COUNT, undefined);
 		ClearRowHeights(table);
 		SyncTableCellWrapping(table);
 		return;
 	}
 
 	// 列幅の配列があるか。行高だけなら表全体の幅は固定しない
-	const HAS_WIDTHS = Boolean(layout.widths?.length);
-	// 列幅があるときだけ fixed レイアウトと col 幅を入れる
+	const HAS_WIDTHS  = Boolean(layout.widths?.length);
+	// 表全体へ固定する幅（px）。幅の指定が無い列があれば null
+	const FIXED_WIDTH = ResolveFixedTableWidth(layout.widths, COLUMN_COUNT);
+	// 列幅があるときだけリサイズ済みの見た目にする
 	if (HAS_WIDTHS) {
-		// 列数に揃えた colgroup
-		const COLUMNS = EnsureColGroup(table, COLUMN_COUNT);
-
 		table.classList.add('is-resized');
-		table.style.tableLayout = 'fixed';
-		// 正の列幅の合計（px）。0 なら表幅は自動に戻す
-		let total               = 0;
-		[...COLUMNS.children].forEach((column, index) => {
-			// この列の保存幅。未設定は 0
-			const WIDTH = layout.widths?.[index] ?? 0;
-			// 正の幅だけ下限を適用して col へ入れる
-			if (WIDTH > 0) {
-				// 下限を適用した幅（px）
-				const CLAMPED                       = ClampColumnWidth(WIDTH);
-				(column as HTMLElement).style.width = `${CLAMPED}px`;
-				total                              += CLAMPED;
-			} else {
-				(column as HTMLElement).style.width = '';
-			}
-		});
-		table.style.width = total > 0 ? `${total}px` : '';
+		// fixed は幅の指定が無い列を 0px にするので、全列の幅がそろったときだけ使う
+		table.style.tableLayout = FIXED_WIDTH === null ? 'auto' : 'fixed';
+		table.style.width       = FIXED_WIDTH === null ? '' : `${FIXED_WIDTH}px`;
 	} else {
 		table.classList.remove('is-resized');
 		table.style.tableLayout = '';
 		table.style.width       = '';
-		ClearColWidths(table);
 	}
+
+	ApplyColumnWidths(table, COLUMN_COUNT, layout.widths);
 
 	// 行高の配列があるときだけ、各行へ高さを入れる
 	if (layout.heights && layout.heights.length > 0) {
@@ -681,7 +690,32 @@ export function ApplyTableLayout(table: HTMLTableElement, layout: TableLayout | 
 		ClearRowHeights(table);
 	}
 
-	SyncTableCellWrapping(table, HAS_WIDTHS ? layout.widths : undefined);
+	SyncTableCellWrapping(table, HAS_WIDTHS ? layout.widths : undefined, FIXED_WIDTH !== null);
+}
+
+/**
+ * 列ごとの col へ、指定された幅か、幅の指定が無い列の最低幅のどちらかを付ける
+ * 最低幅は列の中身を見ずに付ける。中身で決めると、列を追加して1文字入れた時点で列が細く縮む
+ * @param table - 表
+ * @param columnCount - 表の列数。0 なら何もしない
+ * @param widths - 左からの列幅（px）。0 以下は未指定。省略時は全列を未指定とみなす
+ */
+function ApplyColumnWidths(table: HTMLTableElement, columnCount: number, widths: number[] | undefined): void {
+	// 列が無い表には、幅を付ける col が無い
+	if (columnCount <= 0) {
+		return;
+	}
+
+	[...EnsureColGroup(table, columnCount).children].forEach((column, index) => {
+		// この列の保存幅。未設定は 0
+		const WIDTH        = widths?.[index] ?? 0;
+		// 幅を入れる col
+		const COLUMN       = column as HTMLElement;
+		// 正の幅だけ下限を適用して入れる。未指定の列は空に戻し、内容に合う幅へ任せる
+		COLUMN.style.width = WIDTH > 0 ? `${ClampColumnWidth(WIDTH)}px` : '';
+		// 最低幅より細く調整した列はその幅を優先するため、幅の指定がある列には付けない
+		COLUMN.classList.toggle(TABLE_AUTO_COLUMN_CLASS, WIDTH <= 0);
+	});
 }
 
 /**
@@ -697,10 +731,12 @@ export function ShouldWrapTableCell(contentWidth: number, availableWidth: number
 
 /**
  * 固定列幅に収まらないセルだけへ折り返しクラスを付ける
+ * 表の幅を固定していないときは、幅を指定した列のセルすべてへ付ける
  * @param table - 表
- * @param widths - 固定した列幅。無いときは今の幅
+ * @param widths - 固定した列幅。0 以下は未指定。省略時はどのセルも折り返さない
+ * @param isTableWidthFixed - 表全体の幅を固定しているか。省略時は固定しているものとして扱う
  */
-function SyncTableCellWrapping(table: HTMLTableElement, widths?: number[]): void {
+function SyncTableCellWrapping(table: HTMLTableElement, widths?: number[], isTableWidthFixed = true): void {
 	// 折り返しを見直すセル。一度クラスを外してから付け直す
 	const CELLS = [...table.querySelectorAll<HTMLElement>('th, td')];
 	CELLS.forEach((cell) => cell.classList.remove(TABLE_CELL_WRAP_CLASS));
@@ -711,13 +747,23 @@ function SyncTableCellWrapping(table: HTMLTableElement, widths?: number[]): void
 
 	CELLS.forEach((cell) => {
 		// 列番号と結合を読むためのセル
-		const TABLE_CELL      = cell as HTMLTableCellElement;
+		const TABLE_CELL  = cell as HTMLTableCellElement;
 		// 開始列。dataset が無ければ 0
-		const COLUMN          = Number(TABLE_CELL.dataset.tableColumn) || 0;
+		const COLUMN      = Number(TABLE_CELL.dataset.tableColumn) || 0;
 		// 占める列数。1 未満にはしない
-		const COLSPAN         = Math.max(1, TABLE_CELL.colSpan || 1);
+		const COLSPAN     = Math.max(1, TABLE_CELL.colSpan || 1);
+		// 結合範囲の列幅（px）。0 以下は未指定
+		const CELL_WIDTHS = widths.slice(COLUMN, COLUMN + COLSPAN);
+		// 表の幅を固定していないと、折り返さないセルの内容が指定済みの列幅を押し広げる
+		if (!isTableWidthFixed) {
+			// 結合範囲の全列に幅の指定があるか。未指定の列を含むセルは内容に合わせて広げる
+			const HAS_ALL_WIDTHS = CELL_WIDTHS.length === COLSPAN && CELL_WIDTHS.every((width) => width > 0);
+			cell.classList.toggle(TABLE_CELL_WRAP_CLASS, HAS_ALL_WIDTHS);
+			return;
+		}
+
 		// 結合範囲の固定幅の合計（px）
-		const FIXED_WIDTH     = widths.slice(COLUMN, COLUMN + COLSPAN).reduce((total, width) => total + ClampColumnWidth(width), 0);
+		const FIXED_WIDTH     = CELL_WIDTHS.reduce((total, width) => total + ClampColumnWidth(width), 0);
 		// パディングを引くための計算スタイル。窓が無ければ undefined
 		const STYLE           = cell.ownerDocument.defaultView?.getComputedStyle(cell);
 		// 折り返す前の内容幅（px）
@@ -1275,15 +1321,6 @@ function EnsureColGroup(table: HTMLTableElement, columnCount: number): HTMLTable
 	}
 
 	return group;
-}
-
-/**
- * @param table - 表
- */
-function ClearColWidths(table: HTMLTableElement): void {
-	table.querySelectorAll('col').forEach((column) => {
-		column.style.width = '';
-	});
 }
 
 /**

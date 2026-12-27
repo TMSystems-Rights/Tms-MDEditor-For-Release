@@ -28,12 +28,14 @@ import {
 	RememberTableLayout, // ドラッグ結果の列幅と行高
 	RememberTableScroll, // 再フォーカス前の枠スクロール
 	ResolveActiveTableResizeLayout, // 動かしている軸だけ新しい寸法にする
+	ResolveFixedTableWidth, // 全列に幅があるときだけ表全体の幅を固定する
 	ResolveFocusedTableScroll, // 先頭へ初期化された位置を操作前へ戻す
 	ResolveTableResizeHit, // 近い列境界か行境界か
 	ResolveTableRelativeOffset, // 親の余白とスクロールを足した座標
 	ShouldKeepTableHorizontalOverflow, // 矩形が外れても進んでいる横位置を残す
 	ShouldKeepTableVerticalOverflow, // 矩形が外れても進んでいる縦位置を残す
-	ShouldWrapTableCell // 固定列幅を超えたセルだけ折り返す
+	ShouldWrapTableCell, // 固定列幅を超えたセルだけ折り返す
+	TABLE_AUTO_COLUMN_CLASS // 幅の指定が無い列の col に付けるクラス
 } from './tableResize';
 
 /**
@@ -224,6 +226,23 @@ describe('tableResize', () => {
 		expect(ClampColumnWidth(80.4)).toBe(80);
 		expect(ClampRowHeight(8)).toBe(24);
 		expect(ClampRowHeight(40.6)).toBe(41);
+	});
+
+	it('全列に幅の指定があるときだけ表全体の幅を固定する', () => {
+		expect(ResolveFixedTableWidth([120, 80], 2)).toBe(200);
+		// 下限より細い列は、下限の 32px として合計する
+		expect(ResolveFixedTableWidth([120, 10], 2)).toBe(152);
+		// 列を消した後に残った余分な幅は合計に入れない
+		expect(ResolveFixedTableWidth([120, 80, 60], 2)).toBe(200);
+	});
+
+	it('幅の指定が無い列があれば表全体の幅を固定しない', () => {
+		// colwidths=120, の表。列を追加した直後の状態
+		expect(ResolveFixedTableWidth([120, 0], 2)).toBeNull();
+		// colwidths=120 のまま、ソースへ手で列を足した表
+		expect(ResolveFixedTableWidth([120], 2)).toBeNull();
+		expect(ResolveFixedTableWidth(undefined, 2)).toBeNull();
+		expect(ResolveFixedTableWidth([], 0)).toBeNull();
 	});
 
 	it('親の余白とスクロール量を含む表位置を求める', () => {
@@ -519,6 +538,13 @@ describe('tableResize', () => {
 
 	it('テーブルWidgetの末尾へ重なる改行記号を非表示にする', () => {
 		expect(LIVE_PREVIEW_CSS).toMatch(/\.cm-line\.cm-eol-marker-line:has\(> \.cm-md-table-wrap\)::after,[\s\S]*?\.cm-line\.cm-eol-marker-line:has\(> \.cm-md-html-table-wrap\)::after\s*\{[^}]*content:\s*none;/s);
+	});
+
+	it('幅の指定が無い列の最低幅を、ライブプレビューと HTML 出力で同じ値にする', () => {
+		// 最低幅の規則。両方の CSS に同じ宣言がある
+		const RULE = new RegExp(`\\.cm-md-table \\.${TABLE_AUTO_COLUMN_CLASS}\\s*\\{\\s*min-width:\\s*calc\\(1\\.4em \\+ 3ic \\+ 2ch \\+ 1px\\);\\s*font-weight:\\s*600;\\s*\\}`);
+		expect(LIVE_PREVIEW_CSS).toMatch(RULE);
+		expect(EXPORT_PREVIEW_CSS).toMatch(RULE);
 	});
 
 	it('列ごとの罫線ハンドルを14pxで置く', () => {

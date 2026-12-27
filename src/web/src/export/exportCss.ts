@@ -220,6 +220,8 @@ export const EXPORT_PREVIEW_CSS = `
 	overflow-y: auto;
 }
 .tms-mde-export .cm-md-table { border-collapse: collapse; width: max-content; font-size: inherit; line-height: 1.4; }
+/* 幅の指定が無い列の最低幅。ライブプレビューの livePreview.css と同じ値にする */
+.tms-mde-export .cm-md-table .cm-md-table-auto-column { min-width: calc(1.4em + 3ic + 2ch + 1px); font-weight: 600; }
 .tms-mde-export .cm-md-table.is-resized { table-layout: fixed; }
 .tms-mde-export .cm-md-table.is-resized th, .tms-mde-export .cm-md-table.is-resized td { overflow-wrap: anywhere; word-break: break-word; }
 .tms-mde-export .cm-md-table th, .tms-mde-export .cm-md-table td {
@@ -651,6 +653,10 @@ export const EXPORT_PRINT_CSS = `
 	}
 	.tms-mde-export .cm-md-table {
 		break-inside: auto;
+	}
+	/* 短い列が多い表を用紙の幅からはみ出させないため、印刷では列の最低幅を外す */
+	.tms-mde-export .cm-md-table .cm-md-table-auto-column {
+		min-width: 0;
 	}
 	.tms-mde-export .cm-md-callout, .tms-mde-export .cm-md-mermaid {
 		break-inside: avoid;

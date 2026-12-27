@@ -149,11 +149,24 @@ describe('renderExportHtml', () => {
 		// 列幅と行高。col と tr の style になる
 		const HTML = await Render('| {colwidths=120,80 rowheights=32,48} |   |\n| --- | --- |\n| A | B |\n');
 		expect(HTML).toContain('class="cm-md-table is-resized"');
+		expect(HTML).toContain('style="width:200px"');
 		expect(HTML).toContain('<col style="width:120px">');
 		expect(HTML).toContain('<col style="width:80px">');
 		expect(HTML).toContain('style="height:32px"');
 		expect(HTML).toContain('style="height:48px"');
 		expect(HTML).not.toContain('{colwidths=');
+	});
+
+	it('GFM 表に幅の指定が無い列があれば、表全体の幅を固定しない', async () => {
+		// 列を追加した直後の表。2 列目の幅が空のまま残る
+		const HTML = await Render('| 見出し 1{colwidths=120,} |  |\n| --- | --- |\n|  |  |\n');
+		expect(HTML).toContain('<table class="cm-md-table is-resized" style="table-layout:auto"><colgroup><col style="width:120px"><col class="cm-md-table-auto-column"></colgroup>');
+	});
+
+	it('GFM 表の幅の指定が無い列には、文字の有無に関係なく最低幅の class を付ける', async () => {
+		// 列を追加して、見出しを空のまま本文へ1文字だけ入れた表
+		const HTML = await Render('| 見出し 1 |  |\n| --- | --- |\n|  | 1 |\n');
+		expect(HTML).toContain('<table class="cm-md-table"><colgroup><col class="cm-md-table-auto-column"><col class="cm-md-table-auto-column"></colgroup>');
 	});
 
 	it('GFM 表の行マーカーを tr の class にし、マーカー自体は出さない', async () => {

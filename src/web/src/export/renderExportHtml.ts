@@ -26,7 +26,7 @@ import { FindWidestOrderedListLabel, FormatOrderedListItemLabel, ResolveListNumb
 import { ExtractFencedCodeInfo, ExtractFencedCodeText, IsMermaidFencedCode, RenderMermaidSource, type MermaidRenderFont } from '../livePreview/mermaidWidget';
 import { ExtractTableData, type TableCellNode } from '../livePreview/tableWidget';
 import { BuildTableOccupancy, CellAlignmentClassNames, GetTableColumnAlign, IsCoveredTableCell, ParseCellSpan, ReadTableLayout, type CellAlign } from '../livePreview/tableMerge';
-import { ClampColumnWidth, ClampRowHeight } from '../livePreview/tableResize';
+import { ClampColumnWidth, ClampRowHeight, ResolveFixedTableWidth, TABLE_AUTO_COLUMN_CLASS } from '../livePreview/tableResize';
 import { IsHtmlTableBlock, SanitizeHtmlTable } from '../livePreview/htmlTable';
 import { EXPORT_OUTLINE_CSS, EXPORT_PREVIEW_CSS, EXPORT_PRINT_CSS, EXPORT_THEME_DARK_CSS, EXPORT_THEME_LIGHT_CSS } from './exportCss';
 import { EscapeAttribute, EscapeHtml, EscapeInlineHtml } from './htmlEscape';
@@ -1170,15 +1170,15 @@ async function RenderTable(context: ExportContext, node: SyntaxNode): Promise<st
 		BODY_ROWS.push(`<tr${HtmlRowClassAttribute(DATA.rowHighlightClasses[rowIndex] ?? [])}${HtmlRowHeightAttribute(LAYOUT.heights?.[rowIndex + 1])}>${CELLS.join('')}</tr>`);
 	}
 
-	// 列幅の colgroup。幅が無ければ空文字
-	const COLGROUP    = HtmlTableColGroup(LAYOUT.widths);
+	// 列ごとの指定幅か最低幅を持つ colgroup
+	const COLGROUP    = HtmlTableColGroup(LAYOUT.widths, OCCUPANCY.columnCount);
 	// 幅か高さが 1 つでもあるときだけ、リサイズ済みの見た目にする。どちらも無ければ通常の表
 	const TABLE_CLASS = LAYOUT.widths?.some((width) => width > 0) || LAYOUT.heights?.some((height) => height > 0) ? 'cm-md-table is-resized' : 'cm-md-table';
-	// 指定された列幅の合計。単位は px。幅が無ければ 0
-	const TABLE_WIDTH = (LAYOUT.widths ?? []).reduce((total, width) => total + (width > 0 ? ClampColumnWidth(width) : 0), 0);
-	// 表全体の幅。合計が 0 なら属性を出さない
-	const WIDTH_ATTR  = TABLE_WIDTH > 0 ? ` style="width:${TABLE_WIDTH}px"` : '';
-	return `<div class="cm-md-table-wrap"><table class="${TABLE_CLASS}"${WIDTH_ATTR}>${COLGROUP}${HEAD}<tbody>${BODY_ROWS.join('')}</tbody></table></div>`;
+	// 表全体へ固定する幅。単位は px。幅の指定が無い列があれば null
+	const TABLE_WIDTH = ResolveFixedTableWidth(LAYOUT.widths, OCCUPANCY.columnCount);
+	// 表の style。is-resized の fixed は幅の指定が無い列を 0px にするので、全列の幅がそろわない表は auto へ戻す。通常の表はもともと auto なので属性を出さない
+	const STYLE_ATTR  = TABLE_WIDTH !== null ? ` style="width:${TABLE_WIDTH}px"` : TABLE_CLASS.includes('is-resized') ? ' style="table-layout:auto"' : '';
+	return `<div class="cm-md-table-wrap"><table class="${TABLE_CLASS}"${STYLE_ATTR}>${COLGROUP}${HEAD}<tbody>${BODY_ROWS.join('')}</tbody></table></div>`;
 }
 
 /**
@@ -1214,17 +1214,17 @@ function HtmlCellAttribute(colspan: number, rowspan: number, span: ReturnType<ty
 
 /**
  * 列幅の colgroup を返す
- * @param widths - 列幅
- * @returns 列幅の colgroup。幅が無ければ空文字
+ * @param widths - 列幅（px）。0 以下は未指定
+ * @param columnCount - 表の列数
+ * @returns 列幅の colgroup。幅の指定が無い列の col には、最低幅のクラスを付ける
  */
-function HtmlTableColGroup(widths: number[] | undefined): string {
-	// 幅の配列が無い、またはすべて 0 以下。どちらかなら colgroup を出さない
-	if (!widths || widths.every((width) => width <= 0)) {
-		return '';
-	}
-
-	// 列ごとの col。幅が 0 以下の列は幅を指定しない
-	const COLS = widths.map((width) => (width > 0 ? `<col style="width:${ClampColumnWidth(width)}px">` : '<col>'));
+function HtmlTableColGroup(widths: number[] | undefined, columnCount: number): string {
+	// 列ごとの col。幅の指定を優先し、指定の無い列には最低幅のクラスを付ける
+	const COLS = Array.from({ length: columnCount }, (_, index) => {
+		// この列の指定幅（px）。未指定は 0
+		const WIDTH = widths?.[index] ?? 0;
+		return WIDTH > 0 ? `<col style="width:${ClampColumnWidth(WIDTH)}px">` : `<col class="${TABLE_AUTO_COLUMN_CLASS}">`;
+	});
 	return `<colgroup>${COLS.join('')}</colgroup>`;
 }
 

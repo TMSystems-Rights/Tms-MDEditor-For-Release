@@ -640,6 +640,19 @@
 	line-height: 1.4;
 }
 
+/*
+ * 幅の指定が無い列の最低幅。内容だけで幅を決めると、追加した列が空のときや1文字だけのときに細くなり、入力しづらい
+ * 表を新規作成したときの「見出し 1」の列と同じ幅にする。1.4em はセルの左右の余白、3ic は全角3文字、2ch は半角の空白と数字、1px は罫線
+ * 太字で字幅が変わるフォントがあるため、font-weight を見出しセルと同じにして ic と ch を測る。セルの文字の太さには影響しない
+ * 新規作成の見出し（tableStructure.ts の CreateMarkdownTable）かセルの余白を変えたときは、この値も合わせる
+ * width にすると、折り返し表示のときに入力した文字で列が広がらないため、min-width にする
+ * 幅の指定がある列には、tableResize.ts がこのクラスを付けない。HTML 出力の exportCss.ts と同じ値にする
+ */
+.tms-mde-editor-host .cm-md-table .cm-md-table-auto-column {
+	min-width: calc(1.4em + 3ic + 2ch + 1px);
+	font-weight: 600;
+}
+
 .tms-mde-editor-host .cm-md-table.is-resizing {
 	user-select: none;
 }
